@@ -167,9 +167,9 @@ Pi's package gallery is npm-driven: an npm package with `keywords: ["pi-package"
 eligible for <https://pi.dev/packages>. The official pi repository auto-closes new issues
 and PRs and requires `lgtm` approval before PRs, so do not send it promotional issues or
 PRs. The repo root carries a prepared package manifest (`package.json`) exposing the
-extensions, skill and web UI; it is not published to npm yet. Read
+extensions, skill and web UI; it is published to npm as `appello-harness`. Read
 [references/pi-dev-sharing.md](references/pi-dev-sharing.md) for the package shape,
-current publication state, test steps and community channels.
+test steps, publication notes and community channels.
 
 ## Verify before claiming done
 

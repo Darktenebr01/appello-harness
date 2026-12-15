@@ -17,7 +17,8 @@ promotional posts out of that repository and do not send automated issues or PRs
 
 ## Current Appello Harness state
 
-At v1.2 the repository root is a prepared Pi package (`package.json`, version `1.2.0`):
+At v1.2 the repository root is a Pi package (`package.json`, version `1.2.0`), published to
+npm as `appello-harness` and listed at <https://pi.dev/packages/appello-harness>:
 
 - `keywords` includes `pi-package`; `pi.image` points at `docs/ui-overview.png`.
 - `pi.extensions` exposes `product/extensions/pi-remote.ts`,
@@ -28,12 +29,10 @@ At v1.2 the repository root is a prepared Pi package (`package.json`, version `1
 - `@earendil-works/pi-coding-agent` is a `peerDependencies` entry with `"*"`; no host package
   is bundled.
 
-The package can be installed from GitHub today with
-`pi install git:github.com/Darktenebr01/appello-harness`. It has not been published to npm
-yet, so it is not in the pi.dev gallery.
-
-At the time of writing, these names had no npm package: `appello-harness`,
-`pi-appello-harness`, `@darktenebr01/appello-harness`. Check again before publishing.
+Install it with `pi install npm:appello-harness`, or from GitHub with
+`pi install git:github.com/Darktenebr01/appello-harness`. npm's staged first publish created a
+`0.0.0-stage` placeholder version; after the 2FA approval the real `1.2.0` became `latest`.
+Leave the placeholder published.
 
 `pi-remote.ts` now resolves its web UI from `PI_REMOTE_WEB`, then
 `<package-root>/web/index.html` relative to the extension, then the installer's
@@ -43,14 +42,15 @@ source checkout and an npm/git package serve their own `web/index.html`.
 ## Test and publish
 
 The package was tested by `npm pack`, extracting the tarball, `pi install <extracted-dir>`
-in an isolated `--agent-dir`, and by `pi install git:github.com/Darktenebr01/appello-harness`.
-Starting pi in RPC mode confirmed the bridge served the packaged `web/index.html` and
+in an isolated `--agent-dir`, by `pi install git:github.com/Darktenebr01/appello-harness`,
+and by `pi install npm:appello-harness` after publication. Starting pi in RPC mode (from a
+clean working directory) confirmed the bridge served the packaged `web/index.html` and
 `get_commands` listed `skill:appello-harness` with package origin. Repeat that after
 changing `package.json`, extensions, the skill or `web/index.html`.
 
 ```powershell
 npm pack --dry-run
-# optionally publish once authenticated:
+# publish from an authenticated session; browser 2FA and possibly staged approval are required:
 npm login
 npm publish
 ```

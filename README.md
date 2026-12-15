@@ -109,15 +109,16 @@ PATH entries and the payload. Your data in `.pi\agent` and your skills stay unle
 
 If you use plain pi, the repository root is also a Pi package: `package.json` exposes the
 `pi-remote`, `local-models` and `auto-continue` extensions plus the `appello-harness` skill, and
-includes the web UI. Install it from git:
+includes the web UI. Install it from npm:
 
 ```powershell
-pi install git:github.com/Darktenebr01/appello-harness
+pi install npm:appello-harness
 ```
 
-Or from a checkout with `pi install .\path\to\appello-harness`. Once the npm package is published,
-`pi install npm:appello-harness` will be equivalent. Use this route on a plain pi installation, not
-on top of the Windows installer: both register the same extensions and bind the same bridge port.
+Or install directly from git with `pi install git:github.com/Darktenebr01/appello-harness`, or from
+a checkout with `pi install .\path\to\appello-harness`. Package page:
+<https://pi.dev/packages/appello-harness>. Use this route on a plain pi installation, not on top of
+the Windows installer: both register the same extensions and bind the same bridge port.
 
 ## Local models: discovery instead of hardcoding
 
