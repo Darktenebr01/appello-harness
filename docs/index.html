@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Olti Harness — pi-remote web UI for the pi coding agent</title>
+<meta name="description" content="Self-hosted web and phone UI for the pi coding agent: live Ollama model discovery, agent teamwork, background jobs, goal loop and a Windows installer.">
+<meta name="keywords" content="Olti Harness, pi-remote, pi coding agent, pi web UI, pi remote, remote coding agent, Ollama, local LLM, local coding agent, offline coding agent, multi-agent coding, agent teamwork, pi-crew, pi-dev-team, agent orchestration, background jobs, goal loop, auto-continue, Windows installer, portable AI agent, self-hosted AI agent, open source coding agent">
+<link rel="canonical" href="https://darktenebr01.github.io/olti-harness/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#131314">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Olti Harness">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Olti Harness — Pi Remote for the pi coding agent">
+<meta property="og:description" content="A self-hosted web and phone UI for the pi coding agent: live Ollama model discovery, agent teamwork, background jobs, goal loop and a one-file Windows installer.">
+<meta property="og:url" content="https://darktenebr01.github.io/olti-harness/">
+<meta property="og:image" content="https://darktenebr01.github.io/olti-harness/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Olti Harness web UI with a coding chat, local Ollama model selector and goal bar">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Olti Harness — Pi Remote for the pi coding agent">
+<meta name="twitter:description" content="Self-hosted web and phone UI for pi: Ollama model discovery, agent teamwork, background jobs, goal loop and a Windows installer.">
+<meta name="twitter:image" content="https://darktenebr01.github.io/olti-harness/og.png">
+<meta name="twitter:image:alt" content="Olti Harness web UI with a coding chat, local Ollama model selector and goal bar">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #131314; --panel: #1a1a1b; --card: #1e1e20; --border: #2c2c30;
+    --fg: #e9e9ec; --soft: #c9c9cf; --dim: #8e8f96; --accent: #6f8ef7; --accent-2: #9db0ef;
+    --ok: #6fc79a; --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent-2); text-decoration: none; }
+  a:hover { color: #fff; }
+  img { max-width: 100%; height: auto; display: block; }
+  .wrap { width: min(1160px, 92vw); margin: 0 auto; }
+  .skip { position: absolute; left: -9999px; top: 0; background: var(--accent); color: #111; padding: 8px 12px; z-index: 100; }
+  .skip:focus { left: 8px; top: 8px; }
+
+  header.top { position: sticky; top: 0; z-index: 50; background: rgba(19,19,20,.86); backdrop-filter: blur(12px); border-bottom: 1px solid #232327; }
+  .nav { display: flex; align-items: center; gap: 22px; height: 62px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; color: var(--fg); letter-spacing: .1px; }
+  .mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #121216; display: grid; place-items: center; font-weight: 800; font-size: 20px; line-height: 1; }
+  .nav nav { display: flex; gap: 4px; margin-left: 8px; }
+  .nav nav a { color: var(--soft); font-size: 14.5px; padding: 6px 10px; border-radius: 8px; }
+  .nav nav a:hover { background: #232327; color: #fff; }
+  .navactions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 9px; font-weight: 600; font-size: 14.5px; border: 1px solid #34343a; background: #202023; color: var(--fg); white-space: nowrap; }
+  .btn:hover { background: #28282c; border-color: #46464e; color: #fff; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #101216; }
+  .btn.primary:hover { background: #8aa4fb; border-color: #8aa4fb; color: #0d0f13; }
+  .btn.small { padding: 8px 13px; font-size: 13.5px; }
+
+  .hero { display: grid; grid-template-columns: 1.02fr .98fr; gap: 44px; align-items: center; padding: 62px 0 54px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 14px; }
+  .eyebrow::before { content: ""; width: 22px; height: 1px; background: var(--accent); }
+  h1 { font-size: clamp(36px, 4.7vw, 58px); line-height: 1.06; margin: 0 0 18px; letter-spacing: -0.02em; }
+  h1 .sub { display: block; color: var(--accent-2); margin-top: 8px; font-size: clamp(22px, 2.6vw, 31px); letter-spacing: -0.015em; }
+  .lead { font-size: 18px; color: var(--soft); margin: 0 0 24px; max-width: 590px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .chips li { font-size: 12.5px; color: #b9bac2; border: 1px solid #303036; background: #1b1b1e; border-radius: 999px; padding: 4px 11px; }
+  .shotframe { margin: 0; border: 1px solid #303036; border-radius: 14px; background: #171719; padding: 8px; box-shadow: 0 26px 70px rgba(0,0,0,.45); }
+  .shotframe img { border-radius: 9px; border: 1px solid #26262b; }
+  .shotframe figcaption { color: var(--dim); font-size: 12px; padding: 8px 4px 2px; }
+
+  section { padding: 58px 0; }
+  section + section { border-top: 1px solid #1f1f22; }
+  h2 { font-size: clamp(25px, 3vw, 34px); line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.015em; }
+  h3 { font-size: 18px; margin: 0 0 6px; }
+  .section-lead { color: var(--soft); max-width: 720px; margin: 0 0 30px; font-size: 17px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 20px 20px 18px; }
+  .card .ico { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: #23283a; color: var(--accent-2); margin-bottom: 12px; }
+  .card .ico svg { width: 18px; height: 18px; }
+  .card p { margin: 0; color: #b5b6bd; font-size: 14.5px; line-height: 1.55; }
+  .card h3 { font-size: 16.5px; margin-bottom: 7px; }
+
+  .tablewrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 13px; background: var(--panel); }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; padding: 12px 16px; vertical-align: top; border-bottom: 1px solid #26262a; }
+  tr:last-child td { border-bottom: 0; }
+  th { color: var(--dim); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .07em; background: #1d1d1f; }
+  td:first-child { color: #f0f0f3; font-weight: 600; white-space: nowrap; }
+  td { color: #b8b9c0; }
+  code, pre { font-family: var(--mono); }
+  code { background: #101012; border: 1px solid #252528; border-radius: 5px; padding: 1px 6px; font-size: 13px; color: #d7d7de; }
+  pre { background: #0f0f11; border: 1px solid #26262a; border-radius: 11px; padding: 15px 17px; overflow-x: auto; font-size: 13px; line-height: 1.6; color: #d7d7de; }
+  pre code { background: none; border: 0; padding: 0; }
+
+  .gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .gallery figure { margin: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 13px; padding: 9px; }
+  .gallery figure img { border-radius: 8px; border: 1px solid #26262a; }
+  .gallery figcaption { padding: 10px 6px 5px; color: #b5b6bd; font-size: 13.5px; line-height: 1.5; }
+  .gallery figcaption b { color: #f0f0f3; font-weight: 600; }
+
+  .split { display: grid; grid-template-columns: 1.05fr .95fr; gap: 40px; align-items: center; }
+  .split.reverse { grid-template-columns: .95fr 1.05fr; }
+  .phoneframe { width: min(320px, 82%); margin: 0 auto; padding: 10px; border-radius: 34px; border: 1px solid #34343a; background: #171719; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .phoneframe img { border-radius: 26px; border: 1px solid #2a2a2f; }
+  .checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 11px; }
+  .checklist li { position: relative; padding-left: 27px; color: #b9bac1; font-size: 15px; }
+  .checklist li::before { content: "✓"; position: absolute; left: 0; top: 0; color: var(--ok); font-weight: 700; }
+  .note { color: var(--dim); font-size: 13px; margin-top: 14px; }
+
+  .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .steps li { counter-increment: step; position: relative; padding: 16px 18px 16px 60px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; color: #b9bac1; font-size: 15px; }
+  .steps li::before { content: counter(step); position: absolute; left: 18px; top: 16px; width: 28px; height: 28px; border-radius: 8px; background: #23283a; color: var(--accent-2); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+  .steps li b { color: #f0f0f3; }
+
+  details { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 13px 17px; margin: 8px 0; }
+  summary { cursor: pointer; font-weight: 600; color: #f0f0f3; font-size: 15.5px; }
+  summary:hover { color: #fff; }
+  details p { margin: 9px 0 2px; color: #b5b6bd; font-size: 14.5px; }
+
+  footer { border-top: 1px solid #232327; margin-top: 30px; padding: 28px 0 44px; color: var(--dim); font-size: 13.5px; }
+  footer p { margin: 6px 0; }
+  footer a { color: #b9bac2; }
+  footer a:hover { color: #fff; }
+
+  @media (max-width: 980px) {
+    .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 42px; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .split, .split.reverse { grid-template-columns: 1fr; gap: 24px; }
+    .split.reverse .phoneframe { order: -1; }
+  }
+  @media (max-width: 760px) {
+    .nav nav { display: none; }
+    .nav { gap: 10px; }
+    .grid, .gallery { grid-template-columns: 1fr; }
+    section { padding: 44px 0; }
+    .lead { font-size: 16.5px; }
+    .btn { padding: 9px 14px; }
+    .navactions .ghost { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="./" aria-label="Olti Harness home"><span class="mark" aria-hidden="true">π</span>Olti Harness</a>
+    <nav aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#screens">Screens</a>
+      <a href="#how">How it works</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="navactions">
+      <a class="btn ghost small" href="https://github.com/Darktenebr01/olti-harness">Source on GitHub</a>
+      <a class="btn primary small" href="https://github.com/Darktenebr01/olti-harness/releases/latest">Download</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <div>
+      <p class="eyebrow">Pi Remote for the pi coding agent</p>
+      <h1 id="hero-title">Olti Harness <span class="sub">Web and phone UI for your pi agent</span></h1>
+      <p class="lead">Run long coding tasks from any browser on your network. Olti Harness bundles the pi coding agent with the pi-remote bridge, finds the Ollama models that are actually running, switches multi-agent teamwork on or off, and installs the whole runtime on Windows in one step.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Darktenebr01/olti-harness/releases/latest">Download for Windows</a>
+        <a class="btn" href="https://github.com/Darktenebr01/olti-harness">View source on GitHub</a>
+      </div>
+      <ul class="chips" aria-label="Highlights">
+        <li>Free and open source (MIT)</li>
+        <li>Windows 10 / 11</li>
+        <li>pi 1.8.0 runtime bundled</li>
+        <li>Web UI + Android WebView client</li>
+      </ul>
+    </div>
+    <figure class="shotframe">
+      <img src="hero.png" width="1920" height="1080" alt="Olti Harness web UI showing workspace sessions, a coding chat that adds a /health endpoint, tool output, the Start panel, an active goal bar and the local Ollama model selector" fetchpriority="high">
+      <figcaption>The Olti Harness web UI: chat, tool output, goal bar and local model in one dark window.</figcaption>
+    </figure>
+  </section>
+
+  <section id="features" class="wrap" aria-labelledby="features-title">
+    <p class="eyebrow">Features</p>
+    <h2 id="features-title">Everything a long pi session needs, in the browser</h2>
+    <p class="section-lead">The bridge extension drives the same pi session that runs in your terminal. Prompts typed in the web UI appear in the TUI, and tool calls, thinking, token usage and background jobs stream back over Server-Sent Events.</p>
+    <div class="grid">
+      <article class="card">
+        <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+        <h3>Web and phone bridge</h3>
+        <p>A self-hosted UI served by the pi-remote extension. Resizable panels, a sessions drawer, a Start panel for workspace files, terminal and browser, plus a 9:16 phone layout and an Android WebView client.</p>
+      </article>
+      <article class="card">
+        <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></div>
+        <h3>Live Ollama model discovery</h3>
+        <p>No hardcoded model ids. The <code>ollama</code> provider asks the running server for its models on every refresh (<code>/v1/models</code>, falling back to <code>/api/tags</code>) and reads <code>/api/show</code> for context size and reasoning or vision hints.</p>
+      </article>
+      <article class="card">
+        <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c.7-3.3 3-5 6-5s5.3 1.7 6 5"/><path d="M16 4.5a3 3 0 0 1 0 6M18.5 15.2c1.6.8 2.7 2.2 3.2 4.3"/></svg></div>
+        <h3>Agent teamwork switch</h3>
+        <p>One row in the model menu turns pi-crew and pi-dev-team on or off. Off removes both packages from <code>settings.json</code> and reloads the extension runtime, returning to a single-model agent. The crew panel shows each explore, execute and verify step.</p>
+      </article>
+      <article class="card">
+        <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5M12 17h7"/></svg></div>
+        <h3>Background jobs that survive reloads</h3>
+        <p>Start detached commands from the UI, watch their output stream live, stop them, or clear finished jobs. Jobs, SSE clients and the replay buffer live in a process-wide registry, so reloading the extension never kills a running task.</p>
+      </article>
+      <article class="card">
+        <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M22 12h-3M12 22v-3M2 12h3"/></svg></div>
+        <h3>Goals that keep going</h3>
+        <p>Set an ongoing goal and the bridge keeps queueing follow-up turns until the agent calls <code>goal_complete</code>, pauses itself with <code>goal_blocked</code>, or reaches the turn cap. Pause, resume and edit from the goal bar above the composer.</p>
+      </article>
+      <article class="card">
+        <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.4L4 8"/><path d="M4 4v4h4M4 13a8 8 0 0 0 14.6 4.4L20 16"/><path d="M20 20v-4h-4"/></svg></div>
+        <h3>Auto-continue after compaction</h3>
+        <p>When automatic context compaction interrupts unfinished work (including pi-crew's compaction guard), the auto-continue extension resumes the task exactly where it stopped. A manual <code>/compact</code> is left alone.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="screens" class="wrap" aria-labelledby="screens-title">
+    <p class="eyebrow">Screens</p>
+    <h2 id="screens-title">A look at the interface</h2>
+    <p class="section-lead">Screenshots below use sample sessions generated for this site, so no real conversations, paths or model keys are shown.</p>
+    <div class="gallery">
+      <figure>
+        <img src="crew.png" width="1920" height="1080" loading="lazy" alt="Olti Harness crew panel showing a pi-crew fast-fix run with 01_explore, 02_execute and 03_verify steps, the model used for each step and the run summary">
+        <figcaption><b>Agent teamwork.</b> A pi-crew fast-fix run with explore, execute and verify steps, resolved models, durations and a summary. Finished runs can be cleared individually.</figcaption>
+      </figure>
+      <figure>
+        <img src="jobs.png" width="1920" height="1080" loading="lazy" alt="Olti Harness background jobs popover with a running npm dev server and a finished route check, including stop and clear controls">
+        <figcaption><b>Background jobs.</b> Running and finished shell commands stream their output and stay tracked across reloads. Stop one from the row, or open the full output.</figcaption>
+      </figure>
+      <figure>
+        <img src="models.png" width="1920" height="1080" loading="lazy" alt="Local Ollama model picker in Olti Harness listing Qwen3 Coder 30B, Qwen3 32B, DeepSeek R1 32B and LLaVA 13B discovered from a running Ollama server">
+        <figcaption><b>Local models.</b> The model menu lists what your Ollama server is actually serving. Pull or delete a model and it appears or disappears on the next refresh.</figcaption>
+      </figure>
+      <figure>
+        <img src="teamwork.png" width="1920" height="1080" loading="lazy" alt="Olti Harness Agent teamwork toggle menu with Off and On options; On is selected and the hint says Off unloads pi-crew and pi-dev-team">
+        <figcaption><b>Agent teamwork switch.</b> On loads pi-crew and pi-dev-team. Off unloads both packages and reloads the extension runtime so only your selected model answers.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="wrap" aria-labelledby="phone-title">
+    <div class="split">
+      <div>
+        <p class="eyebrow">On your phone</p>
+        <h2 id="phone-title">The same session, on a 9:16 screen</h2>
+        <p class="section-lead">Open the bridge URL in a phone browser or the bundled Android WebView client. The sessions drawer, goal bar, model pill and composer all adapt to a narrow layout, and the page reloads itself when the server restarts or the UI file changes.</p>
+        <ul class="checklist">
+          <li>One token protects the bridge; accepted as a query parameter, bearer token or login cookie</li>
+          <li>Background jobs keep running while you are away and resync when the page reconnects</li>
+          <li>Works against local Ollama models and remote providers in the same session</li>
+          <li>Layouts verified for desktop (1920px), phone (390px) and reduced motion</li>
+        </ul>
+      </div>
+      <figure class="phoneframe">
+        <img src="mobile.png" width="390" height="844" loading="lazy" alt="Olti Harness phone layout showing a coding chat with code block, goal bar and message composer">
+      </figure>
+    </div>
+  </section>
+
+  <section id="how" class="wrap" aria-labelledby="how-title">
+    <p class="eyebrow">How it works</p>
+    <h2 id="how-title">Built as extensions around the pi runtime</h2>
+    <p class="section-lead">Olti Harness is source-available and small: a bridge extension, two helper extensions, a single-file web UI, a portable exporter and a Windows installer. The pi runtime and its npm packages are bundled into the release payload.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Part</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>pi-remote.ts</td><td>Bridge extension. Serves the web UI, the <code>/events</code> SSE stream, <code>POST /cmd</code> commands and endpoints for sessions, files, uploads and versions. Owns background jobs, the crew panel, the goal loop and the Agent teamwork switch.</td></tr>
+          <tr><td>local-models.ts</td><td>Registers the <code>ollama</code> provider with a <code>refreshModels</code> callback. Reads <code>OLLAMA_HOST</code> (default <code>http://127.0.0.1:11434</code>) and turns the running server's catalog into pi model definitions. <code>models.json</code> ships with empty providers.</td></tr>
+          <tr><td>auto-continue.ts</td><td>Listens for compaction events and sends a continuation message when automatic compaction interrupted a task. Skips manual <code>/compact</code>, retried turns and already-continued branches.</td></tr>
+          <tr><td>web/index.html</td><td>Single-file UI with streaming markdown and syntax highlighting, tool blocks, thinking blocks, token and context stats, a sessions drawer, resizable panels and the Start panel (workspace files, terminal, browser).</td></tr>
+          <tr><td>OltiHarness-Setup.exe</td><td>One-file Windows installer with the portable payload embedded. Verifies <code>manifest.json</code> SHA-256 hashes, copies the runtime to <code>%USERPROFILE%\.pi\agent</code>, extracts the remote project, checks Node.js 22.19+, adds the pi bin folder to PATH, creates shortcuts and registers an uninstaller.</td></tr>
+          <tr><td>export_harness.py</td><td>Builds the sanitized portable zip: removes sessions, tokens and credentials, replaces machine paths and usernames with placeholders, scans for secret patterns, writes a per-file manifest and refuses to publish on a hit. Optional slim and AES-256 modes.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Agent teamwork is a global switch: it edits the package list in your pi <code>settings.json</code> and reloads the extension runtime. The switch defers the reload while a turn is streaming, and background jobs survive it.</p>
+  </section>
+
+  <section id="install" class="wrap" aria-labelledby="install-title">
+    <p class="eyebrow">Install</p>
+    <h2 id="install-title">Install on Windows</h2>
+    <p class="section-lead">Download the setup exe or the portable archive from the latest release. Both are built by the repository's GitHub Actions workflow from tagged commits.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/Darktenebr01/olti-harness/releases/latest">Get OltiHarness-Setup-0.2.0.exe</a>
+      <a class="btn" href="https://github.com/Darktenebr01/olti-harness/releases/latest">Portable zip + checksums</a>
+    </div>
+    <ol class="steps">
+      <li><b>Run the installer.</b> <code>OltiHarness-Setup-0.2.0.exe</code> embeds the sanitized payload, verifies every file against <code>manifest.json</code>, then copies the pi runtime, settings, extensions, npm packages and themes into <code>%USERPROFILE%\.pi\agent</code>, the skill into <code>%USERPROFILE%\.agents\skills</code> and the remote project into <code>%USERPROFILE%\pi-remote</code>.</li>
+      <li><b>Node.js 22.19 or newer.</b> The installer checks for it and can offer <code>winget install OpenJS.NodeJS.LTS</code> if it is missing. Node is the only external requirement.</li>
+      <li><b>Start the agent.</b> Launch <code>pi</code> from the Start Menu or run <code>run.bat</code> in your pi-remote folder. If your provider needs a key, sign in once with <code>/login</code>. The bridge prints its URL; the token is created on first run in <code>%USERPROFILE%\.pi\agent\pi-remote-token</code>.</li>
+      <li><b>Open the web UI.</b> Browse to the printed URL, open the <b>Model</b> menu and pick a model. With Ollama running, the models you have pulled appear automatically. Toggle <b>Agent teamwork</b> to move between a single agent and the pi-crew team.</li>
+    </ol>
+    <h3 style="margin-top:28px">Portable archive</h3>
+    <p class="section-lead" style="margin-bottom:14px">Unzip <code>olti-harness.zip</code>, check the SHA-256 sidecar, then restore the runtime and project with Python 3.10+:</p>
+    <pre><code>python restore_harness.py --remote-dir C:\Users\me\pi-remote</code></pre>
+    <p class="note">Options: <code>--agent-dir</code>, <code>--skills-dir</code>, <code>--force</code>, <code>--npm-install</code>, <code>--dry-run</code>. Add <code>%USERPROFILE%\.pi\agent\bin</code> to PATH and run <code>pi</code> when the restore finishes. The setup exe automates all of this.</p>
+  </section>
+
+  <section id="faq" class="wrap" aria-labelledby="faq-title">
+    <p class="eyebrow">FAQ</p>
+    <h2 id="faq-title">Questions people ask before installing</h2>
+    <details open><summary>What is Olti Harness?</summary><p>Olti Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, dynamic Ollama model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and a one-click installer. Everything runs locally on your machine.</p></details>
+    <details><summary>Is Olti Harness free and open source?</summary><p>Yes. The source is on GitHub under the MIT license, and the Windows installer and portable zip are free downloads from the releases page.</p></details>
+    <details><summary>Does it work with local models and Ollama?</summary><p>Yes. The local-models extension registers the Ollama provider and queries <code>OLLAMA_HOST</code> (default <code>http://127.0.0.1:11434</code>) for the models that are currently running. The shipped <code>models.json</code> has no hardcoded model ids, and the Model menu refreshes the catalog before it opens.</p></details>
+    <details><summary>How do I turn Agent teamwork on or off?</summary><p>Open the model menu in the web UI and choose <b>Agent teamwork</b>. Off removes <code>npm:pi-crew</code> and <code>npm:pi-dev-team</code> from <code>settings.json</code> and reloads the extension runtime, returning to single-model mode. On puts them back. The reload is deferred while a turn is streaming.</p></details>
+    <details><summary>Do background jobs survive an extension reload?</summary><p>Yes. Jobs, SSE clients and the replay buffer live in a process-wide registry that a reloaded extension instance adopts. Only a real pi exit or session switch stops background jobs.</p></details>
+    <details><summary>What happens when context compaction interrupts a task?</summary><p>The auto-continue extension notices that compaction interrupted unfinished work (including pi-crew's compaction guard) and sends a continuation so the agent picks up where it stopped. A manual <code>/compact</code> does not trigger it.</p></details>
+    <details><summary>Can I use the web UI from my phone?</summary><p>Yes. The bridge serves a responsive 9:16 layout at the same URL, and the repository includes an Android WebView client. Protect the bridge with its token and only expose it on trusted networks.</p></details>
+    <details><summary>What are the requirements?</summary><p>Windows 10 or 11 x64 and Node.js 22.19 or newer. Ollama is optional (needed only for local models). Python 3.10+ is needed only for the portable restore script and the exporter.</p></details>
+    <details><summary>How do I uninstall it?</summary><p>Run <code>installer\uninstall.ps1</code> (or the uninstaller registered by the setup exe). It removes shortcuts, PATH entries and the payload. Your data in <code>.pi\agent</code> and your skills stay unless you pass <code>-Purge</code>.</p></details>
+    <details><summary>How do I build the installer from source?</summary><p>Clone the repository, run <code>tools\ci-bootstrap-pi.ps1</code> to stage the pinned pi runtime and packages, then run <code>installer\build-installer.ps1</code>. Requirements are Python 3 and .NET Framework 4.x <code>csc.exe</code>, plus the Node.js runtime. Pushing a <code>v*</code> tag runs the same build in GitHub Actions.</p></details>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>Olti Harness</strong> is an independent open-source project. pi is the coding agent runtime by <a href="https://pi.dev">pi.dev</a>; this project is not affiliated with or endorsed by its authors.</p>
+    <p>Screenshots on this page use sample sessions generated for the site. <a href="https://github.com/Darktenebr01/olti-harness">GitHub</a> · <a href="https://github.com/Darktenebr01/olti-harness/releases/latest">Releases</a> · <a href="https://github.com/Darktenebr01/olti-harness/blob/main/CHANGELOG.md">Changelog</a> · MIT license</p>
+  </div>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "Olti Harness",
+      "alternateName": ["Pi Remote", "Olti Pi Remote"],
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "description": "Portable Windows distribution of the pi coding agent with the pi-remote web and phone UI, dynamic Ollama local model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and an installer.",
+      "url": "https://darktenebr01.github.io/olti-harness/",
+      "downloadUrl": "https://github.com/Darktenebr01/olti-harness/releases/latest",
+      "softwareVersion": "0.2.0",
+      "dateModified": "2026-12-15",
+      "license": "https://github.com/Darktenebr01/olti-harness/blob/main/LICENSE",
+      "softwareRequirements": "Windows 10/11 x64; Node.js 22.19 or newer; optional Ollama for local models",
+      "featureList": [
+        "Self-hosted web UI and phone bridge for the pi coding agent",
+        "Live Ollama local model discovery without hardcoded model ids",
+        "Agent teamwork switch for pi-crew and pi-dev-team",
+        "Background jobs that stream output and survive extension reloads",
+        "Ongoing goal loop with pause, resume and turn cap",
+        "Auto-continue after automatic context compaction",
+        "One-file Windows installer and sanitized portable archive",
+        "Android WebView client"
+      ],
+      "screenshot": [
+        "https://darktenebr01.github.io/olti-harness/hero.png",
+        "https://darktenebr01.github.io/olti-harness/crew.png",
+        "https://darktenebr01.github.io/olti-harness/jobs.png",
+        "https://darktenebr01.github.io/olti-harness/models.png",
+        "https://darktenebr01.github.io/olti-harness/teamwork.png",
+        "https://darktenebr01.github.io/olti-harness/mobile.png"
+      ],
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "author": { "@type": "Person", "name": "Darktenebr01", "url": "https://github.com/Darktenebr01" },
+      "publisher": { "@type": "Organization", "name": "Darktenebr01", "url": "https://github.com/Darktenebr01" },
+      "sameAs": "https://github.com/Darktenebr01/olti-harness"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "What is Olti Harness?", "acceptedAnswer": { "@type": "Answer", "text": "Olti Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, dynamic Ollama model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and a one-click installer. Everything runs locally on your machine." } },
+        { "@type": "Question", "name": "Is Olti Harness free and open source?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The source is on GitHub under the MIT license, and the Windows installer and portable zip are free downloads from the releases page." } },
+        { "@type": "Question", "name": "Does it work with local models and Ollama?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The local-models extension registers the Ollama provider and queries OLLAMA_HOST (default http://127.0.0.1:11434) for the models that are currently running. The shipped models.json has no hardcoded model ids, and the Model menu refreshes the catalog before it opens." } },
+        { "@type": "Question", "name": "How do I turn Agent teamwork on or off?", "acceptedAnswer": { "@type": "Answer", "text": "Open the model menu in the web UI and choose Agent teamwork. Off removes npm:pi-crew and npm:pi-dev-team from settings.json and reloads the extension runtime, returning to single-model mode. On puts them back. The reload is deferred while a turn is streaming." } },
+        { "@type": "Question", "name": "Do background jobs survive an extension reload?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Jobs, SSE clients and the replay buffer live in a process-wide registry that a reloaded extension instance adopts. Only a real pi exit or session switch stops background jobs." } },
+        { "@type": "Question", "name": "What happens when context compaction interrupts a task?", "acceptedAnswer": { "@type": "Answer", "text": "The auto-continue extension notices that compaction interrupted unfinished work (including pi-crew's compaction guard) and sends a continuation so the agent picks up where it stopped. A manual /compact does not trigger it." } },
+        { "@type": "Question", "name": "Can I use the web UI from my phone?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The bridge serves a responsive 9:16 layout at the same URL, and the repository includes an Android WebView client. Protect the bridge with its token and only expose it on trusted networks." } },
+        { "@type": "Question", "name": "What are the requirements?", "acceptedAnswer": { "@type": "Answer", "text": "Windows 10 or 11 x64 and Node.js 22.19 or newer. Ollama is optional (needed only for local models). Python 3.10+ is needed only for the portable restore script and the exporter." } },
+        { "@type": "Question", "name": "How do I uninstall it?", "acceptedAnswer": { "@type": "Answer", "text": "Run installer\\uninstall.ps1 (or the uninstaller registered by the setup exe). It removes shortcuts, PATH entries and the payload. Your data in .pi\\agent and your skills stay unless you pass -Purge." } },
+        { "@type": "Question", "name": "How do I build the installer from source?", "acceptedAnswer": { "@type": "Answer", "text": "Clone the repository, run tools\\ci-bootstrap-pi.ps1 to stage the pinned pi runtime and packages, then run installer\\build-installer.ps1. Requirements are Python 3 and .NET Framework 4.x csc.exe, plus the Node.js runtime. Pushing a v* tag runs the same build in GitHub Actions." } }
+      ]
+    }
+  ]
+}
+</script>
+</body>
+</html>

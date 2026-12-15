@@ -1,109 +1,226 @@
-# Olti Harness
+# Olti Harness — Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
 
-A portable Windows distribution of the [pi](https://pi.dev) coding agent with the
-**pi-remote** web/phone bridge, dynamic local-model discovery, multi-agent
-support (pi-crew + pi-dev-team with the Agent teamwork switch) and a
-self-contained installer.
+[![Release](https://img.shields.io/github/v/release/Darktenebr01/olti-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/olti-harness/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.2.0-6f8ef7)](CHANGELOG.md)
+[![License](https://img.shields.io/github/license/Darktenebr01/olti-harness?color=6f8ef7)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
+[![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
+[![Tests](https://img.shields.io/badge/tests-14%20passing-2ea043)](tools/test_local_models.mjs)
+
+**Olti Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
+**pi-remote**, a self-hosted web and phone UI for your pi sessions. It bundles the pi runtime,
+local model discovery, multi-agent teamwork, background jobs that survive reloads, a goal loop
+that keeps the agent working, auto-continue after context compaction and a one-file Windows
+installer.
+
+**Website:** [darktenebr01.github.io/olti-harness](https://darktenebr01.github.io/olti-harness/) ·
+**Download:** [latest release](https://github.com/Darktenebr01/olti-harness/releases/latest) ·
+**Changelog:** [CHANGELOG.md](CHANGELOG.md)
+
+![Olti Harness web UI showing a coding chat that adds a /health endpoint, tool output, an ongoing goal bar and the local Ollama model selector](docs/hero.png)
+
+## Why Olti Harness
+
+- **Self-hosted web UI for the pi coding agent.** The pi-remote bridge extension serves a single-file
+  dark UI over SSE and `POST /cmd`, with streaming markdown, syntax-highlighted code blocks, tool
+  blocks, thinking sections, token/context usage and a session drawer. Prompts typed in the browser
+  appear in the pi TUI and tool calls stream back the other way.
+- **Phone-ready.** A responsive 9:16 layout plus an Android WebView client let you follow and steer a
+  running session from your phone. The page reloads itself when the bridge restarts or the UI changes.
+- **Dynamic Ollama model discovery.** No hardcoded model ids: the `local-models` extension queries the
+  running Ollama server on every refresh and registers what it finds, including context size and
+  reasoning/vision hints. `models.json` ships empty.
+- **Agent teamwork, on your terms.** One switch in the model menu loads or unloads `pi-crew` and
+  `pi-dev-team`. Off returns the agent to single-model mode; the crew panel shows every explore,
+  execute and verify step.
+- **Background jobs that survive reloads.** Detached commands stream output live over SSE, can be
+  stopped or cleared from the web UI, and stay alive when the extension runtime reloads.
+- **Goals that keep going.** Set an ongoing goal and the bridge keeps queueing follow-up turns until
+  the agent marks it achieved, pauses with a blocker, or reaches the turn cap.
+- **Auto-continue after compaction.** When automatic context compaction (including pi-crew's
+  compaction guard) interrupts unfinished work, the task resumes where it stopped.
+- **One-file Windows installer** with a sanitized portable payload, SHA-256 manifest verification,
+  PATH and shortcut setup, an uninstaller, and a secret-scanning exporter.
+
+## Screens
+
+Screenshots use sample sessions generated for this site, so no real chats, paths or keys are shown.
+
+| Agent teamwork | Background jobs |
+| --- | --- |
+| ![Crew panel showing a pi-crew fast-fix run with explore, execute and verify steps](docs/crew.png) | ![Background jobs popover with a running dev server and a finished route check](docs/jobs.png) |
+
+| Local Ollama models | Agent teamwork switch |
+| --- | --- |
+| ![Model picker listing local Ollama models discovered from a running server](docs/models.png) | ![Agent teamwork toggle menu with Off and On options](docs/teamwork.png) |
+
+<p align="center">
+  <img src="docs/mobile.png" width="300" alt="Olti Harness phone layout with a chat, goal bar and composer">
+</p>
+
+## Install on Windows
+
+Download **`OltiHarness-Setup-0.2.0.exe`** from the
+[latest release](https://github.com/Darktenebr01/olti-harness/releases/latest), or download
+`olti-harness.zip` and verify its `.sha256` sidecar. Then:
+
+1. Run the setup exe. It embeds the sanitized payload, verifies every file against `manifest.json`
+   (SHA-256), and copies:
+   - the pi runtime, settings, extensions, npm packages and themes into `%USERPROFILE%\.pi\agent`,
+   - skills into `%USERPROFILE%\.agents\skills`,
+   - the remote project into `%USERPROFILE%\pi-remote`.
+2. The installer checks Node.js >= 22.19 and can offer `winget install OpenJS.NodeJS.LTS` if it is
+   missing. Node is the only external runtime requirement.
+3. It adds `%USERPROFILE%\.pi\agent\bin` to your user PATH, creates Desktop and Start Menu shortcuts,
+   runs a pi runtime smoke test and registers `installer/uninstall.ps1`.
+4. Launch `pi` (or `run.bat` inside your pi-remote folder), sign in with `/login` if your provider
+   needs a key, and open the URL the bridge prints. The bridge creates a fresh token in
+   `%USERPROFILE%\.pi\agent\pi-remote-token` on first run.
+
+### Install from the portable archive
+
+Unzip `olti-harness.zip` and run the restore script from the unzipped folder (the one containing
+`manifest.json`):
+
+```powershell
+python restore_harness.py --remote-dir C:\Users\me\pi-remote
+```
+
+Options: `--agent-dir` (default `%USERPROFILE%\.pi\agent`), `--skills-dir`, `--force` (overwrites
+files; `auth.json` and `pi-remote-token` are always kept), `--npm-install` (run when the bundle is
+slim), `--dry-run`. Then add `%USERPROFILE%\.pi\agent\bin` to PATH and run `pi`.
+
+### Uninstall
+
+Run `installer\uninstall.ps1` (or the uninstaller registered by the setup exe). It removes shortcuts,
+PATH entries and the payload. Your data in `.pi\agent` and your skills stay unless you pass `-Purge`.
+
+## Local models: discovery instead of hardcoding
+
+`product/extensions/local-models.ts` registers the `ollama` provider with a `refreshModels`
+callback. It asks the running Ollama server (`OLLAMA_HOST`, default
+`http://127.0.0.1:11434`) for its current model list (`/v1/models`, falling back to `/api/tags`),
+reads `/api/show` for `num_ctx` and family hints, and returns pi model definitions.
+`product/config/models.json` ships with empty providers. The bridge refreshes provider catalogs
+(4 s budget) before answering `get_available_models`, so the web UI's **Model** menu shows what is
+actually running. Pull or delete a model in Ollama and reopen the menu.
+
+Test: `node --experimental-strip-types tools/test_local_models.mjs` (offline, against a fake Ollama
+server; 14 checks).
+
+## Agent teamwork
+
+The **Agent teamwork** row in the web UI model menu is the on/off switch for `pi-crew` +
+`pi-dev-team`. Off removes the two packages from `settings.json` and reloads the extension runtime
+(single-model mode); On puts them back with any version pins preserved. Background jobs and SSE
+clients survive the reload (shared registry in `pi-remote.ts`). While a turn is streaming, the
+reload is deferred until the agent is idle.
+
+The crew panel reads finished and active runs from `.pi/teams/state/runs` and `.crew/state/runs`,
+shows each step's model, duration and summary, and lets you clear finished runs.
+
+## How it works
 
 | What | Where in this repo |
-|---|---|
-| Bridge extension (serves web UI, SSE, `/cmd`, jobs, crew panel, goal loop) | `product/extensions/pi-remote.ts` |
+| --- | --- |
+| Bridge extension (web UI, SSE, `/cmd`, jobs, crew panel, goal loop, teamwork switch) | `product/extensions/pi-remote.ts` |
 | Auto-continue after automatic compaction | `product/extensions/auto-continue.ts` |
-| Dynamic local model discovery (no hardcoded model ids) | `product/extensions/local-models.ts` |
+| Dynamic local model discovery (Ollama `refreshModels`) | `product/extensions/local-models.ts` |
 | Web UI (single file) | `web/index.html`, fallback bridge `server.mjs`, launcher `run.bat` |
+| Sanitized config shipped in the product | `product/config/` |
 | Skill for agents working on this project | `product/skills/olti-harness/SKILL.md` |
-| Config shipped in the product (clean `models.json`) | `product/config/models.json` |
-| Sanitized portable zip builder | `portable/export_harness.py` |
-| Restore (Python) | `portable/restore_harness.py` |
+| Sanitized portable zip builder and restore | `portable/export_harness.py`, `portable/restore_harness.py` |
 | Windows installer (PowerShell + compiled setup exe) | `installer/install.ps1`, `installer/OltiHarness.Installer.cs`, `installer/build-installer.ps1` |
 | CI bootstrap (pinned pi runtime + extension packages) | `tools/ci-bootstrap-pi.ps1` |
 | Tests | `tools/test_local_models.mjs` |
 
-## Install on Windows (end user)
+Olti Harness is a handful of extensions around the pi runtime:
 
-Run `OltiHarness-Setup-<version>.exe` built from this repo, or unzip the
-portable archive and run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File installer\install.ps1
-```
-
-The installer:
-
-1. verifies every file against `manifest.json` (SHA-256),
-2. copies the pi runtime, settings, extensions, npm packages and themes into
-   `%USERPROFILE%\.pi\agent`, skills into `%USERPROFILE%\.agents\skills`, the
-   remote project into `%USERPROFILE%\pi-remote`,
-3. fills in path placeholders (nothing machine-specific ships in the archive),
-4. checks Node.js >= 22.19 (offers `winget install OpenJS.NodeJS.LTS`),
-5. adds `%USERPROFILE%\.pi\agent\bin` to the user PATH, creates Desktop and
-   Start Menu shortcuts, registers an uninstaller (`installer/uninstall.ps1`).
-
-Run `uninstall.ps1` to remove shortcuts/PATH/registry entries. Your data
-(`.pi/agent`, skills) stays unless you pass `-Purge`.
-
-## Local models: discovery instead of hardcoding
-
-`product/extensions/local-models.ts` registers the `ollama` provider with a
-`refreshModels` callback. It asks the running Ollama server
-(`OLLAMA_HOST`, default `http://127.0.0.1:11434`) for its current model list
-(`/v1/models`, falling back to `/api/tags`), reads `/api/show` for `num_ctx`
-and family hints (reasoning/vision flags), and returns pi model definitions.
-`models.json` ships empty. The bridge refreshes provider catalogs (4 s budget)
-before answering `get_available_models`, so the web UI's **Model** menu always
-shows what is actually running. Pull or delete a model in Ollama and reopen the
-menu.
-
-Test: `node --experimental-strip-types tools/test_local_models.mjs`
-(offline, against a fake Ollama server).
-
-## Agent teamwork
-
-The **Agent teamwork** row in the web UI model menu is the on/off switch for
-pi-crew + pi-dev-team: Off removes the two packages from `settings.json` and
-reloads the extension runtime (single-model mode), On puts them back. Background
-jobs and SSE clients survive the reload (shared registry in `pi-remote.ts`).
+- **`pi-remote.ts`** serves `GET /` (the UI), `GET /events` (SSE), `POST /cmd` (JSON commands),
+  `/sessions`, `/version`, `/files`, `/file`, `/upload-file` and more. It authenticates with one
+  token (query string, bearer header or the `pi_remote` cookie) and keeps jobs, SSE clients and the
+  replay buffer in a process-wide registry so reloading extensions adopts them instead of dropping
+  them.
+- **`local-models.ts`** adds the `ollama` provider at runtime and enriches each model with
+  `num_ctx` → context window plus reasoning/vision hints.
+- **`auto-continue.ts`** listens for `session_before_compact` / `session_compact` and resumes the
+  interrupted task only when compaction interrupted work in progress; manual `/compact` and
+  `willRetry` are skipped.
+- **`web/index.html`** is the single-file UI: sessions drawer, resizable panels, Start panel
+  (workspace files, terminal, browser), goal bar, crew panel, jobs panel and model menu.
+- **`OltiHarness-Setup.exe`** embeds the portable zip built by `export_harness.py`, which strips
+  secrets, sessions, tokens and machine paths, replaces them with restore-time placeholders, scans
+  the payload for secret patterns and writes a SHA-256 manifest.
 
 ## Build a release
 
-Local build needs the pi managed runtime and the extension packages under
-`%USERPROFILE%\.pi\agent`. To create that staging runtime from scratch (it is
-what `portable/export_harness.py` embeds), run:
+Local builds need the pi managed runtime and the extension packages under
+`%USERPROFILE%\.pi\agent`. To stage that runtime from scratch (it is what the exporter embeds), run:
 
 ```powershell
-# requirements: python 3, .NET Framework 4.x (csc.exe ships with Windows)
+# requirements: Python 3, .NET Framework 4.x (csc.exe ships with Windows)
 powershell -ExecutionPolicy Bypass -File tools\ci-bootstrap-pi.ps1 -PiVersion 1.8.0
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 ```
 
 Outputs:
 
-- `dist/olti-harness.zip` (+ `.sha256`) - sanitized portable archive with
-  `manifest.json`, `restore_harness.py`, `pi/agent`, `skills`, `remote`
-- `dist/OltiHarness-Setup-<version>.exe` (+ `.sha256`) - single-file Windows
-  installer with the archive embedded
+- `dist/olti-harness.zip` (+ `.sha256`): sanitized portable archive with `manifest.json`,
+  `restore_harness.py`, `pi/agent`, `skills` and `remote`
+- `dist/OltiHarness-Setup-<version>.exe` (+ `.sha256`): single-file Windows installer with the
+  archive embedded
 
-On GitHub, pushing a `v*` tag (or running the workflow manually) executes
-`.github/workflows/release.yml`: it runs the tests, bootstraps the pinned pi
-runtime and packages with `tools/ci-bootstrap-pi.ps1`, builds the zip and
-installer, and attaches them to the release. The sanitized configs in
-`product/config/` are the source of truth for the shipped settings.
+On GitHub, pushing a `v*` tag (or running the workflow manually) runs
+[`.github/workflows/release.yml`](.github/workflows/release.yml): it runs the tests, bootstraps the
+pinned pi runtime and packages with `tools/ci-bootstrap-pi.ps1`, builds the zip and installer, and
+attaches them to the release. Sanitized configs in `product/config/` are the source of truth for
+the shipped settings.
 
-`portable/export_harness.py` strips secrets, sessions, tokens and machine paths
-and refuses to write the zip when its secret scan hits anything. Options:
-`--slim` (no npm node_modules), `--encrypt` (AES-256 via 7-Zip), `--all-skills`,
-`--teamwork on|off|keep`, `--dry-run`.
+`portable/export_harness.py` options: `--slim` (no npm `node_modules`), `--encrypt` (AES-256 via
+7-Zip), `--all-skills`, `--teamwork on|off|keep`, `--dry-run`.
 
 ## Development checks
 
 ```bash
 node --experimental-strip-types --check product/extensions/pi-remote.ts
 node --experimental-strip-types --check product/extensions/local-models.ts
+node --experimental-strip-types --check product/extensions/auto-continue.ts
 node --experimental-strip-types tools/test_local_models.mjs
 python -m py_compile portable/export_harness.py portable/restore_harness.py
 ```
 
 ## Android client
 
-`android/` holds the WebView client sources and build scripts
-(`setup-sdk.ps1`, `build.ps1`); the SDK and APK outputs stay out of the repo.
+`android/` holds the WebView client sources and build scripts (`setup-sdk.ps1`, `build.ps1`); the
+SDK and APK outputs stay out of the repo.
+
+## FAQ
+
+**What is Olti Harness?**
+A Windows distribution of the pi coding agent with the pi-remote web and phone bridge, dynamic
+Ollama model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and a
+one-click installer.
+
+**Is it free and open source?**
+Yes. MIT licensed; the installer and portable zip are free downloads from the releases page.
+
+**Does it work with local models and Ollama?**
+Yes. The `local-models` extension registers the Ollama provider and queries `OLLAMA_HOST` every
+refresh. No model ids are hardcoded.
+
+**How do I turn Agent teamwork on or off?**
+Model menu → Agent teamwork → Off or On. Off removes `npm:pi-crew` and `npm:pi-dev-team` from
+`settings.json` and reloads the runtime; On puts them back.
+
+**Do background jobs survive a reload?**
+Yes. Jobs, clients and the replay buffer live in a process-wide registry adopted by the reloaded
+extension. Only a real pi exit or session switch stops them.
+
+**Can I use it from my phone?**
+Yes. The bridge serves a responsive 9:16 layout at the same URL and the repo includes an Android
+WebView client. Keep the token private and expose the bridge only on trusted networks.
+
+## License and credits
+
+MIT licensed. pi is the coding agent runtime by [pi.dev](https://pi.dev); this project is not
+affiliated with or endorsed by its authors. Screenshots use sample sessions generated for the site.

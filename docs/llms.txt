@@ -1,0 +1,29 @@
+# Olti Harness
+
+> Olti Harness is a portable Windows distribution of the pi coding agent with the pi-remote web and phone UI, dynamic Ollama local model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and a one-file Windows installer.
+
+## Main links
+
+- [Homepage](https://darktenebr01.github.io/olti-harness/)
+- [Source on GitHub](https://github.com/Darktenebr01/olti-harness)
+- [Latest release and downloads](https://github.com/Darktenebr01/olti-harness/releases/latest)
+- [Changelog](https://github.com/Darktenebr01/olti-harness/blob/main/CHANGELOG.md)
+- [License (MIT)](https://github.com/Darktenebr01/olti-harness/blob/main/LICENSE)
+
+## What it does
+
+- Self-hosted web UI and phone bridge for the pi coding agent (pi-remote extension): streaming chat, tool blocks, thinking, token usage, sessions drawer, resizable panels, Start panel.
+- Live local model discovery: the local-models extension registers the Ollama provider with refreshModels and reads OLLAMA_HOST (default http://127.0.0.1:11434), so no model ids are hardcoded.
+- Agent teamwork: one switch in the model menu loads or unloads pi-crew and pi-dev-team from settings.json and reloads the extension runtime.
+- Background jobs: detached commands stream output over SSE, can be stopped or cleared, and survive extension reloads.
+- Goal loop: the bridge queues follow-up turns until the goal is achieved, paused or the turn cap is reached.
+- Auto-continue: resumes a task interrupted by automatic context compaction or pi-crew's compaction guard.
+- Windows installer (OltiHarness-Setup-0.2.0.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
+- Android WebView client and responsive 9:16 phone layout.
+
+## Requirements
+
+- Windows 10 or 11 x64
+- Node.js 22.19 or newer
+- Optional: Ollama for local models
+- Optional: Python 3.10+ for the portable restore script and exporter

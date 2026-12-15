@@ -14,6 +14,9 @@
   extension packages (`tools/ci-bootstrap-pi.ps1`), so tags build the installer
   on GitHub Actions. Sanitized config templates (settings, pi-crew, compactor)
   live in `product/config/`.
+- GitHub Pages landing page in `docs/` (SEO meta tags, Open Graph card,
+  SoftwareApplication + FAQPage JSON-LD, robots.txt, sitemap.xml, llms.txt)
+  and sanitized product screenshots rendered from a demo bridge with sample data.
 - Earlier work included in 0.2.0: pi-remote bridge with SSE, background jobs
   that survive reloads, crew panel with clear, Agent teamwork on/off switch,
   auto-continue extension, 9:16 Android WebView client.
