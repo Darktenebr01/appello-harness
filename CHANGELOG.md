@@ -8,6 +8,7 @@
 - Redesigned background jobs as the **Environment** card: workspace name/path, collapsible Background jobs count, single status-sorted list with running/success/failed icons, relative ages, and expandable command/output panels with Copy and Stop. The right tools panel and the jobs popover share the same card, and the card stays in sync with the current workspace.
 - New **`background_job`** tool so the agent can start long-running shell commands that appear in the Environment card and keep running after the turn. Agent-started jobs run with pi's configured Bash shell (including Git Bash on Windows); the UI's New background command remains available.
 - Added a `get_tools` bridge diagnostic command for active/registered tool names.
+- The Android WebView client is now attached to the v1.2 release as `AppelloHarness-1.2.apk` (debug-signed, Android 8.0+), with a SHA-256 sidecar.
 
 ## 1.1
 

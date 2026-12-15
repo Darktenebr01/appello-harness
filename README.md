@@ -202,7 +202,8 @@ python -m py_compile portable/export_harness.py portable/restore_harness.py
 ## Android client
 
 `android/` holds the WebView client sources and build scripts (`setup-sdk.ps1`, `build.ps1`); the
-SDK and APK outputs stay out of the repo.
+SDK and APK outputs stay out of the repo. Release builds attach the debug-signed client as
+`AppelloHarness-<version>.apk` with a `.sha256` sidecar.
 
 ## FAQ
 
