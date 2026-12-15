@@ -28,7 +28,9 @@ At v1.2 the repository root is a prepared Pi package (`package.json`, version `1
 - `@earendil-works/pi-coding-agent` is a `peerDependencies` entry with `"*"`; no host package
   is bundled.
 
-The package has not been published to npm yet, so it is not in the pi.dev gallery.
+The package can be installed from GitHub today with
+`pi install git:github.com/Darktenebr01/appello-harness`. It has not been published to npm
+yet, so it is not in the pi.dev gallery.
 
 At the time of writing, these names had no npm package: `appello-harness`,
 `pi-appello-harness`, `@darktenebr01/appello-harness`. Check again before publishing.
@@ -41,9 +43,10 @@ source checkout and an npm/git package serve their own `web/index.html`.
 ## Test and publish
 
 The package was tested by `npm pack`, extracting the tarball, `pi install <extracted-dir>`
-in an isolated `--agent-dir`, starting pi in RPC mode, and confirming the bridge served the
-packaged `web/index.html` and `get_commands` listed `skill:appello-harness` with package
-origin. Repeat that after changing `package.json`, extensions, the skill or `web/index.html`.
+in an isolated `--agent-dir`, and by `pi install git:github.com/Darktenebr01/appello-harness`.
+Starting pi in RPC mode confirmed the bridge served the packaged `web/index.html` and
+`get_commands` listed `skill:appello-harness` with package origin. Repeat that after
+changing `package.json`, extensions, the skill or `web/index.html`.
 
 ```powershell
 npm pack --dry-run
