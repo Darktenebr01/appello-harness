@@ -2,7 +2,7 @@
 
 ## 0.2.0
 
-- Rebranded to Appello: Appello Harness / Appello Remote wordmark, new Appello logo mark, redesigned quick-tools panel, Appello Android launcher icon and APK label.
+- Rebranded to Appello Harness: new Appello logo mark, refreshed wordmark and badge, redesigned quick-tools panel, Appello Android launcher icon and APK label. Tagline is now "Remote Harness for Pi Coding Agent"; the brain emoji was removed from thinking blocks.
 - Dynamic local model discovery: `product/extensions/local-models.ts` registers
   the Ollama provider with `refreshModels`; `models.json` ships empty and the
   bridge refreshes catalogs before listing models in the web UI.
