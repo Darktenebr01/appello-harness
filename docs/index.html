@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Appello Harness — pi-remote web UI for the pi coding agent</title>
-<meta name="description" content="Self-hosted web and phone UI for the pi coding agent: live Ollama model discovery, agent teamwork, background jobs, goal loop and a Windows installer.">
+<meta name="description" content="Self-hosted web and phone UI for the pi coding agent: live Ollama model discovery, agent teamwork, background jobs, goal loop and a Windows installer. Try the live browser demo before installing.">
 <meta name="keywords" content="Appello Harness, pi-remote, pi coding agent, pi web UI, pi remote, remote coding agent, Ollama, local LLM, local coding agent, offline coding agent, multi-agent coding, agent teamwork, pi-crew, pi-dev-team, agent orchestration, background jobs, goal loop, auto-continue, Windows installer, portable AI agent, self-hosted AI agent, open source coding agent">
 <link rel="canonical" href="https://darktenebr01.github.io/appello-harness/">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -149,6 +149,7 @@
     <a class="brand" href="./" aria-label="Appello Harness home"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="apGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86a4ff"/><stop offset="1" stop-color="#8a6bf5"/></linearGradient></defs><rect x="0.5" y="0.5" width="31" height="31" rx="9.5" fill="url(#apGrad)"/><path d="M9.9 22.9 15.2 9.9a.85.85 0 0 1 1.6 0l5.3 13" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.7 18.2h6.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="23.1" cy="9.5" r="2.05" fill="#ffbd6e"/></svg>Appello Harness</a>
     <nav aria-label="Primary">
       <a href="#features">Features</a>
+      <a href="demo.html">Live demo</a>
       <a href="#screens">Screens</a>
       <a href="#how">How it works</a>
       <a href="#install">Install</a>
@@ -169,6 +170,7 @@
       <p class="lead">Run long coding tasks from any browser on your network. Appello Harness bundles the pi coding agent with the pi-remote bridge, finds the Ollama models that are actually running, switches multi-agent teamwork on or off, and installs the whole runtime on Windows in one step.</p>
       <div class="cta">
         <a class="btn primary" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Download for Windows</a>
+        <a class="btn" href="demo.html">Try the live demo</a>
         <a class="btn" href="https://github.com/Darktenebr01/appello-harness">View source on GitHub</a>
       </div>
       <ul class="chips" aria-label="Highlights">
@@ -176,6 +178,7 @@
         <li>Windows 10 / 11</li>
         <li>pi 1.8.0 runtime bundled</li>
         <li>Web UI + Android WebView client</li>
+        <li>Try it in the browser</li>
       </ul>
     </div>
     <figure class="shotframe">
@@ -309,6 +312,7 @@
     <p class="eyebrow">FAQ</p>
     <h2 id="faq-title">Questions people ask before installing</h2>
     <details open><summary>What is Appello Harness?</summary><p>Appello Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, dynamic Ollama model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and a one-click installer. Everything runs locally on your machine.</p></details>
+    <details><summary>Can I try it before installing?</summary><p>Yes. The <a href="demo.html">live demo</a> runs the real web UI in your browser with simulated sessions, background jobs and model providers. Nothing is sent to a server and no installation is required.</p></details>
     <details><summary>Is Appello Harness free and open source?</summary><p>Yes. The source is on GitHub under the MIT license, and the Windows installer and portable zip are free downloads from the releases page.</p></details>
     <details><summary>Does it work with local models and Ollama?</summary><p>Yes. The local-models extension registers the Ollama provider and queries <code>OLLAMA_HOST</code> (default <code>http://127.0.0.1:11434</code>) for the models that are currently running. The shipped <code>models.json</code> has no hardcoded model ids, and the Model menu refreshes the catalog before it opens.</p></details>
     <details><summary>How do I turn Agent teamwork on or off?</summary><p>Open the model menu in the web UI and choose <b>Agent teamwork</b>. Off removes <code>npm:pi-crew</code> and <code>npm:pi-dev-team</code> from <code>settings.json</code> and reloads the extension runtime, returning to single-model mode. On puts them back. The reload is deferred while a turn is streaming.</p></details>
@@ -324,7 +328,7 @@
 <footer>
   <div class="wrap">
     <p><strong>Appello Harness</strong> is an independent open-source project. pi is the coding agent runtime by <a href="https://pi.dev">pi.dev</a>; this project is not affiliated with or endorsed by its authors.</p>
-    <p>Screenshots on this page use sample sessions generated for the site. <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · <a href="https://github.com/Darktenebr01/appello-harness/releases/latest">Releases</a> · <a href="https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md">Changelog</a> · MIT license</p>
+    <p>Screenshots on this page use sample sessions generated for the site. <a href="demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · <a href="https://github.com/Darktenebr01/appello-harness/releases/latest">Releases</a> · <a href="https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md">Changelog</a> · MIT license</p>
   </div>
 </footer>
 
@@ -355,7 +359,8 @@
         "Ongoing goal loop with pause, resume and turn cap",
         "Auto-continue after automatic context compaction",
         "One-file Windows installer and sanitized portable archive",
-        "Android WebView client"
+        "Android WebView client",
+        "Interactive browser live demo"
       ],
       "screenshot": [
         "https://darktenebr01.github.io/appello-harness/ui-overview.png",
@@ -374,6 +379,7 @@
       "@type": "FAQPage",
       "mainEntity": [
         { "@type": "Question", "name": "What is Appello Harness?", "acceptedAnswer": { "@type": "Answer", "text": "Appello Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, dynamic Ollama model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and a one-click installer. Everything runs locally on your machine." } },
+        { "@type": "Question", "name": "Can I try it before installing?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The live demo at https://darktenebr01.github.io/appello-harness/demo.html runs the real web UI in your browser with simulated sessions, background jobs and model providers. Nothing is sent to a server and no installation is required." } },
         { "@type": "Question", "name": "Is Appello Harness free and open source?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The source is on GitHub under the MIT license, and the Windows installer and portable zip are free downloads from the releases page." } },
         { "@type": "Question", "name": "Does it work with local models and Ollama?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The local-models extension registers the Ollama provider and queries OLLAMA_HOST (default http://127.0.0.1:11434) for the models that are currently running. The shipped models.json has no hardcoded model ids, and the Model menu refreshes the catalog before it opens." } },
         { "@type": "Question", "name": "How do I turn Agent teamwork on or off?", "acceptedAnswer": { "@type": "Answer", "text": "Open the model menu in the web UI and choose Agent teamwork. Off removes npm:pi-crew and npm:pi-dev-team from settings.json and reloads the extension runtime, returning to single-model mode. On puts them back. The reload is deferred while a turn is streaming." } },

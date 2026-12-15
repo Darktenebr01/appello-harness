@@ -5,6 +5,7 @@
 ## Main links
 
 - [Homepage](https://darktenebr01.github.io/appello-harness/)
+- [Interactive live demo](https://darktenebr01.github.io/appello-harness/demo.html)
 - [Source on GitHub](https://github.com/Darktenebr01/appello-harness)
 - [Latest release and downloads](https://github.com/Darktenebr01/appello-harness/releases/latest)
 - [Changelog](https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md)

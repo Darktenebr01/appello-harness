@@ -16,6 +16,7 @@ that keeps the agent working, auto-continue after context compaction and a one-f
 installer.
 
 **Website:** [darktenebr01.github.io/appello-harness](https://darktenebr01.github.io/appello-harness/) ·
+**Live demo:** [Try the UI in your browser](https://darktenebr01.github.io/appello-harness/demo.html) ·
 **Download:** [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -198,6 +199,18 @@ node --experimental-strip-types --check product/extensions/auto-continue.ts
 node --experimental-strip-types tools/test_local_models.mjs
 python -m py_compile portable/export_harness.py portable/restore_harness.py
 ```
+
+## Website and live demo
+
+`docs/` is the GitHub Pages site. `docs/demo.html` is generated from the real `web/index.html`
+UI and the in-browser bridge shim in `tools/demo-mock.js`; rebuild it with:
+
+```bash
+python tools/build_demo.py
+```
+
+The demo intercepts `/events`, `/cmd`, `/sessions`, `/files` and `/version` in the browser,
+so sessions, background jobs and provider changes stay in the page and no server is needed.
 
 ## Android client
 
