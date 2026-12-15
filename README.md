@@ -1,4 +1,4 @@
-# Olti Harness — Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
+# Olti Harness â€” Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/olti-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/olti-harness/releases/latest)
 [![Version](https://img.shields.io/badge/version-0.2.0-6f8ef7)](CHANGELOG.md)
@@ -13,11 +13,11 @@ local model discovery, multi-agent teamwork, background jobs that survive reload
 that keeps the agent working, auto-continue after context compaction and a one-file Windows
 installer.
 
-**Website:** [darktenebr01.github.io/olti-harness](https://darktenebr01.github.io/olti-harness/) ·
-**Download:** [latest release](https://github.com/Darktenebr01/olti-harness/releases/latest) ·
+**Website:** [darktenebr01.github.io/olti-harness](https://darktenebr01.github.io/olti-harness/) Â·
+**Download:** [latest release](https://github.com/Darktenebr01/olti-harness/releases/latest) Â·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
-![Olti Harness web UI showing a coding chat that adds a /health endpoint, tool output, an ongoing goal bar and the local Ollama model selector](docs/hero.png)
+![Olti Harness web UI showing a coding chat that adds a /health endpoint, tool output, an ongoing goal bar and the local Ollama model selector](docs/ui-overview.png)
 
 ## Why Olti Harness
 
@@ -142,7 +142,7 @@ Olti Harness is a handful of extensions around the pi runtime:
   replay buffer in a process-wide registry so reloading extensions adopts them instead of dropping
   them.
 - **`local-models.ts`** adds the `ollama` provider at runtime and enriches each model with
-  `num_ctx` → context window plus reasoning/vision hints.
+  `num_ctx` â†’ context window plus reasoning/vision hints.
 - **`auto-continue.ts`** listens for `session_before_compact` / `session_compact` and resumes the
   interrupted task only when compaction interrupted work in progress; manual `/compact` and
   `willRetry` are skipped.
@@ -209,7 +209,7 @@ Yes. The `local-models` extension registers the Ollama provider and queries `OLL
 refresh. No model ids are hardcoded.
 
 **How do I turn Agent teamwork on or off?**
-Model menu → Agent teamwork → Off or On. Off removes `npm:pi-crew` and `npm:pi-dev-team` from
+Model menu â†’ Agent teamwork â†’ Off or On. Off removes `npm:pi-crew` and `npm:pi-dev-team` from
 `settings.json` and reloads the runtime; On puts them back.
 
 **Do background jobs survive a reload?**
