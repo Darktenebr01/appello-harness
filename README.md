@@ -105,6 +105,20 @@ slim), `--dry-run`. Then add `%USERPROFILE%\.pi\agent\bin` to PATH and run `pi`.
 Run `installer\uninstall.ps1` (or the uninstaller registered by the setup exe). It removes shortcuts,
 PATH entries and the payload. Your data in `.pi\agent` and your skills stay unless you pass `-Purge`.
 
+## Install as a Pi package
+
+If you use plain pi, the repository root is also a Pi package: `package.json` exposes the
+`pi-remote`, `local-models` and `auto-continue` extensions plus the `appello-harness` skill, and
+includes the web UI. Install it from git:
+
+```powershell
+pi install git:github.com/Darktenebr01/appello-harness
+```
+
+Or from a checkout with `pi install .\path\to\appello-harness`. Once the npm package is published,
+`pi install npm:appello-harness` will be equivalent. Use this route on a plain pi installation, not
+on top of the Windows installer: both register the same extensions and bind the same bridge port.
+
 ## Local models: discovery instead of hardcoding
 
 `product/extensions/local-models.ts` registers the `ollama` provider with a `refreshModels`
@@ -137,6 +151,7 @@ shows each step's model, duration and summary, and lets you clear finished runs.
 | Auto-continue after automatic compaction | `product/extensions/auto-continue.ts` |
 | Dynamic local model discovery (Ollama `refreshModels`) | `product/extensions/local-models.ts` |
 | Web UI (single file) | `web/index.html`, fallback bridge `server.mjs`, launcher `run.bat` |
+| Pi package manifest (extensions + skill + web UI) | `package.json` |
 | Sanitized config shipped in the product | `product/config/` |
 | Skill for agents working on this project | `product/skills/appello-harness/SKILL.md` |
 | Sanitized portable zip builder and restore | `portable/export_harness.py`, `portable/restore_harness.py` |

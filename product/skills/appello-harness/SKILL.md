@@ -27,6 +27,7 @@ machine's checkout, live bridge and publishing notes.
 | Website | `docs/`; <https://darktenebr01.github.io/appello-harness/> |
 | Live demo | `docs/demo.html` (generated); <https://darktenebr01.github.io/appello-harness/demo.html> |
 | Live demo sources | `web/index.html`, `tools/demo-mock.js`, `tools/build_demo.py` |
+| Pi package | `package.json` (extensions + skill + web UI; for `pi install`) |
 | Release inputs | `VERSION`, `VERSIONING.md`, `CHANGELOG.md`, `.github/workflows/release.yml` |
 | Installer / archive builders | `installer/`, `portable/` |
 | Android WebView client | `android/` |
@@ -165,8 +166,10 @@ work (tool result, user turn, aborted/empty assistant, or the crew-guard signatu
 Pi's package gallery is npm-driven: an npm package with `keywords: ["pi-package"]` is
 eligible for <https://pi.dev/packages>. The official pi repository auto-closes new issues
 and PRs and requires `lgtm` approval before PRs, so do not send it promotional issues or
-PRs. Read [references/pi-dev-sharing.md](references/pi-dev-sharing.md) for the package
-shape, current publication state and community channels.
+PRs. The repo root carries a prepared package manifest (`package.json`) exposing the
+extensions, skill and web UI; it is not published to npm yet. Read
+[references/pi-dev-sharing.md](references/pi-dev-sharing.md) for the package shape,
+current publication state, test steps and community channels.
 
 ## Verify before claiming done
 

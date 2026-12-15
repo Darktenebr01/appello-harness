@@ -17,42 +17,44 @@ promotional posts out of that repository and do not send automated issues or PRs
 
 ## Current Appello Harness state
 
-At v1.2 the project has a source repo, GitHub release and website/live demo, but no npm
-package manifest and no published npm package, so it is not in the pi.dev gallery.
+At v1.2 the repository root is a prepared Pi package (`package.json`, version `1.2.0`):
+
+- `keywords` includes `pi-package`; `pi.image` points at `docs/ui-overview.png`.
+- `pi.extensions` exposes `product/extensions/pi-remote.ts`,
+  `product/extensions/local-models.ts` and `product/extensions/auto-continue.ts`.
+- `pi.skills` exposes `product/skills/appello-harness`.
+- `files` whitelists the extensions, skill, `web/index.html`, README/docs assets, license,
+  changelog, versioning, `VERSION` and the local-models test. The web UI is included.
+- `@earendil-works/pi-coding-agent` is a `peerDependencies` entry with `"*"`; no host package
+  is bundled.
+
+The package has not been published to npm yet, so it is not in the pi.dev gallery.
 
 At the time of writing, these names had no npm package: `appello-harness`,
 `pi-appello-harness`, `@darktenebr01/appello-harness`. Check again before publishing.
 
-## Package shape to publish
+`pi-remote.ts` now resolves its web UI from `PI_REMOTE_WEB`, then
+`<package-root>/web/index.html` relative to the extension, then the installer's
+`{{REMOTE_FWD}}/web` placeholder. The installer's placeholder rewrite still works, while the
+source checkout and an npm/git package serve their own `web/index.html`.
 
-A Pi package is an ordinary npm package with conventional directories or a `pi` manifest:
+## Test and publish
 
-```json
-{
-  "name": "appello-harness",
-  "version": "1.2.0",
-  "keywords": ["pi-package"],
-  "pi": {
-    "extensions": ["./extensions/pi-remote.ts", "./extensions/local-models.ts", "./extensions/auto-continue.ts"],
-    "skills": ["./skills"]
-  }
-}
+The package was tested by `npm pack`, extracting the tarball, `pi install <extracted-dir>`
+in an isolated `--agent-dir`, starting pi in RPC mode, and confirming the bridge served the
+packaged `web/index.html` and `get_commands` listed `skill:appello-harness` with package
+origin. Repeat that after changing `package.json`, extensions, the skill or `web/index.html`.
+
+```powershell
+npm pack --dry-run
+# optionally publish once authenticated:
+npm login
+npm publish
 ```
 
-Points that need real work, not just a package.json:
-
-- `pi-remote.ts` currently resolves its web UI as
-  `PI_REMOTE_WEB || "{{REMOTE_FWD}}/web"`, and the installer rewrites the placeholder.
-  For an npm package, add a fallback relative to the installed extension/package root
-  (or ensure the package sets/document `PI_REMOTE_WEB`). Include `web/index.html` in the
-  package.
-- Keep `@earendil-works/pi-coding-agent` in `peerDependencies` with `"*"` (it is supplied
-  by the host) and do not bundle it. Put other runtime dependencies in `dependencies`.
-- Test the package from a local checkout with `pi install ./<package-dir>` (or
-  `pi -e ./<package-dir>`) before publishing, including starting the bridge and opening
-  the web UI. Then `npm pack --dry-run`, `npm login`, and `npm publish`.
-- The gallery is automatic after npm indexing; it is not a paid or manually curated
-  placement.
+Use the package on a plain pi installation, not on top of the Windows installer: both
+register the same extensions and bind the bridge port. The gallery is automatic after npm
+indexing; it is not a paid or manually curated placement.
 
 ## Community channels
 

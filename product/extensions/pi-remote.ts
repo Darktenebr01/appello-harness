@@ -16,11 +16,12 @@
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdirSync, readFile, statSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFile, statSync, writeFileSync, readFileSync } from "node:fs";
 import { readFile as readFileP, readdir as readdirP, rm as rmP, stat as statP, unlink as unlinkP } from "node:fs/promises";
 import { join, extname, dirname, isAbsolute, resolve, sep, relative } from "node:path";
 import { homedir, networkInterfaces, tmpdir } from "node:os";
 import { StringDecoder } from "node:string_decoder";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getMarkdownTheme, getPackageDir, getShellConfig, SHELL_COMMAND_ENV_VAR } from "@earendil-works/pi-coding-agent";
 
@@ -28,8 +29,14 @@ const PORT = Number(process.env.PI_REMOTE_PORT || 8420);
 const HOST = process.env.PI_REMOTE_HOST || "0.0.0.0";
 // install-time placeholder: restore/install rewrites {{REMOTE_FWD}} to the
 // folder the pi-remote project was unpacked into.
-const WEB_DIR =
-  process.env.PI_REMOTE_WEB || "{{REMOTE_FWD}}/web";
+// In a source checkout or Pi package the extension sits under a package
+// root's product/extensions dir, so fall back to that package's web/index.html.
+const WEB_DIR = (() => {
+  if (process.env.PI_REMOTE_WEB) return process.env.PI_REMOTE_WEB;
+  const packageWeb = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "web");
+  if (existsSync(join(packageWeb, "index.html"))) return packageWeb;
+  return "{{REMOTE_FWD}}/web";
+})();
 const MODEL_REFRESH_TIMEOUT_MS = 4000;
 const REPLAY_BUFFER = 5000;
 

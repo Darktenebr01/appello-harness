@@ -20,6 +20,7 @@ the old version before tagging:
 - `android/AndroidManifest.xml` (`versionCode`, `versionName`) and both `aapt2 link`
   branches in `android/build.ps1` (`--version-code`, `--version-name`)
 - `tools/demo-mock.js` version labels and simulated data that mention the release
+- `package.json` `version` (full semver, so app `1.2` is `1.2.0`)
 
 Do not move a published tag to fix post-release metadata. Make a follow-up commit on
 `main` instead; the v1.2 Android version update landed that way.
@@ -40,6 +41,10 @@ Release notes are edited separately with `gh release view --json body`, then `gh
 edit --notes-file <file>`. Write the notes file as UTF-8 without a BOM and keep the
 Downloads table, requirements, highlights, install steps, Android APK mention and live
 demo link. Check that the existing assets survive the edit.
+
+The Pi package at the repo root is published to npm separately; keep its semver version
+in step with a release and verify `npm pack --dry-run` before publishing. See
+[pi-dev-sharing.md](pi-dev-sharing.md).
 
 ## Android APK
 
