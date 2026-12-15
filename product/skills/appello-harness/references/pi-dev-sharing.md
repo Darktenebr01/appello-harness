@@ -68,7 +68,8 @@ indexing; it is not a paid or manually curated placement.
   line, alphabetical. Read `CONTRIBUTING.md` before opening a PR. A possible one-line
   entry is:
 
-  `- [Appello Harness](https://github.com/Darktenebr01/appello-harness) — Windows distribution of pi with a self-hosted web/phone bridge, live browser demo, dynamic Ollama discovery, background jobs and an Agent teamwork switch.`
+  The opened PR is <https://github.com/thevibeworks/awesome-pi-agent/pull/45> (Appello
+  Harness under **Distros, Forks & Things Built on π**).
 
 - The pi community Discord is linked from pi.dev and `CONTRIBUTING.md`
   (<https://discord.com/invite/3cU7Bz4UPx>). Announce the project there and in relevant
