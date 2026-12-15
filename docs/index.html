@@ -273,10 +273,10 @@
       <table>
         <thead><tr><th>Part</th><th>What it does</th></tr></thead>
         <tbody>
-          <tr><td>pi-remote.ts</td><td>Bridge extension. Serves the web UI, the <code>/events</code> SSE stream, <code>POST /cmd</code> commands and endpoints for sessions, files, uploads and versions. Owns background jobs, the crew panel, the goal loop and the Agent teamwork switch.</td></tr>
+          <tr><td>pi-remote.ts</td><td>Bridge extension. Serves the web UI, the <code>/events</code> SSE stream, <code>POST /cmd</code> commands and endpoints for sessions, files, uploads and versions. Owns background jobs, the crew panel, settings/model-provider commands, the goal loop, the Agent teamwork switch and the agent <code>background_job</code> tool.</td></tr>
           <tr><td>local-models.ts</td><td>Registers the <code>ollama</code> provider with a <code>refreshModels</code> callback. Reads <code>OLLAMA_HOST</code> (default <code>http://127.0.0.1:11434</code>) and turns the running server's catalog into pi model definitions. <code>models.json</code> ships with empty providers.</td></tr>
           <tr><td>auto-continue.ts</td><td>Listens for compaction events and sends a continuation message when automatic compaction interrupted a task. Skips manual <code>/compact</code>, retried turns and already-continued branches.</td></tr>
-          <tr><td>web/index.html</td><td>Single-file UI with streaming markdown and syntax highlighting, tool blocks, thinking blocks, token and context stats, a sessions drawer, resizable panels and the tools panel (workspace files, terminal, browser).</td></tr>
+          <tr><td>web/index.html</td><td>Single-file UI with streaming markdown and syntax highlighting, tool blocks, thinking blocks, token and context stats, a sessions drawer, resizable panels and the tools panel (workspace files, terminal, browser). The Settings dialog manages API keys and model providers; the Environment card shows background jobs and the agent's <code>background_job</code> tool.</td></tr>
           <tr><td>AppelloHarness-Setup.exe</td><td>One-file Windows installer with the portable payload embedded. Verifies <code>manifest.json</code> SHA-256 hashes, copies the runtime to <code>%USERPROFILE%\.pi\agent</code>, extracts the remote project, checks Node.js 22.19+, adds the pi bin folder to PATH, creates shortcuts and registers an uninstaller.</td></tr>
           <tr><td>export_harness.py</td><td>Builds the sanitized portable zip: removes sessions, tokens and credentials, replaces machine paths and usernames with placeholders, scans for secret patterns, writes a per-file manifest and refuses to publish on a hit. Optional slim and AES-256 modes.</td></tr>
         </tbody>
@@ -290,11 +290,11 @@
     <h2 id="install-title">Install on Windows</h2>
     <p class="section-lead">Download the setup exe or the portable archive from the latest release. Both are built by the repository's GitHub Actions workflow from tagged commits.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Get AppelloHarness-Setup-1.1.exe</a>
+      <a class="btn primary" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Get AppelloHarness-Setup-1.2.exe</a>
       <a class="btn" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Portable zip + checksums</a>
     </div>
     <ol class="steps">
-      <li><b>Run the installer.</b> <code>AppelloHarness-Setup-1.1.exe</code> embeds the sanitized payload, verifies every file against <code>manifest.json</code>, then copies the pi runtime, settings, extensions, npm packages and themes into <code>%USERPROFILE%\.pi\agent</code>, the skill into <code>%USERPROFILE%\.agents\skills</code> and the remote project into <code>%USERPROFILE%\pi-remote</code>.</li>
+      <li><b>Run the installer.</b> <code>AppelloHarness-Setup-1.2.exe</code> embeds the sanitized payload, verifies every file against <code>manifest.json</code>, then copies the pi runtime, settings, extensions, npm packages and themes into <code>%USERPROFILE%\.pi\agent</code>, the skill into <code>%USERPROFILE%\.agents\skills</code> and the remote project into <code>%USERPROFILE%\pi-remote</code>.</li>
       <li><b>Node.js 22.19 or newer.</b> The installer checks for it and can offer <code>winget install OpenJS.NodeJS.LTS</code> if it is missing. Node is the only external requirement.</li>
       <li><b>Start the agent.</b> Launch <code>pi</code> from the Start Menu or run <code>run.bat</code> in your pi-remote folder. If your provider needs a key, sign in once with <code>/login</code>. The bridge prints its URL; the token is created on first run in <code>%USERPROFILE%\.pi\agent\pi-remote-token</code>.</li>
       <li><b>Open the web UI.</b> Browse to the printed URL, open the <b>Model</b> menu and pick a model. With Ollama running, the models you have pulled appear automatically. Toggle <b>Agent teamwork</b> to move between a single agent and the pi-crew team.</li>
@@ -341,7 +341,7 @@
       "description": "Portable Windows distribution of the pi coding agent with the pi-remote web and phone UI, dynamic Ollama local model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and an installer.",
       "url": "https://darktenebr01.github.io/appello-harness/",
       "downloadUrl": "https://github.com/Darktenebr01/appello-harness/releases/latest",
-      "softwareVersion": "1.1",
+      "softwareVersion": "1.2",
       "dateModified": "2026-12-15",
       "license": "https://github.com/Darktenebr01/appello-harness/blob/main/LICENSE",
       "softwareRequirements": "Windows 10/11 x64; Node.js 22.19 or newer; optional Ollama for local models",
@@ -349,7 +349,9 @@
         "Self-hosted web UI and phone bridge for the pi coding agent",
         "Live Ollama local model discovery without hardcoded model ids",
         "Agent teamwork switch for pi-crew and pi-dev-team",
-        "Background jobs that stream output and survive extension reloads",
+        "Settings dialog for API keys, custom model providers and model definitions",
+        "Environment card with background jobs that stream output and survive extension reloads",
+        "Agent background_job tool for tracked long-running shell commands",
         "Ongoing goal loop with pause, resume and turn cap",
         "Auto-continue after automatic context compaction",
         "One-file Windows installer and sanitized portable archive",

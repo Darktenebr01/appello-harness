@@ -1,17 +1,17 @@
 # Appello Harness — Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.1-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-14%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.1` now, `1.1.x` for small changes, `1.2` and above for major changes.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.2` now, `1.2.x` for small changes, `1.3` and above for major changes.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted web and phone UI for your pi sessions. It bundles the pi runtime,
-local model discovery, multi-agent teamwork, background jobs that survive reloads, a goal loop
+API and model-provider settings, local model discovery, multi-agent teamwork, background jobs that survive reloads, a goal loop
 that keeps the agent working, auto-continue after context compaction and a one-file Windows
 installer.
 
@@ -33,11 +33,16 @@ installer.
 - **Dynamic Ollama model discovery.** No hardcoded model ids: the `local-models` extension queries the
   running Ollama server on every refresh and registers what it finds, including context size and
   reasoning/vision hints. `models.json` ships empty.
+- **Settings and model providers in the browser.** A Settings dialog manages API keys, built-in
+  providers, custom OpenAI/Anthropic/Gemini-compatible endpoints, fetched model lists and per-model
+  context, token, image and reasoning settings. It can open the local configuration files directly.
 - **Agent teamwork, on your terms.** One switch in the model menu loads or unloads `pi-crew` and
   `pi-dev-team`. Off returns the agent to single-model mode; the crew panel shows every explore,
   execute and verify step.
-- **Background jobs that survive reloads.** Detached commands stream output live over SSE, can be
-  stopped or cleared from the web UI, and stay alive when the extension runtime reloads.
+- **Background jobs that survive reloads.** The Environment card lists jobs with live status, age,
+  expandable command/output and Copy/Stop controls. Detached commands stream over SSE and stay alive
+  when the extension runtime reloads; the agent can start tracked jobs with the `background_job` tool
+  or the UI can start one with New background command.
 - **Goals that keep going.** Set an ongoing goal and the bridge keeps queueing follow-up turns until
   the agent marks it achieved, pauses with a blocker, or reaches the turn cap.
 - **Auto-continue after compaction.** When automatic context compaction (including pi-crew's
@@ -63,7 +68,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.1.exe`** from the
+Download **`AppelloHarness-Setup-1.2.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. Then:
 
@@ -77,7 +82,8 @@ Download **`AppelloHarness-Setup-1.1.exe`** from the
 3. It adds `%USERPROFILE%\.pi\agent\bin` to your user PATH, creates Desktop and Start Menu shortcuts,
    runs a pi runtime smoke test and registers `installer/uninstall.ps1`.
 4. Launch `pi` (or `run.bat` inside your pi-remote folder), sign in with `/login` if your provider
-   needs a key, and open the URL the bridge prints. The bridge creates a fresh token in
+   needs a key, and open the URL the bridge prints. Open **Settings → Models** in the web UI to add
+   API keys or custom providers. The bridge creates a fresh token in
    `%USERPROFILE%\.pi\agent\pi-remote-token` on first run.
 
 ### Install from the portable archive

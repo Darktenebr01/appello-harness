@@ -883,6 +883,106 @@
   #dialog .opts button { padding: 10px; background: var(--panel); color: var(--fg); border: 1px solid #3a3a46; border-radius: 10px; text-align: left; }
   #dialog .opts button:hover { border-color: var(--accent); }
   #dialog input { width: 100%; background: var(--panel); color: var(--fg); border: 1px solid #3a3a46; border-radius: 8px; padding: 10px; font: inherit; }
+  /* ---------- settings modal (Account / General / Models / Agent presets) ---------- */
+  #dialog .card.settingsdlg {
+    padding: 0; max-width: 980px; width: min(96vw, 980px); height: min(88vh, 760px);
+    display: flex; flex-direction: column; overflow: hidden;
+    background: #1b1b1d; border: 1px solid #2f2f34; border-radius: 16px;
+  }
+  .settingsdlg > .dlgx { top: 15px; right: 14px; }
+  .st-top { display: flex; align-items: center; gap: 12px; padding: 15px 56px 12px 20px; border-bottom: 1px solid #2a2a2e; flex: none; }
+  .st-top h3 { margin: 0; font-size: 16px; font-weight: 700; color: #f0f0f3; padding: 0; }
+  .st-top .st-spacer { flex: 1; }
+  .st-open {
+    border: 1px solid #3d3e44; background: #232327; color: #d5d5da; border-radius: 9px;
+    padding: 7px 12px; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap;
+  }
+  .st-open:hover { background: #2c2c31; color: #fff; filter: none; }
+  .st-body { display: flex; flex: 1; min-height: 0; }
+  .st-nav { width: 186px; flex: none; padding: 12px 10px; border-right: 1px solid #2a2a2e; background: #18181a; display: flex; flex-direction: column; gap: 4px; }
+  .st-nav button {
+    display: flex; align-items: center; gap: 10px; border: 0; background: none; color: #b9bac1;
+    font: inherit; font-size: 13px; padding: 9px 10px; border-radius: 9px; text-align: left; cursor: pointer;
+  }
+  .st-nav button svg { width: 16px; height: 16px; color: #9b9ca3; flex: none; }
+  .st-nav button:hover { background: #242427; color: #f0f0f3; filter: none; }
+  .st-nav button.active { background: #2a2a2f; color: #fff; }
+  .st-nav button.active svg { color: #cfd9ff; }
+  .st-main { flex: 1; min-width: 0; overflow-y: auto; padding: 20px 22px; }
+  .st-main h2 { margin: 0 0 4px; font-size: 16px; color: #f0f0f3; }
+  .st-desc { color: #8f9098; font-size: 12.5px; line-height: 1.5; margin: 0 0 16px; }
+  .st-provider {
+    display: flex; align-items: center; gap: 12px; border: 1px solid #393a40; background: #1f1f22;
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 10px;
+  }
+  .st-provider .st-picon { width: 18px; height: 18px; color: #a9b4d6; flex: none; display: inline-flex; justify-content: center; }
+  .st-provider .st-pinfo { flex: 1; min-width: 0; }
+  .st-provider .st-pname { color: #f0f0f3; font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .st-provider .st-pmeta { color: #8f9098; font-size: 12px; margin-top: 3px; }
+  .st-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; background: #555761; flex: none; }
+  .st-dot.ok { background: #42c07a; }
+  .st-editbtn {
+    border: 1px solid #44454c; background: #26262b; color: #e6e6ea; border-radius: 9px;
+    padding: 7px 12px; font: inherit; font-size: 12.5px; cursor: pointer; flex: none;
+  }
+  .st-editbtn:hover { background: #303036; filter: none; }
+  .st-addbtn {
+    width: 100%; border: 1px dashed #4a4b53; background: none; color: #e6e6ea; border-radius: 12px;
+    padding: 16px; font: inherit; font-size: 13.5px; cursor: pointer;
+    display: flex; justify-content: center; align-items: center; gap: 8px;
+  }
+  .st-addbtn:hover { border-color: #6f8ef7; background: #20222a; filter: none; }
+  .st-tabs { display: flex; gap: 4px; background: #232326; border: 1px solid #2f2f34; border-radius: 10px; padding: 4px; margin: 14px 0 16px; }
+  .st-tabs button { flex: 1; border: 0; background: none; color: #b9bac1; font: inherit; font-size: 12.5px; padding: 8px 10px; border-radius: 7px; cursor: pointer; }
+  .st-tabs button.active { background: #3a3b42; color: #fff; }
+  .st-tabs button:hover { color: #fff; filter: none; }
+  .st-tabs button:disabled { opacity: .5; cursor: default; }
+  .st-form { display: flex; flex-direction: column; gap: 14px; }
+  .st-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .st-field label { color: #c9cad0; font-size: 12px; font-weight: 600; }
+  .st-hint { color: #8f9098; font-size: 11.5px; line-height: 1.45; }
+  .st-main input[type="text"], .st-main input[type="password"], .st-main input[type="search"], .st-main select, .st-main textarea {
+    width: 100%; box-sizing: border-box; background: #151517; color: #f0f0f3; border: 1px solid #3a3a40;
+    border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 12.5px;
+  }
+  .st-main input:focus, .st-main select:focus, .st-main textarea:focus {
+    outline: none; border-color: #5f7fe8; box-shadow: 0 0 0 2px rgba(111,142,247,.18);
+  }
+  .st-main input:disabled, .st-main select:disabled { opacity: .6; }
+  .st-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .st-model { border: 1px solid #303035; background: #1c1c1f; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+  .st-model-top { display: flex; gap: 8px; align-items: flex-start; }
+  .st-model-top .st-mdel { border: 0; background: none; color: #9b9ca3; cursor: pointer; padding: 6px; flex: none; border-radius: 6px; }
+  .st-model-top .st-mdel:hover { background: #33222a; color: #ff9aab; filter: none; }
+  .st-model-top .st-mcols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+  .st-checks { display: flex; align-items: center; gap: 14px; color: #c9cad0; font-size: 12.5px; }
+  .st-checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .st-checks input { width: auto !important; min-width: 0; margin: 0; accent-color: #6f8ef7; }
+  .st-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: #c9cad0; cursor: pointer; }
+  .st-toggle input { width: auto !important; margin: 0; accent-color: #6f8ef7; }
+  .st-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #2a2a2e; }
+  .st-btn { border: 1px solid #3e3f45; background: #242428; color: #e6e6ea; border-radius: 9px; padding: 8px 16px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .st-btn:hover { background: #2f2f35; filter: none; }
+  .st-btn.primary { background: #f3f3f6; color: #141416; border-color: #f3f3f6; font-weight: 600; }
+  .st-btn.primary:hover { background: #fff; }
+  .st-btn.danger { color: #ff9aa8; border-color: #4a2a32; }
+  .st-btn:disabled { opacity: .55; cursor: default; }
+  .st-error { color: #ff9aab; background: #2a1e22; border: 1px solid #4a2a32; border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; }
+  .st-info { color: #a9aab1; font-size: 12.5px; line-height: 1.55; background: #1e1e21; border: 1px solid #2c2c31; border-radius: 10px; padding: 12px 14px; }
+  .st-adv { border: 1px solid #2f3035; border-radius: 10px; padding: 10px 12px; background: #1a1a1c; }
+  .st-adv summary { cursor: pointer; color: #c9cad0; font-size: 12.5px; }
+  .st-advbody { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .st-meta { color: #8f9098; font-size: 11.5px; line-height: 1.45; }
+  #hdr { cursor: pointer; border-radius: 7px; }
+  #hdr:hover { background: #232326; }
+  @media (max-width: 720px) {
+    #dialog .card.settingsdlg { width: 100vw; max-width: 100vw; height: 92vh; border-radius: 14px 14px 0 0; }
+    .st-body { flex-direction: column; }
+    .st-nav { width: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid #2a2a2e; padding: 6px; }
+    .st-nav button { flex: none; padding: 8px 10px; font-size: 12.5px; }
+    .st-main { padding: 16px; }
+    .st-row2, .st-model-top .st-mcols { grid-template-columns: 1fr; }
+  }
   /* ---------- dark scrollbars for popovers, dialogs and lists ---------- */
   #modelpop, #morepop, #wspop, #jobspop, #cmdmenu, #flist, .dlgpre, #dialog .card,
   #dsessions, .rbody, #chat, #drawer, textarea {
@@ -1040,6 +1140,82 @@
   }
   #jobspop .jpcode, #jobspop .jpdur { font-size: 11.5px; color: #8e8f96; flex: none; white-space: nowrap; }
   #jobspop .jpcode.bad { color: #e5737c; }
+  /* ---------- environment card + background jobs list ---------- */
+  .envpanel {
+    background: #1b1b1d; border: 1px solid #303035; border-radius: 14px;
+    padding: 15px 16px 12px; box-sizing: border-box; color: #e4e4e7;
+  }
+  #jobspop {
+    position: absolute; z-index: 55; max-height: 72vh; overflow-y: auto;
+    padding: 15px 16px 12px; background: #1b1b1d; border: 1px solid #303035;
+    border-radius: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.5);
+  }
+  #envcard { margin: 0 0 20px; }
+  .envpanel .env-eyebrow { font-size: 12px; font-weight: 600; color: #d8d8dc; margin-bottom: 10px; letter-spacing: .01em; }
+  .envpanel .env-ws { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; line-height: 1.35; }
+  .envpanel .env-ws > svg { width: 16px; height: 16px; flex: none; color: #a8a9b0; }
+  .envpanel .env-wsname { color: #f0f0f2; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .envpanel .env-wsdot { color: #74757d; flex: none; }
+  .envpanel .env-wspath { color: #8b8c93; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .envpanel .env-sep { height: 1px; background: #303035; margin: 14px 0 12px; }
+  .envpanel .env-jobshead {
+    display: flex; align-items: center; gap: 7px; width: 100%; margin: 0; padding: 0;
+    border: 0; border-radius: 0; background: none; color: #e0e0e3;
+    font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer;
+  }
+  .envpanel .env-jobshead:hover { color: #fff; filter: none; }
+  .envpanel .env-jobshead:active { transform: none; }
+  .envpanel .env-count {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 21px; height: 19px;
+    padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: #29292d;
+    color: #c8c8cd; font-size: 11px; font-weight: 500; line-height: 1;
+  }
+  .envpanel .env-headchev { display: inline-flex; align-items: center; justify-content: center; color: #a8a9b0; margin-left: 1px; }
+  .envpanel .env-headchev svg { width: 11px; height: 11px; }
+  .envpanel .env-jobslist { margin-top: 7px; }
+  .envpanel .envrow {
+    display: flex; align-items: center; gap: 9px; width: 100%; margin: 0; padding: 6px 0;
+    border: 0; border-radius: 0; background: none; color: #e6e6e9;
+    font: inherit; font-size: 13px; line-height: 1.45; text-align: left; cursor: pointer;
+  }
+  .envpanel .envrow:hover { color: #fff; filter: none; }
+  .envpanel .envrow:active { transform: none; }
+  .envpanel .env-status { width: 15px; height: 15px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: #8d8e95; }
+  .envpanel .env-status svg { width: 15px; height: 15px; display: block; }
+  .envpanel .env-status.ok { color: #42b76b; }
+  .envpanel .env-status.run svg { animation: envspin 1.15s linear infinite; }
+  @keyframes envspin { to { transform: rotate(360deg); } }
+  .envpanel .env-cmd { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .envpanel .env-age { flex: none; color: #8a8b92; font-size: 12px; white-space: nowrap; margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .envpanel .env-chev { flex: none; width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; color: #a3a4ab; }
+  .envpanel .env-chev svg { width: 12px; height: 12px; }
+  .envpanel .env-outbox {
+    position: relative; margin: 3px 0 10px; padding: 12px 12px 10px;
+    background: #18181a; border: 1px solid #2b2b2f; border-radius: 10px;
+  }
+  .envpanel .env-outacts { position: absolute; top: 7px; right: 8px; display: flex; align-items: center; gap: 2px; }
+  .envpanel .env-copy, .envpanel .env-stop {
+    border: 0; border-radius: 5px; background: none; padding: 2px 5px;
+    color: #a9aab1; font: inherit; font-size: 12px; line-height: 1.4; cursor: pointer;
+  }
+  .envpanel .env-copy:hover, .envpanel .env-stop:hover { color: #fff; background: #252529; filter: none; }
+  .envpanel .env-stop { color: #dc9aa3; }
+  .envpanel .env-cmdpre, .envpanel .env-outpre {
+    margin: 0; font: 12px/1.55 Consolas, "Cascadia Mono", Menlo, monospace;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .envpanel .env-cmdpre { padding-right: 62px; color: #d7d7da; }
+  .envpanel .env-outpre { color: #d2d2d6; max-height: 260px; overflow-y: auto; }
+  .envpanel .env-sep2 { height: 1px; background: #2d2d31; margin: 10px -12px; }
+  .envpanel .env-empty { color: #8d8e95; font-size: 12.5px; padding: 8px 0 4px; }
+  .envpanel .env-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+  .envpanel .env-new, .envpanel .env-clear {
+    border: 0; border-radius: 5px; background: none; padding: 4px 0;
+    color: #9a9ba2; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .envpanel .env-new { color: #aab5e8; }
+  .envpanel .env-new:hover, .envpanel .env-clear:hover { color: #fff; filter: none; }
+  .envpanel .env-new:active, .envpanel .env-clear:active { transform: none; }
   /* ---------- teamwork popover (pi-crew runs) ---------- */
   #crewbtn {
     display: inline-flex; align-items: center; gap: 9px; min-width: 0;
@@ -1172,7 +1348,7 @@
     <button id="crewbtn" type="button" hidden><span class="spin"></span><span id="crewfull"></span><span id="crewshort"></span><span class="chev">&#8964;</span></button>
   </div>
   <div id="usagePill" hidden></div>
-  <div id="jobspop" hidden></div>
+  <div id="jobspop" class="envpanel" hidden></div>
   <div id="crewpop" hidden></div>
   <div class="maitop">
     <button id="sessionsbtn" class="iconbtn" type="button" title="Collapse sidebar  (Ctrl + B)">&#9776;</button>
@@ -1256,6 +1432,7 @@
   </div>
   <div class="rbody">
     <div class="rwrap">
+      <div id="envcard" class="envpanel" aria-label="Environment"></div>
       <div class="rhero">
         <span class="rheroeyebrow">Quick actions</span>
         <h3>Shape the session from one place</h3>
@@ -1769,7 +1946,7 @@ function handleEvent(ev) {
       // another client (or a /cmd job_clear) removed finished jobs
       const gone = ev.ids || [];
       for (const id of gone) removeJob(id);
-      if (gone.length) { jobsPopSig = ""; refreshJobs(); }
+      if (gone.length) { invalidateJobSurfaces(); refreshJobs(); }
       break;
     }
     case "message_start": {
@@ -2166,7 +2343,7 @@ function syncJobs(list) {
     if (!keep.has(id)) removeJob(id);
   }
   for (const j of list || []) upsertJob(j);
-  jobsPopSig = "";
+  invalidateJobSurfaces();
   refreshJobs();
 }
 
@@ -2196,9 +2373,9 @@ function refreshJobs() {
   } else {
     btn.hidden = true;
     if (jobsPopOpen) setJobsPop(false);
-    return;
   }
-  if (jobsPopOpen) renderJobsPop();
+  if (jobsPopOpen) renderJobSurface($("jobspop"), "pop");
+  renderJobSurface($("envcard"), "env");
 }
 const queueJobs = () => {
   if (jobsRaf) return;
@@ -2209,23 +2386,29 @@ new MutationObserver(queueJobs).observe(chat, { childList: true, subtree: true, 
 setInterval(() => {
   for (const j of jobs.values()) if (j.status === "running") renderJobBlock(j);
   refreshJobs();
-  if (jobsPopOpen) renderJobsPop();
+  updateJobSurfaceDynamic($("jobspop"));
+  updateJobSurfaceDynamic($("envcard"));
 }, 1000);
 
-// ---------- background-jobs popover ----------
-const JP_STOP_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.4" y="4.4" width="7.2" height="7.2" rx="1.4" fill="currentColor"/></svg>';
-const JP_CHEV_DOWN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.6L8 10.2 12 6.6"/></svg>';
-const JP_CHEV_UP = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.4L8 5.8 12 9.4"/></svg>';
+// ---------- background-jobs popover + environment card ----------
+const ENV_FOLDER_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v5.2c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg>';
+const ENV_ICON_RUN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="8" cy="8" r="5.7" opacity=".45"/><path d="M8 2.3A5.7 5.7 0 0 1 13.7 8" stroke-linecap="round"/></svg>';
+const ENV_ICON_OK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.9"/><path d="M5.1 8.2l1.9 1.9 4-4.1"/></svg>';
+const ENV_ICON_BAD = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.9"/><path d="M4.2 4.2l7.6 7.6"/></svg>';
+const JP_CHEV_DOWN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.4L8 10.2 12 6.4"/></svg>';
+const JP_CHEV_UP = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.6L8 5.8 12 9.6"/></svg>';
+const JP_CHEV_RIGHT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.4 4L10.2 8 6.4 12"/></svg>';
 let jobsPopOpen = false;
-let jobsPopSig = "";
+const jobSurfaceSig = { pop: "", env: "" };
 const jobExpanded = new Set(); // job ids whose inline output is open
-const jobSecCollapsed = { running: false, finished: false };
+const jobSurfaceCollapsed = { pop: false, env: true };
+function invalidateJobSurfaces() { jobSurfaceSig.pop = ""; jobSurfaceSig.env = ""; }
 
 function positionJobsPop() {
   const pop = $("jobspop"), btn = $("jobsbtn"), main = $("main");
   if (!pop || pop.hidden) return;
   const br = btn.getBoundingClientRect(), mr = main.getBoundingClientRect();
-  const width = Math.min(560, Math.max(260, mr.width - 24));
+  const width = Math.min(372, Math.max(250, mr.width - 24));
   pop.style.width = width + "px";
   let left = br.left - mr.left - 8;
   left = Math.max(8, Math.min(left, mr.width - width - 8));
@@ -2252,197 +2435,230 @@ function fallbackCopy(text, done) {
   try { document.execCommand("copy"); done(); } catch { toast("Copy failed"); }
   ta.remove();
 }
-
-function fillJobRow(row, j) {
-  const meta = row.querySelector(".jpmeta");
-  if (meta) meta.textContent = (j.shell || "sh") + "  " + (j.status === "running" ? jobDuration(j) : jobStatusText(j));
+function jobAgo(j) {
+  const running = j.status === "running";
+  const base = running ? (j.startedAt || Date.now()) : (j.endedAt || j.startedAt || Date.now());
+  const s = Math.max(0, Math.floor((Date.now() - base) / 1000));
+  let t;
+  if (s < 60) t = s + "s";
+  else if (s < 3600) t = Math.floor(s / 60) + "m";
+  else if (s < 86400) t = Math.floor(s / 3600) + "h";
+  else t = Math.floor(s / 86400) + "d";
+  return running ? t : t + " ago";
 }
-
-function updateJobsPopDynamic() {
-  const pop = $("jobspop");
-  if (!pop) return;
-  pop.querySelectorAll(".jprow").forEach((row) => {
+function envWorkspaceInfo() {
+  const cur = (drawerData.sessions || []).find((s) => s.current);
+  const cwd = String((cur && cur.cwd) || "").trim();
+  if (cwd) {
+    const clean = cwd.replace(/[\\/]+$/, "");
+    const rootMatch = clean.match(/^[A-Za-z]:/);
+    const root = rootMatch ? rootMatch[0] + "\\" : (clean.startsWith("/") ? "/" : "");
+    const parts = clean.split(/[\\/]/).filter(Boolean);
+    const name = (rootMatch && clean === rootMatch[0]) ? root : (parts[parts.length - 1] || clean || cwd);
+    return { name, path: root };
+  }
+  const chip = ($("chipSession") && $("chipSession").textContent || "").trim();
+  return { name: chip && chip !== "current workspace" ? chip : "Workspace", path: "" };
+}
+function envStatusKind(j) {
+  if (j.status === "running") return "run";
+  if (j.status === "exited" && j.code === 0) return "ok";
+  return "bad";
+}
+function updateJobSurfaceDynamic(container) {
+  if (!container) return;
+  container.querySelectorAll(".envrow").forEach((row) => {
     const j = jobs.get(row.dataset.id);
     if (!j) return;
-    fillJobRow(row, j);
+    const age = row.querySelector(".env-age");
+    if (age) age.textContent = jobAgo(j);
     const box = row.nextElementSibling;
-    if (box && box.classList.contains("jpoutbox")) {
-      const outPre = box.querySelector(".jpoutpre");
-      if (outPre) {
-        const atBottom = outPre.scrollHeight - outPre.scrollTop - outPre.clientHeight < 24;
-        outPre.textContent = jobOutText(j);
-        if (atBottom) outPre.scrollTop = outPre.scrollHeight;
+    if (box && box.classList.contains("env-outbox")) {
+      const pre = box.querySelector(".env-outpre");
+      if (pre) {
+        const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24;
+        pre.textContent = jobOutText(j);
+        if (atBottom) pre.scrollTop = pre.scrollHeight;
       }
     }
   });
 }
-
-function renderJobsPop() {
-  const pop = $("jobspop");
-  if (!pop || !jobsPopOpen) return;
-  const all = [...jobs.values()];
-  const running = all.filter((j) => j.status === "running").sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
-  const finished = all.filter((j) => j.status !== "running").sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0)).slice(0, 8);
-  const sig = all.map((j) => j.id + ":" + j.status + (jobExpanded.has(j.id) ? "1" : "0")).join("|") +
-    "|" + (jobSecCollapsed.running ? "r" : "") + (jobSecCollapsed.finished ? "f" : "");
-  if (sig === jobsPopSig) { updateJobsPopDynamic(); return; }
-  jobsPopSig = sig;
-  const keepScroll = pop.scrollTop;
-  pop.innerHTML = "";
-
-  const section = (title, count, key, clearable) => {
-    const collapsed = !!jobSecCollapsed[key];
-    const hd = document.createElement("div");
-    hd.className = "jpsection jphead";
-    const tog = document.createElement("button");
-    tog.type = "button";
-    tog.className = "jpsectog";
-    tog.innerHTML = collapsed ? JP_CHEV_UP : JP_CHEV_DOWN;
-    tog.title = collapsed ? "Show" : "Hide";
-    tog.onclick = () => { jobSecCollapsed[key] = !collapsed; jobsPopSig = ""; renderJobsPop(); };
-    const label = document.createElement("span");
-    label.textContent = title + " " + count;
-    hd.append(tog, label);
-    if (clearable) {
-      const clr = document.createElement("button");
-      clr.type = "button";
-      clr.className = "jpclear";
-      clr.textContent = "Clear";
-      clr.onclick = () => clearFinishedJobs();
-      hd.appendChild(clr);
-    }
-    pop.appendChild(hd);
-    return !collapsed;
-  };
-
-  const outBox = (j) => {
-    const box = document.createElement("div");
-    box.className = "jpoutbox";
-    const copy = document.createElement("button");
-    copy.type = "button";
-    copy.className = "jpcopy";
-    copy.textContent = "Copy";
-    copy.onclick = (e) => {
-      e.stopPropagation();
-      const text = jobCmdBlock(j) + "\n\n" + (j.output || "");
-      const done = () => toast("Copied");
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
-      else fallbackCopy(text, done);
-    };
-    const preCmd = document.createElement("pre");
-    preCmd.className = "jpcmdpre";
-    preCmd.textContent = jobCmdBlock(j);
-    const sep = document.createElement("div");
-    sep.className = "jpsep";
-    const preOut = document.createElement("pre");
-    preOut.className = "jpoutpre";
-    preOut.textContent = jobOutText(j);
-    box.append(copy, preCmd, sep, preOut);
-    return box;
-  };
-
-  const toggleBtn = (j, open) => {
-    const tog = document.createElement("button");
-    tog.type = "button";
-    tog.className = "jpbtn jptoggle";
-    tog.title = open ? "Hide output" : "Show output";
-    tog.innerHTML = open ? JP_CHEV_UP : JP_CHEV_DOWN;
-    tog.onclick = (e) => {
-      e.stopPropagation();
-      if (jobExpanded.has(j.id)) jobExpanded.delete(j.id); else jobExpanded.add(j.id);
-      jobsPopSig = "";
-      renderJobsPop();
-    };
-    return tog;
-  };
-
-  // running: spinner · command / shell + elapsed · [toggle] [stop]
-  const runningRow = (j) => {
-    const r = document.createElement("div");
-    r.className = "jprow";
-    r.dataset.id = j.id;
-    const ic = document.createElement("span");
-    ic.className = "jpspin";
-    r.appendChild(ic);
-    const main = document.createElement("div");
-    main.className = "jpmain";
-    const cmdEl = document.createElement("div");
-    cmdEl.className = "jpcmd";
-    cmdEl.textContent = j.command;
-    cmdEl.title = j.command;
-    const meta = document.createElement("div");
-    meta.className = "jpmeta";
-    main.append(cmdEl, meta);
-    r.appendChild(main);
-    const open = jobExpanded.has(j.id);
-    r.appendChild(toggleBtn(j, open));
+function envOutBox(j) {
+  const box = document.createElement("div");
+  box.className = "env-outbox";
+  box.dataset.forJob = j.id;
+  const acts = document.createElement("div");
+  acts.className = "env-outacts";
+  if (j.status === "running") {
     const stop = document.createElement("button");
     stop.type = "button";
-    stop.className = "jpbtn jpstop";
+    stop.className = "env-stop";
+    stop.textContent = "Stop";
     stop.title = "Stop task " + j.command;
-    stop.innerHTML = JP_STOP_ICON;
     stop.onclick = (e) => {
       e.stopPropagation();
       cmd({ type: "job_kill", id: j.id });
       toast("Cancelling \u2026");
     };
-    r.appendChild(stop);
-    pop.appendChild(r);
-    if (open) pop.appendChild(outBox(j));
+    acts.appendChild(stop);
+  }
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "env-copy";
+  copy.textContent = "Copy";
+  copy.onclick = (e) => {
+    e.stopPropagation();
+    const cur = jobs.get(j.id) || j;
+    const text = jobCmdBlock(cur) + "\n\n" + (cur.output || "");
+    const done = () => toast("Copied");
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+    else fallbackCopy(text, done);
   };
+  acts.appendChild(copy);
+  const preCmd = document.createElement("pre");
+  preCmd.className = "env-cmdpre";
+  preCmd.textContent = jobCmdBlock(j);
+  const sep = document.createElement("div");
+  sep.className = "env-sep2";
+  const preOut = document.createElement("pre");
+  preOut.className = "env-outpre";
+  preOut.textContent = jobOutText(j);
+  box.append(acts, preCmd, sep, preOut);
+  return box;
+}
+function renderJobSurface(container, key) {
+  if (!container) return;
+  const all = [...jobs.values()];
+  const sorted = all.slice().sort((a, b) => (b.startedAt || b.endedAt || 0) - (a.startedAt || a.endedAt || 0));
+  const ws = envWorkspaceInfo();
+  const sig = sorted.map((j) => j.id + ":" + j.status + ":" + (j.code == null ? "" : j.code) + ":" + (jobExpanded.has(j.id) ? "1" : "0")).join("|") +
+    "|" + (jobSurfaceCollapsed.pop ? "1" : "0") + (jobSurfaceCollapsed.env ? "1" : "0") +
+    "|" + ws.name + "|" + ws.path;
+  if (sig === jobSurfaceSig[key]) return;
+  jobSurfaceSig[key] = sig;
+  const keepScroll = container.scrollTop;
+  container.innerHTML = "";
 
-  // finished: dot · shell · command · exit code · duration · [toggle]
-  const finishedRow = (j) => {
-    const r = document.createElement("div");
-    r.className = "jprow jpfin";
-    r.dataset.id = j.id;
+  const title = document.createElement("div");
+  title.className = "env-eyebrow";
+  title.textContent = "Environment";
+  const wsRow = document.createElement("div");
+  wsRow.className = "env-ws";
+  const folder = document.createElement("span");
+  folder.innerHTML = ENV_FOLDER_ICON;
+  folder.style.cssText = "display:inline-flex;width:16px;height:16px;flex:none";
+  const wsName = document.createElement("span");
+  wsName.className = "env-wsname";
+  wsName.textContent = ws.name;
+  wsRow.append(folder, wsName);
+  if (ws.path) {
     const dot = document.createElement("span");
-    dot.className = "jpdot " + (j.status === "exited" && j.code === 0 ? "ok" : (j.status === "killed" ? "warn" : "bad"));
-    r.appendChild(dot);
-    const shell = document.createElement("span");
-    shell.className = "jpshell";
-    shell.textContent = j.shell || "sh";
-    r.appendChild(shell);
-    const cmdEl = document.createElement("span");
-    cmdEl.className = "jpcmd";
-    cmdEl.textContent = j.command;
-    cmdEl.title = j.command;
-    r.appendChild(cmdEl);
-    const code = document.createElement("span");
-    code.className = "jpcode" + (j.status === "exited" && j.code === 0 ? "" : " bad");
-    code.textContent = j.status === "killed" ? "cancelled" : (j.status === "error" ? "failed" : "exit code: " + (j.code == null ? "?" : j.code));
-    r.appendChild(code);
-    const dur = document.createElement("span");
-    dur.className = "jpdur";
-    dur.textContent = jobDuration(j);
-    r.appendChild(dur);
-    const open = jobExpanded.has(j.id);
-    r.appendChild(toggleBtn(j, open));
-    pop.appendChild(r);
-    if (open) pop.appendChild(outBox(j));
-  };
+    dot.className = "env-wsdot";
+    dot.textContent = "\u00b7";
+    const wsPath = document.createElement("span");
+    wsPath.className = "env-wspath";
+    wsPath.textContent = ws.path;
+    wsRow.append(dot, wsPath);
+  }
+  const sep = document.createElement("div");
+  sep.className = "env-sep";
 
-  if (running.length) {
-    if (section("Running", running.length + "", "running", false)) running.forEach(runningRow);
+  const collapsed = !!jobSurfaceCollapsed[key];
+  const head = document.createElement("button");
+  head.type = "button";
+  head.className = "env-jobshead";
+  head.title = collapsed ? "Show background jobs" : "Hide background jobs";
+  head.setAttribute("aria-expanded", String(!collapsed));
+  const label = document.createElement("span");
+  label.textContent = "Background jobs";
+  const count = document.createElement("span");
+  count.className = "env-count";
+  count.textContent = String(all.length);
+  const headChev = document.createElement("span");
+  headChev.className = "env-headchev";
+  headChev.innerHTML = collapsed ? JP_CHEV_RIGHT : JP_CHEV_DOWN;
+  head.append(label, count, headChev);
+  head.onclick = () => {
+    jobSurfaceCollapsed[key] = !jobSurfaceCollapsed[key];
+    jobSurfaceSig[key] = "";
+    renderJobSurface(container, key);
+  };
+  container.append(title, wsRow, sep, head);
+  if (collapsed) { container.scrollTop = keepScroll; return; }
+
+  const list = document.createElement("div");
+  list.className = "env-jobslist";
+  if (!sorted.length) {
+    const empty = document.createElement("div");
+    empty.className = "env-empty";
+    empty.textContent = "No background jobs yet.";
+    list.appendChild(empty);
   }
-  if (finished.length) {
-    const expanded = section("Finished", finished.length + "", "finished", true);
-    if (expanded) finished.forEach(finishedRow);
+  for (const j of sorted) {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "envrow";
+    row.dataset.id = j.id;
+    row.title = j.command || "";
+    const open = jobExpanded.has(j.id);
+    row.setAttribute("aria-expanded", String(open));
+    const kind = envStatusKind(j);
+    const status = document.createElement("span");
+    status.className = "env-status " + kind;
+    status.innerHTML = kind === "run" ? ENV_ICON_RUN : kind === "ok" ? ENV_ICON_OK : ENV_ICON_BAD;
+    const cmdEl = document.createElement("span");
+    cmdEl.className = "env-cmd";
+    cmdEl.textContent = j.command || "(unknown command)";
+    const age = document.createElement("span");
+    age.className = "env-age";
+    age.textContent = jobAgo(j);
+    const chev = document.createElement("span");
+    chev.className = "env-chev";
+    chev.innerHTML = open ? JP_CHEV_UP : JP_CHEV_DOWN;
+    row.append(status, cmdEl, age, chev);
+    row.onclick = () => {
+      if (jobExpanded.has(j.id)) jobExpanded.delete(j.id);
+      else jobExpanded.add(j.id);
+      invalidateJobSurfaces();
+      renderJobSurfaces();
+    };
+    list.appendChild(row);
+    if (open) list.appendChild(envOutBox(j));
   }
-  if (!running.length && !finished.length) {
-    const e = document.createElement("div");
-    e.className = "jpempty";
-    e.textContent = "No background jobs yet.";
-    pop.appendChild(e);
+  container.appendChild(list);
+
+  const foot = document.createElement("div");
+  foot.className = "env-foot";
+  const newBtn = document.createElement("button");
+  newBtn.type = "button";
+  newBtn.className = "env-new";
+  newBtn.textContent = "New background command";
+  newBtn.onclick = () => {
+    if (jobsPopOpen) setJobsPop(false);
+    terminalDialog(true);
+  };
+  foot.appendChild(newBtn);
+  if (all.some((j) => j.status !== "running")) {
+    const clr = document.createElement("button");
+    clr.type = "button";
+    clr.className = "env-clear";
+    clr.textContent = "Clear finished";
+    clr.onclick = () => clearFinishedJobs();
+    foot.appendChild(clr);
   }
-  const add = document.createElement("button");
-  add.type = "button";
-  add.id = "jobsnew";
-  add.textContent = "New background command";
-  add.onclick = () => { setJobsPop(false); terminalDialog(true); };
-  pop.appendChild(add);
-  pop.scrollTop = keepScroll;
-  updateJobsPopDynamic();
+  container.appendChild(foot);
+  container.scrollTop = keepScroll;
+  updateJobSurfaceDynamic(container);
+}
+function renderJobsPop() {
+  const pop = $("jobspop");
+  if (!pop || !jobsPopOpen) return;
+  renderJobSurface(pop, "pop");
+}
+function renderEnvCard() { renderJobSurface($("envcard"), "env"); }
+function renderJobSurfaces() {
+  if (jobsPopOpen) renderJobsPop();
+  renderEnvCard();
 }
 
 function clearFinishedJobs() {
@@ -2455,14 +2671,13 @@ function clearFinishedJobs() {
     if (el) el.remove();
     jobEls.delete(j.id);
   }
-  jobsPopSig = "";
+  invalidateJobSurfaces();
   refreshJobs();
-  renderJobsPop();
 }
 
 function setJobsPop(open) {
-  // Always openable: with no jobs the panel shows "No background jobs yet."
-  // plus the New background command button, so the chip never feels dead.
+  // Always openable: with no jobs the panel shows the Environment header,
+  // an empty state and the New background command footer.
   jobsPopOpen = !!open;
   const pop = $("jobspop");
   if (!pop) return;
@@ -2470,7 +2685,7 @@ function setJobsPop(open) {
   const chev = $("jobsbtn").querySelector(".chev");
   if (chev) chev.textContent = jobsPopOpen ? "\u2303" : "\u2304";
   if (jobsPopOpen) {
-    jobsPopSig = "";
+    jobSurfaceSig.pop = "";
     renderJobsPop();
     positionJobsPop();
   }
@@ -2486,6 +2701,7 @@ document.addEventListener("mousedown", (e) => {
   setJobsPop(false);
 });
 addEventListener("resize", () => { if (jobsPopOpen) positionJobsPop(); });
+
 
 // ---------- teamwork panel (pi-crew runs) ----------
 // pi-crew stores every run under <cwd>/.pi/teams/state/runs/<runId>/; the bridge
@@ -2859,6 +3075,26 @@ function askCmd(type) {
     cmd({ type });
   });
 }
+function askCmdRec(obj, timeoutMs = 15000) {
+  return new Promise((resolve) => {
+    let done = false;
+    let timer = 0;
+    const onMsg = (e) => {
+      const ev = JSON.parse(e.data);
+      if (ev.type === "response" && ev.command === obj.type) finish(ev.data);
+    };
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      es.removeEventListener("message", onMsg);
+      resolve(value);
+    };
+    es.addEventListener("message", onMsg);
+    if (timeoutMs > 0) timer = setTimeout(() => finish(null), timeoutMs);
+    cmd(obj);
+  });
+}
 
 function closeDialog() {
   $("dialog").classList.remove("on");
@@ -2926,7 +3162,16 @@ function showHotkeysDialog() {
     for (const [keys, desc] of HOTKEYS) dlgOpt(list, keys, desc, null);
   });
 }
-function showSettingsDialog() {
+function showSettingsDialog(initialTab) {
+  askCmdRec({ type: "get_settings_state" }, 6000).then((d) => {
+    if (!d || !d.ok) {
+      showLegacySettingsDialog();
+      return;
+    }
+    openSettingsModal(d, initialTab || "models");
+  });
+}
+function showLegacySettingsDialog() {
   askCmd("get_settings").then((d) => openDialog((card) => {
     dlgHeader(card, "Settings");
     const list = dlgList(card);
@@ -2936,6 +3181,732 @@ function showSettingsDialog() {
     }
     if (!Object.keys(s).length) dlgOpt(list, "(no settings)", "", null);
   }));
+}
+
+const ST_ICON_ACCOUNT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="5.4" r="2.5"/><path d="M3.2 13.4c.6-2.4 2.6-3.7 4.8-3.7s4.2 1.3 4.8 3.7"/></svg>';
+const ST_ICON_GENERAL = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.9v1.4M8 12.7v1.4M1.9 8h1.4M12.7 8h1.4M3.7 3.7l1 1M11.3 11.3l1 1M12.3 3.7l-1 1M4.7 11.3l-1 1"/></svg>';
+const ST_ICON_MODELS = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v4c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8v4c0 1.1 2.2 2 5 2s5-.9 5-2V8"/></svg>';
+const ST_ICON_AGENTS = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.2" cy="5.2" r="2.1"/><path d="M1.8 13c.4-2.1 1.8-3.2 3.4-3.2s3 1.1 3.4 3.2"/><circle cx="11.1" cy="6" r="1.7"/><path d="M9.8 13c.2-1.6 1.2-2.6 2.6-2.6 1 0 1.8.5 2.2 1.5"/></svg>';
+const ST_ICON_TRASH = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.6h10M6.4 4.6V3.2h3.2v1.4M4.4 4.6l.6 8.2h6l.6-8.2M6.7 6.9v3.9M9.3 6.9v3.9"/></svg>';
+const ST_API_OPTIONS = [
+  ["openai-completions", "OpenAI Chat Completions"],
+  ["openai-responses", "OpenAI Responses"],
+  ["anthropic-messages", "Anthropic Messages"],
+  ["google-generative-ai", "Gemini API"],
+];
+
+function parseTokenCount(raw) {
+  const s = String(raw == null ? "" : raw).trim().toLowerCase().replace(/,/g, "");
+  if (!s) return 0;
+  const m = s.match(/^(\d+(?:\.\d+)?)\s*([km])?$/);
+  if (!m) return 0;
+  let n = Number(m[1]);
+  if (m[2] === "k") n *= 1000;
+  else if (m[2] === "m") n *= 1000000;
+  return Math.round(n);
+}
+
+function formatTokenInput(n) {
+  if (!Number.isFinite(n) || n <= 0) return "";
+  if (n % 1000000 === 0) return (n / 1000000) + "M";
+  if (n % 1000 === 0) return (n / 1000) + "K";
+  return String(Math.round(n));
+}
+
+function openSettingsModal(initialState, initialTab) {
+  let state = initialState;
+  let activeTab = initialTab;
+  let modelsView = { mode: "list" };
+  let modelForm = null;
+
+  function findProvider(id) {
+    return state.providers.find((p) => p.id === id) || null;
+  }
+  function providerStatus(p) {
+    if (!p.configured) return { ok: false, text: "Not configured" };
+    if (p.storedAuth === "oauth" || /oauth/i.test(p.authSource || "") || /signed in/i.test(p.authLabel || "")) {
+      return { ok: true, text: "Signed in" };
+    }
+    if (p.id === "ollama") return { ok: true, text: "Local models" };
+    return { ok: true, text: "API key configured" };
+  }
+  function providerCandidates() {
+    const usable = state.providers.filter((p) => !p.custom && p.supportsApiKey !== false);
+    const base = usable.length ? usable : state.providers.filter((p) => !p.custom);
+    return base.length ? base : state.providers;
+  }
+  function blankModelInput() {
+    return { id: "", name: "", contextWindow: "128K", maxTokens: "16K", inputText: true, inputImage: false, reasoning: false };
+  }
+  function modelInputFromConfig(m) {
+    return {
+      id: String(m.id || ""),
+      name: String(m.name || ""),
+      contextWindow: formatTokenInput(Number(m.contextWindow) || 128000),
+      maxTokens: formatTokenInput(Number(m.maxTokens) || 16384),
+      inputText: !Array.isArray(m.input) || m.input.includes("text"),
+      inputImage: Array.isArray(m.input) && m.input.includes("image"),
+      reasoning: !!m.reasoning,
+    };
+  }
+  function formFromProvider(p, kind, mode) {
+    const models = (p && p.configModels ? p.configModels : []).map(modelInputFromConfig);
+    if (kind === "custom") {
+      return {
+        kind: "custom", mode,
+        providerId: p ? p.id : "",
+        name: p ? (p.name || "") : "",
+        baseUrl: p ? (p.baseUrl || "") : "",
+        api: p && p.api ? p.api : "openai-completions",
+        apiKey: "",
+        models: p ? models : [blankModelInput()],
+        error: "", busy: false,
+        original: p || null,
+      };
+    }
+    const c = p || providerCandidates()[0] || null;
+    return {
+      kind: "thirdparty", mode,
+      providerId: c ? c.id : "",
+      apiKey: "",
+      models,
+      error: "", busy: false,
+      original: p || c,
+    };
+  }
+  function fieldWrap(labelText, control, hintText) {
+    const wrap = document.createElement("div");
+    wrap.className = "st-field";
+    if (labelText) {
+      const lab = document.createElement("label");
+      lab.textContent = labelText;
+      wrap.appendChild(lab);
+    }
+    wrap.appendChild(control);
+    if (hintText) {
+      const hint = document.createElement("div");
+      hint.className = "st-hint";
+      hint.textContent = hintText;
+      wrap.appendChild(hint);
+    }
+    return wrap;
+  }
+  function inputField(labelText, value, onInput, opts = {}) {
+    const inp = document.createElement("input");
+    if (labelText) inp.dataset.field = labelText;
+    inp.type = opts.type || "text";
+    inp.value = value == null ? "" : String(value);
+    if (opts.placeholder) inp.placeholder = opts.placeholder;
+    if (opts.disabled) inp.disabled = true;
+    if (opts.autocomplete) inp.autocomplete = opts.autocomplete;
+    inp.addEventListener("input", () => onInput(inp.value));
+    return fieldWrap(labelText, inp, opts.hint);
+  }
+  function settingsTabButton(label, icon, active, onClick) {
+    const b = document.createElement("button");
+    b.type = "button";
+    if (active) b.className = "active";
+    const ic = document.createElement("span");
+    ic.innerHTML = icon;
+    ic.style.cssText = "display:inline-flex;width:16px;height:16px;flex:none";
+    const tx = document.createElement("span");
+    tx.textContent = label;
+    b.append(ic, tx);
+    b.onclick = onClick;
+    return b;
+  }
+
+  openDialog((card) => {
+    card.classList.add("settingsdlg");
+    card.innerHTML = "";
+    const top = document.createElement("div");
+    top.className = "st-top";
+    const title = document.createElement("h3");
+    title.textContent = "Settings";
+    const spacer = document.createElement("div");
+    spacer.className = "st-spacer";
+    const openCfg = document.createElement("button");
+    openCfg.type = "button";
+    openCfg.className = "st-open";
+    openCfg.textContent = "Open configuration file";
+    openCfg.onclick = () => cmd({ type: "open_config_file", file: "models" });
+    top.append(title, spacer, openCfg);
+    const body = document.createElement("div");
+    body.className = "st-body";
+    const nav = document.createElement("nav");
+    nav.className = "st-nav";
+    const main = document.createElement("div");
+    main.className = "st-main";
+    body.append(nav, main);
+    card.append(top, body);
+
+    async function refreshState() {
+      const fresh = await askCmdRec({ type: "get_settings_state" }, 15000);
+      if (fresh && fresh.ok) {
+        state = fresh;
+        return true;
+      }
+      return false;
+    }
+    function setTab(tab) {
+      activeTab = tab;
+      modelsView = { mode: "list" };
+      modelForm = null;
+      paint();
+    }
+    function paintNav() {
+      nav.textContent = "";
+      for (const t of [
+        { id: "account", label: "Account", icon: ST_ICON_ACCOUNT },
+        { id: "general", label: "General", icon: ST_ICON_GENERAL },
+        { id: "models", label: "Models", icon: ST_ICON_MODELS },
+        { id: "agents", label: "Agent presets", icon: ST_ICON_AGENTS },
+      ]) {
+        nav.appendChild(settingsTabButton(t.label, t.icon, activeTab === t.id, () => setTab(t.id)));
+      }
+    }
+    function paint() {
+      const keepScroll = main.scrollTop;
+      paintNav();
+      main.textContent = "";
+      if (activeTab === "account") paintAccount();
+      else if (activeTab === "general") paintGeneral();
+      else if (activeTab === "agents") paintAgents();
+      else paintModels();
+      main.scrollTop = keepScroll;
+    }
+    function paintAccount() {
+      const h = document.createElement("h2");
+      h.textContent = "Account";
+      const desc = document.createElement("p");
+      desc.className = "st-desc";
+      desc.textContent = "Appello Harness runs on your own pi agent. Provider credentials stay on this machine in your pi agent directory.";
+      const info = document.createElement("div");
+      info.className = "st-info";
+      const model = state.currentModel;
+      const provider = model ? findProvider(model.provider) : null;
+      const providerName = provider ? provider.name : (model ? model.provider : "");
+      const status = provider ? providerStatus(provider) : { ok: false, text: "Not configured" };
+      info.innerHTML = "";
+      const line = (label, value) => {
+        const row = document.createElement("div");
+        const b = document.createElement("b");
+        b.textContent = label + ": ";
+        row.append(b, document.createTextNode(value));
+        info.appendChild(row);
+      };
+      line("Connection", providerName ? "Connected to " + providerName : "Connected to pi");
+      if (model) line("Current model", model.name + " (" + model.provider + "/" + model.id + ")");
+      if (provider) line("Credential", status.text + (provider.authLabel ? " \u00b7 " + provider.authLabel : ""));
+      const note = document.createElement("div");
+      note.className = "st-hint";
+      note.style.marginTop = "10px";
+      note.textContent = "Account-based sign-in (OAuth) is handled by pi. Run /login in the terminal for account providers, or use Settings \u2192 Models to add API keys and custom endpoints.";
+      info.appendChild(note);
+      main.append(h, desc, info);
+    }
+    function paintGeneral() {
+      const h = document.createElement("h2");
+      h.textContent = "General";
+      const desc = document.createElement("p");
+      desc.className = "st-desc";
+      desc.textContent = "Connection details and the local configuration files used by this pi agent.";
+      const files = document.createElement("div");
+      files.className = "st-info";
+      files.style.marginBottom = "14px";
+      const fileRow = document.createElement("div");
+      fileRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px";
+      for (const [label, file] of [["Open models.json", "models"], ["Open auth.json", "auth"], ["Open settings.json", "settings"]]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "st-btn";
+        b.textContent = label;
+        b.onclick = () => cmd({ type: "open_config_file", file });
+        fileRow.appendChild(b);
+      }
+      files.appendChild(fileRow);
+      const pathNote = document.createElement("div");
+      pathNote.className = "st-meta";
+      pathNote.textContent = "Agent directory: " + (state.agentDir || "");
+      files.appendChild(pathNote);
+      const det = document.createElement("details");
+      det.className = "st-adv";
+      det.open = false;
+      const sum = document.createElement("summary");
+      sum.textContent = "Current pi settings";
+      const pre = document.createElement("pre");
+      pre.className = "dlgpre";
+      pre.style.cssText = "margin-top:10px;max-height:300px;overflow:auto;font-size:12px";
+      pre.textContent = JSON.stringify(state.settings || {}, null, 2);
+      det.append(sum, pre);
+      main.append(h, desc, files, det);
+    }
+    function paintAgents() {
+      const h = document.createElement("h2");
+      h.textContent = "Agent presets";
+      const desc = document.createElement("p");
+      desc.className = "st-desc";
+      desc.textContent = "Extensions and agent packages configured for this pi installation. Agent teamwork can be toggled from the Model menu.";
+      const info = document.createElement("div");
+      info.className = "st-info";
+      const pkgs = Array.isArray(state.settings?.packages) ? state.settings.packages : [];
+      if (!pkgs.length) {
+        info.textContent = "No extension packages are listed in settings.json.";
+      } else {
+        const head = document.createElement("div");
+        head.style.cssText = "color:#f0f0f3;font-weight:600;margin-bottom:8px";
+        head.textContent = "Installed packages";
+        info.appendChild(head);
+        for (const pkg of pkgs) {
+          const row = document.createElement("div");
+          row.className = "st-meta";
+          row.style.cssText = "padding:4px 0;font-size:12px;color:#c9cad0";
+          row.textContent = String(pkg);
+          info.appendChild(row);
+        }
+      }
+      main.append(h, desc, info);
+    }
+    function paintModels() {
+      const keep = modelsView.mode === "form" ? main.scrollTop : 0;
+      main.textContent = "";
+      if (modelsView.mode === "list") paintProviderList();
+      else paintProviderForm();
+      main.scrollTop = keep;
+    }
+    function paintProviderList() {
+      const h = document.createElement("h2");
+      h.textContent = "Models";
+      const desc = document.createElement("p");
+      desc.className = "st-desc";
+      desc.textContent = "Enter your API keys to use models from the following providers.";
+      main.append(h, desc);
+      if (state.errors?.models || state.errors?.auth) {
+        const err = document.createElement("div");
+        err.className = "st-error";
+        err.style.marginBottom = "12px";
+        err.textContent = [state.errors.models ? "models.json: " + state.errors.models : "", state.errors.auth ? "auth.json: " + state.errors.auth : ""].filter(Boolean).join(" \u00b7 ");
+        main.appendChild(err);
+      }
+      const modelProvider = state.currentModel ? state.currentModel.provider : "";
+      const shown = state.providers.filter((p) => p.custom || p.configured || p.id === modelProvider || p.id === "ollama");
+      if (!shown.length) {
+        const info = document.createElement("div");
+        info.className = "st-info";
+        info.style.marginBottom = "12px";
+        info.textContent = "No model providers are configured yet. Add a provider to make models available in the Model menu.";
+        main.appendChild(info);
+      }
+      for (const p of shown) {
+        const row = document.createElement("div");
+        row.className = "st-provider";
+        const ic = document.createElement("span");
+        ic.className = "st-picon";
+        ic.innerHTML = ST_ICON_MODELS;
+        const info = document.createElement("div");
+        info.className = "st-pinfo";
+        const name = document.createElement("div");
+        name.className = "st-pname";
+        const dot = document.createElement("span");
+        const st = providerStatus(p);
+        dot.className = "st-dot" + (st.ok ? " ok" : "");
+        const nm = document.createElement("span");
+        nm.textContent = p.name || p.id;
+        const status = document.createElement("span");
+        status.className = "st-meta";
+        status.style.fontWeight = "400";
+        status.textContent = st.text;
+        name.append(dot, nm, status);
+        const meta = document.createElement("div");
+        meta.className = "st-pmeta";
+        meta.textContent = p.id + " \u00b7 " + (p.modelCount || 0) + " model" + ((p.modelCount || 0) === 1 ? "" : "s");
+        info.append(name, meta);
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "st-editbtn";
+        edit.textContent = "Edit";
+        edit.onclick = () => {
+          modelForm = formFromProvider(p, p.custom ? "custom" : "thirdparty", "edit");
+          modelsView = { mode: "form", form: modelForm };
+          paintModels();
+        };
+        row.append(ic, info, edit);
+        main.appendChild(row);
+      }
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "st-addbtn";
+      add.innerHTML = '<span style="font-size:18px;line-height:1">+</span> Add model provider';
+      add.onclick = () => {
+        modelForm = formFromProvider(null, "thirdparty", "add");
+        modelsView = { mode: "form", form: modelForm };
+        paintModels();
+      };
+      main.appendChild(add);
+    }
+    function buildModelsEditor(f) {
+      const wrap = document.createElement("div");
+      wrap.className = "st-field";
+      const lab = document.createElement("label");
+      lab.textContent = "Models";
+      const hint = document.createElement("div");
+      hint.className = "st-hint";
+      hint.textContent = f.kind === "custom"
+        ? "Define the models this endpoint offers. Model IDs are sent to the API."
+        : "Built-in catalog models stay available. Add extra model definitions only for models not already in the catalog.";
+      wrap.append(lab, hint);
+      const list = document.createElement("div");
+      if (!f.models.length) {
+        const none = document.createElement("div");
+        none.className = "st-meta";
+        none.textContent = "No model definitions added yet.";
+        list.appendChild(none);
+      }
+      for (let i = 0; i < f.models.length; i++) {
+        const m = f.models[i];
+        const card = document.createElement("div");
+        card.className = "st-model";
+        const top = document.createElement("div");
+        top.className = "st-model-top";
+        const cols = document.createElement("div");
+        cols.className = "st-mcols";
+        cols.append(
+          inputField("Model ID", m.id, (v) => { m.id = v; }, { placeholder: "model-id", disabled: f.busy }),
+          inputField("Display name", m.name, (v) => { m.name = v; }, { placeholder: "Model name", disabled: f.busy }),
+        );
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "st-mdel";
+        del.title = "Remove model";
+        del.setAttribute("aria-label", "Remove model");
+        del.innerHTML = ST_ICON_TRASH;
+        del.disabled = f.busy;
+        del.onclick = () => { f.models.splice(i, 1); paintModels(); };
+        top.append(cols, del);
+        const row2 = document.createElement("div");
+        row2.className = "st-row2";
+        row2.append(
+          inputField("Context window", m.contextWindow, (v) => { m.contextWindow = v; }, { placeholder: "128K", disabled: f.busy }),
+          inputField("Max output tokens", m.maxTokens, (v) => { m.maxTokens = v; }, { placeholder: "16K", disabled: f.busy }),
+        );
+        const checks = document.createElement("div");
+        checks.className = "st-field";
+        const clab = document.createElement("label");
+        clab.textContent = "Input types";
+        const crow = document.createElement("div");
+        crow.className = "st-checks";
+        for (const [key, text] of [["inputText", "Text"], ["inputImage", "Image"]]) {
+          const l = document.createElement("label");
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = !!m[key];
+          cb.disabled = f.busy;
+          cb.onchange = () => { m[key] = cb.checked; };
+          l.append(cb, document.createTextNode(text));
+          crow.appendChild(l);
+        }
+        const reason = document.createElement("label");
+        reason.className = "st-toggle";
+        const rcb = document.createElement("input");
+        rcb.type = "checkbox";
+        rcb.checked = !!m.reasoning;
+        rcb.disabled = f.busy;
+        rcb.onchange = () => { m.reasoning = rcb.checked; };
+        reason.append(rcb, document.createTextNode("Reasoning levels"));
+        crow.appendChild(reason);
+        checks.append(clab, crow);
+        card.append(top, row2, checks);
+        list.appendChild(card);
+      }
+      wrap.appendChild(list);
+      const btns = document.createElement("div");
+      btns.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "st-btn";
+      add.textContent = "+ Add model";
+      add.disabled = f.busy;
+      add.onclick = () => { f.models.push(blankModelInput()); paintModels(); };
+      const fetch = document.createElement("button");
+      fetch.type = "button";
+      fetch.className = "st-btn";
+      fetch.textContent = f.busy ? "Fetching\u2026" : "Fetch available models";
+      fetch.disabled = f.busy;
+      fetch.onclick = () => doFetchModels();
+      btns.append(add, fetch);
+      wrap.appendChild(btns);
+      return wrap;
+    }
+    function paintProviderForm() {
+      const f = modelsView.form;
+      const editing = f.mode === "edit";
+      const h = document.createElement("h2");
+      h.textContent = editing ? "Edit model provider" : "Add model provider";
+      const desc = document.createElement("p");
+      desc.className = "st-desc";
+      desc.textContent = f.kind === "custom"
+        ? "Connect a relay, a self-hosted server, or any other OpenAI-, Anthropic-, or Gemini-compatible endpoint by its base URL, protocol, and models."
+        : "Pick a provider from the built-in catalog and enter its API key.";
+      main.append(h, desc);
+      const tabs = document.createElement("div");
+      tabs.className = "st-tabs";
+      for (const [kind, label] of [["thirdparty", "Third-party model provider"], ["custom", "Custom model API"]]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        if (f.kind === kind) b.className = "active";
+        b.textContent = label;
+        if (editing) b.disabled = true;
+        b.onclick = () => {
+          if (editing || f.kind === kind) return;
+          modelForm = formFromProvider(null, kind, "add");
+          modelsView = { mode: "form", form: modelForm };
+          paintModels();
+        };
+        tabs.appendChild(b);
+      }
+      main.appendChild(tabs);
+      const formEl = document.createElement("div");
+      formEl.className = "st-form";
+      let noteEl = null;
+      const p = findProvider(f.providerId);
+      if (f.kind === "thirdparty") {
+        const select = document.createElement("select");
+        select.dataset.field = "Provider";
+        const cands = providerCandidates();
+        if (f.providerId && !cands.some((c) => c.id === f.providerId)) {
+          const extra = findProvider(f.providerId);
+          if (extra) cands.unshift(extra);
+        }
+        for (const c of cands) {
+          const o = document.createElement("option");
+          o.value = c.id;
+          o.textContent = c.name + (c.id !== c.name ? " (" + c.id + ")" : "");
+          select.appendChild(o);
+        }
+        select.value = f.providerId;
+        select.disabled = editing || f.busy;
+        select.onchange = () => {
+          f.providerId = select.value;
+          const np = findProvider(f.providerId);
+          if (noteEl) noteEl.textContent = np ? (np.id + (np.configured ? " \u00b7 configured" : " \u00b7 not configured")) : "";
+        };
+        const providerField = fieldWrap("Provider", select);
+        formEl.appendChild(providerField);
+        noteEl = document.createElement("div");
+        noteEl.className = "st-hint";
+        noteEl.textContent = p ? p.id + (p.configured ? " \u00b7 configured" : " \u00b7 not configured") : "";
+        formEl.appendChild(noteEl);
+        formEl.appendChild(inputField((p && p.storedAuth === "oauth") ? "API key (replaces account sign-in)" : "API key", f.apiKey, (v) => { f.apiKey = v; }, {
+          type: "password", autocomplete: "new-password", disabled: f.busy,
+          placeholder: p && p.configured ? "Leave blank to keep the current credential" : "Leave blank to use environment credentials",
+          hint: p && p.configured ? "A credential is already configured for this provider." : "Leave blank to use the provider's environment variable, if any.",
+        }));
+        formEl.appendChild(buildModelsEditor(f));
+      } else {
+        const rowA = document.createElement("div");
+        rowA.className = "st-row2";
+        rowA.append(
+          inputField("Provider ID", f.providerId, (v) => { f.providerId = v; }, { placeholder: "acme-gateway", disabled: editing || f.busy, hint: "Lowercase identifier, starting with a letter, that uniquely names this provider in requests and as its credential name." }),
+          inputField("Display name", f.name, (v) => { f.name = v; }, { placeholder: "Display name", disabled: f.busy }),
+        );
+        formEl.appendChild(rowA);
+        const rowB = document.createElement("div");
+        rowB.className = "st-row2";
+        const apiSelect = document.createElement("select");
+        apiSelect.dataset.field = "API protocol";
+        const opts = ST_API_OPTIONS.slice();
+        if (f.api && !opts.some((o) => o[0] === f.api)) opts.push([f.api, f.api]);
+        for (const [val, label] of opts) {
+          const o = document.createElement("option");
+          o.value = val;
+          o.textContent = label;
+          apiSelect.appendChild(o);
+        }
+        apiSelect.value = f.api;
+        apiSelect.disabled = f.busy;
+        apiSelect.onchange = () => { f.api = apiSelect.value; };
+        rowB.append(
+          fieldWrap("API protocol", apiSelect),
+          inputField("Base URL", f.baseUrl, (v) => { f.baseUrl = v; }, { placeholder: "https://gateway.example/v1", disabled: f.busy }),
+        );
+        formEl.appendChild(rowB);
+        formEl.appendChild(inputField("API key", f.apiKey, (v) => { f.apiKey = v; }, {
+          type: "password", autocomplete: "new-password", disabled: f.busy,
+          placeholder: "Enter your API key",
+          hint: "Leave blank to keep an existing key, or enter a dummy value for keyless local endpoints.",
+        }));
+        formEl.appendChild(buildModelsEditor(f));
+        formEl.appendChild(buildAdvancedSection(f, p));
+      }
+      if (f.error) {
+        const err = document.createElement("div");
+        err.className = "st-error";
+        err.textContent = f.error;
+        formEl.appendChild(err);
+      }
+      const actions = document.createElement("div");
+      actions.className = "st-actions";
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "st-btn";
+      cancel.textContent = "Cancel";
+      cancel.disabled = f.busy;
+      cancel.onclick = () => { modelsView = { mode: "list" }; modelForm = null; paintModels(); };
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "st-btn primary";
+      save.disabled = f.busy;
+      save.textContent = f.busy ? "Saving\u2026" : (f.kind === "custom" ? (editing ? "Save changes" : "Create provider") : "Apply");
+      save.onclick = () => doSaveProvider();
+      actions.append(cancel, save);
+      formEl.appendChild(actions);
+      main.appendChild(formEl);
+    }
+    function buildAdvancedSection(f, p) {
+      const det = document.createElement("details");
+      det.className = "st-adv";
+      const sum = document.createElement("summary");
+      sum.textContent = "Advanced settings";
+      const bodyEl = document.createElement("div");
+      bodyEl.className = "st-advbody";
+      const info = document.createElement("div");
+      info.className = "st-meta";
+      info.textContent = "Credentials are stored locally in " + (state.paths?.auth || "auth.json") + ". Provider definitions and models are stored in " + (state.paths?.models || "models.json") + ".";
+      bodyEl.appendChild(info);
+      if (f.mode === "edit" && p && p.storedAuth === "api_key") {
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "st-btn danger";
+        clear.textContent = "Clear stored API key";
+        clear.disabled = f.busy;
+        clear.onclick = async () => {
+          f.busy = true; paintModels();
+          const res = await askCmdRec({ type: "set_api_key", providerId: p.id, clear: true }, 15000);
+          f.busy = false;
+          if (res && res.ok) { toast("Stored API key cleared"); await refreshState(); paintModels(); }
+          else { f.error = (res && res.error) || "Could not clear the API key."; paintModels(); }
+        };
+        bodyEl.appendChild(clear);
+      }
+      det.append(sum, bodyEl);
+      return det;
+    }
+    function collectModelEdits(f) {
+      const out = [];
+      for (const m of f.models) {
+        const id = String(m.id || "").trim();
+        const name = String(m.name || "").trim();
+        if (!id && !name) continue;
+        if (!id) throw new Error("Each model needs an ID.");
+        const cw = parseTokenCount(m.contextWindow);
+        const mt = parseTokenCount(m.maxTokens);
+        if (!(cw > 0)) throw new Error("Context window for " + id + " is invalid.");
+        if (!(mt > 0)) throw new Error("Max output tokens for " + id + " is invalid.");
+        const input = [];
+        if (m.inputText) input.push("text");
+        if (m.inputImage) input.push("image");
+        if (!input.length) input.push("text");
+        out.push({ id, name: name || id, reasoning: !!m.reasoning, input, contextWindow: cw, maxTokens: mt });
+      }
+      if (new Set(out.map((m) => m.id)).size !== out.length) throw new Error("Model IDs must be unique.");
+      return out;
+    }
+    async function doSaveProvider() {
+      const f = modelsView.form;
+      if (!f || f.busy) return;
+      f.error = "";
+      let models;
+      try { models = collectModelEdits(f); }
+      catch (e) { f.error = String(e.message || e); paintModels(); return; }
+      const providerId = String(f.providerId || "").trim();
+      if (!/^[a-z][a-z0-9._-]{0,63}$/.test(providerId)) {
+        f.error = "Provider ID must start with a lowercase letter and use lowercase letters, digits, dots, dashes or underscores.";
+        paintModels();
+        return;
+      }
+      const payload = {
+        type: "save_provider",
+        providerId,
+        custom: f.kind === "custom",
+        apiKey: String(f.apiKey || "").trim(),
+        models,
+      };
+      if (f.kind === "custom") {
+        const baseUrl = String(f.baseUrl || "").trim();
+        if (!/^https?:\/\//i.test(baseUrl)) { f.error = "Base URL must start with http:// or https://."; paintModels(); return; }
+        payload.name = String(f.name || "").trim();
+        payload.baseUrl = baseUrl;
+        payload.api = String(f.api || "");
+      }
+      f.busy = true;
+      paintModels();
+      const result = await askCmdRec(payload, 25000);
+      f.busy = false;
+      if (!result || !result.ok) {
+        f.error = (result && result.error) || "Could not save the provider.";
+        paintModels();
+        return;
+      }
+      toast("Provider saved");
+      await refreshState();
+      modelsView = { mode: "list" };
+      modelForm = null;
+      paintModels();
+    }
+    async function doFetchModels() {
+      const f = modelsView.form;
+      if (!f || f.busy) return;
+      f.error = "";
+      let api = "";
+      let baseUrl = "";
+      if (f.kind === "custom") {
+        api = f.api || "openai-completions";
+        baseUrl = String(f.baseUrl || "").trim();
+      } else {
+        const p = findProvider(f.providerId);
+        api = (p && p.api) || "openai-completions";
+        baseUrl = (p && p.baseUrl) || "";
+      }
+      if (!baseUrl) {
+        f.error = f.kind === "custom" ? "Enter a base URL first." : "No base URL is known for this provider.";
+        paintModels();
+        return;
+      }
+      f.busy = true;
+      paintModels();
+      const res = await askCmdRec({
+        type: "fetch_provider_models",
+        providerId: String(f.providerId || "").trim(),
+        api, baseUrl, apiKey: String(f.apiKey || "").trim(),
+      }, 25000);
+      f.busy = false;
+      if (!res || !res.ok) {
+        f.error = (res && res.error) || "Could not fetch models.";
+        paintModels();
+        return;
+      }
+      let added = 0;
+      for (const m of (res.models || [])) {
+        const id = String(m.id || "").trim();
+        if (!id) continue;
+        if (f.models.some((x) => String(x.id || "").trim() === id)) continue;
+        f.models.push({
+          id,
+          name: String(m.name || id),
+          contextWindow: formatTokenInput(Number(m.contextWindow) || 128000),
+          maxTokens: formatTokenInput(Number(m.maxTokens) || 16384),
+          inputText: true,
+          inputImage: Array.isArray(m.input) && m.input.includes("image"),
+          reasoning: false,
+        });
+        added++;
+      }
+      toast(added ? ("Added " + added + " model" + (added === 1 ? "" : "s")) : "No additional models found");
+      paintModels();
+    }
+
+    paint();
+  });
 }
 function showChangelogDialog() {
   askCmd("get_changelog").then((d) => openDialog((card) => {
@@ -3442,6 +4413,16 @@ $("rclose").onclick = () => { document.body.classList.add("right-hidden"); $("ri
 $("rsplit").onclick = () => { document.body.classList.toggle("sb-hidden"); };
 $("rexpand").onclick = () => document.body.classList.toggle("right-hidden");
 $("updbtn").onclick = () => location.reload();
+$("hdr").tabIndex = 0;
+$("hdr").setAttribute("role", "button");
+$("hdr").title = "Open settings";
+$("hdr").onclick = () => showSettingsDialog();
+$("hdr").onkeydown = (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    showSettingsDialog();
+  }
+};
 $("modelpill").onclick = (e) => { e.stopPropagation(); setModelPop(!modelPopOpen); };
 let modelPopOpen = false;
 let modelPopView = "main"; // "main" | "model" | "effort" | "teamwork"
@@ -3834,6 +4815,10 @@ function paintDrawer(filter) {
     empty.textContent = f ? "(no chats match)" : "(no sessions yet)";
     box.appendChild(empty);
   }
+  // Keep the tools-panel Environment card and its open popover in sync with
+  // the current session's workspace name/path.
+  invalidateJobSurfaces();
+  renderJobSurfaces();
 }
 $("dnewsess").onclick = () => { cmd({ type: "new_session" }); closeDrawer(); };
 $("dsearchbtn").onclick = () => {
@@ -3941,7 +4926,9 @@ function openMenuPop(anchor) {
   const ICON_TREE = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="3.6" r="1.8"/><circle cx="11.4" cy="8" r="1.8"/><circle cx="4" cy="12.4" r="1.8"/><path d="M5.8 4.6l4 2.4M5.8 11.4l4-2.4M4 5.4v5.2"/></svg>';
   const ICON_CLONE = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><rect x="5.6" y="5.6" width="7.6" height="7.8" rx="1.6"/><path d="M10.4 5.6V4.4c0-.9-.7-1.6-1.6-1.6H4.4c-.9 0-1.6.7-1.6 1.6v4.4c0 .9.7 1.6 1.6 1.6h1.2"/></svg>';
   const ICON_LOG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.4 1.6"/></svg>';
+  const ICON_GEAR = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.9v1.4M8 12.7v1.4M1.9 8h1.4M12.7 8h1.4M3.7 3.7l1 1M11.3 11.3l1 1M12.3 3.7l-1 1M4.7 11.3l-1 1"/></svg>';
   const items = [
+    { label: "Settings", kbd: "", icon: ICON_GEAR, run: () => showSettingsDialog() },
     { label: "Theme", kbd: "", icon: ICON_THEME, run: () => themeDialog() },
     { label: "Scoped models", kbd: "Ctrl + P", icon: ICON_MODELS, run: () => scopedModelsDialog() },
     { label: "Session tree", kbd: "", icon: ICON_TREE, run: () => treeDialog("navigate") },
@@ -4183,6 +5170,7 @@ function renderMorePop() {
   const ICON_COPY = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><rect x="5.6" y="5.6" width="7.6" height="7.8" rx="1.6"/><path d="M10.4 5.6V4.4c0-.9-.7-1.6-1.6-1.6H4.4c-.9 0-1.6.7-1.6 1.6v4.4c0 .9.7 1.6 1.6 1.6h1.2"/></svg>';
   const ICON_DL = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.6v7.2M5.2 7.2L8 10l2.8-2.8M3 12.4h10"/></svg>';
   const ICON_SEND = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M14 2L7.4 8.6M14 2l-4.2 12L7.4 8.6 2 6.4z"/></svg>';
+  const ICON_SETTINGS = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.9v1.4M8 12.7v1.4M1.9 8h1.4M12.7 8h1.4M3.7 3.7l1 1M11.3 11.3l1 1M12.3 3.7l-1 1M4.7 11.3l-1 1"/></svg>';
   const item = (label, icon, run) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -4197,6 +5185,7 @@ function renderMorePop() {
     return b;
   };
   pop.appendChild(popCloseBtn(() => setMorePop(false)));
+  pop.appendChild(item("Settings", ICON_SETTINGS, () => showSettingsDialog()));
   pop.appendChild(item("Copy Session as Markdown", ICON_COPY, copySessionMarkdown));
   pop.appendChild(item("Download session log", ICON_DL, downloadSessionLog));
   pop.appendChild(item("Feedback", ICON_SEND, feedbackDialog));

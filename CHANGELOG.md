@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2
+
+- Settings dialog with **Account**, **General**, **Models** and **Agent presets** tabs. The Models tab lists configured providers, supports API keys and model management, and opens the local config files.
+- Add model provider wizard: third-party providers from the pi catalog, or a **Custom model API** with provider ID, display name, OpenAI Chat Completions / OpenAI Responses / Anthropic Messages / Gemini API protocol, base URL, API key, and model definitions (context window, max output tokens, Text/Image inputs, reasoning levels).
+- Model-provider actions: add/edit providers, set or clear API keys, fetch available models from the endpoint, and delete custom providers. Provider changes refresh the live model registry without restarting pi, and `models.json`/`auth.json` preserve unrelated fields and handle UTF-8 BOMs.
+- Redesigned background jobs as the **Environment** card: workspace name/path, collapsible Background jobs count, single status-sorted list with running/success/failed icons, relative ages, and expandable command/output panels with Copy and Stop. The right tools panel and the jobs popover share the same card, and the card stays in sync with the current workspace.
+- New **`background_job`** tool so the agent can start long-running shell commands that appear in the Environment card and keep running after the turn. Agent-started jobs run with pi's configured Bash shell (including Git Bash on Windows); the UI's New background command remains available.
+- Added a `get_tools` bridge diagnostic command for active/registered tool names.
+
 ## 1.1
 
 - Long sessions stay responsive: the newest 60 messages render initially with a **Load earlier messages** button, repeated history broadcasts from other tabs are ignored, history rendering is batched, and embedded images lazy-load. The 4.3 MB test session dropped from 38,370 DOM nodes with a 9 s stall to about 1,100 nodes with a max 80 ms long task.

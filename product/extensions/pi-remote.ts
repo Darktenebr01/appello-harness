@@ -22,7 +22,7 @@ import { join, extname, dirname, isAbsolute, resolve, sep, relative } from "node
 import { homedir, networkInterfaces, tmpdir } from "node:os";
 import { StringDecoder } from "node:string_decoder";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { getMarkdownTheme, getPackageDir } from "@earendil-works/pi-coding-agent";
+import { getMarkdownTheme, getPackageDir, getShellConfig, SHELL_COMMAND_ENV_VAR } from "@earendil-works/pi-coding-agent";
 
 const PORT = Number(process.env.PI_REMOTE_PORT || 8420);
 const HOST = process.env.PI_REMOTE_HOST || "0.0.0.0";
@@ -69,6 +69,264 @@ const TOKEN_SOURCE = (process.env.PI_REMOTE_TOKEN || "").trim()
 // what is actually loaded, never a stale browser preference.
 const AGENT_DIR = process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
 const AGENT_SETTINGS = join(AGENT_DIR, "settings.json");
+// ---------- Provider / model settings ----------
+const AGENT_AUTH = join(AGENT_DIR, "auth.json");
+const AGENT_MODELS = join(AGENT_DIR, "models.json");
+const MODEL_PROVIDER_ID_RE = /^[a-z][a-z0-9._-]{0,63}$/;
+const MODEL_APIS = ["openai-completions", "openai-responses", "anthropic-messages", "google-generative-ai"];
+
+function readJsonObjectFile(path: string): { ok: boolean; data: any; error?: string } {
+  try {
+    const raw = readFileSync(path, "utf8").replace(/^\uFEFF/, "");
+    if (!raw.trim()) return { ok: true, data: {} };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, error: path + " is not a JSON object" };
+    }
+    return { ok: true, data: parsed };
+  } catch (e: any) {
+    if (e && e.code === "ENOENT") return { ok: true, data: {} };
+    return { ok: false, error: String(e?.message ?? e) };
+  }
+}
+
+function writeJsonObjectFile(path: string, data: any): void {
+  writeFileSync(path, JSON.stringify(data, null, 2) + "\n", "utf8");
+}
+
+function asRecord(value: any): any {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+function normalizeModelInput(value: any): string[] {
+  const arr = Array.isArray(value) ? value.filter((v: any) => v === "text" || v === "image") : [];
+  if (!arr.includes("text")) arr.unshift("text");
+  return Array.from(new Set(arr));
+}
+
+function positiveInt(value: any, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
+}
+
+function sanitizeModelDefinitions(rawModels: any): { ok: boolean; models?: any[]; error?: string } {
+  if (rawModels == null) return { ok: true, models: [] };
+  if (!Array.isArray(rawModels)) return { ok: false, error: "models must be an array" };
+  const out: any[] = [];
+  const used = new Set<string>();
+  for (const raw of rawModels) {
+    const id = String(raw?.id ?? "").trim();
+    if (!id) return { ok: false, error: "Each model needs an ID" };
+    if (used.has(id)) return { ok: false, error: "Duplicate model ID: " + id };
+    used.add(id);
+    out.push({
+      id,
+      name: String(raw?.name ?? "").trim() || id,
+      reasoning: !!raw?.reasoning,
+      input: normalizeModelInput(raw?.input),
+      contextWindow: positiveInt(raw?.contextWindow, 128000),
+      maxTokens: positiveInt(raw?.maxTokens, 16384),
+    });
+  }
+  return { ok: true, models: out };
+}
+
+function mergeConfiguredModels(incoming: any[], existing: any[]): any[] {
+  const byId = new Map<string, any>();
+  for (const entry of existing) {
+    if (entry && typeof entry.id === "string") byId.set(entry.id, entry);
+  }
+  return incoming.map((model) => ({ ...(byId.get(model.id) || {}), ...model }));
+}
+
+function modelRegistryFor(ctx: any): any {
+  try {
+    const reg = ctx?.modelRegistry;
+    return reg && typeof reg.getAll === "function" ? reg : null;
+  } catch {
+    return null;
+  }
+}
+
+function modelSettingsSnapshot(ctx: any) {
+  const modelsFile = readJsonObjectFile(AGENT_MODELS);
+  const authFile = readJsonObjectFile(AGENT_AUTH);
+  const providersCfg = modelsFile.ok ? asRecord(modelsFile.data.providers) : {};
+  const authData = authFile.ok ? asRecord(authFile.data) : {};
+  const reg = modelRegistryFor(ctx);
+  const allModels: any[] = [];
+  try {
+    if (reg) for (const model of reg.getAll()) allModels.push(model);
+  } catch { /* keep partial */ }
+  const grouped = new Map<string, any[]>();
+  for (const model of allModels) {
+    const provider = String(model?.provider ?? "");
+    if (!provider) continue;
+    if (!grouped.has(provider)) grouped.set(provider, []);
+    grouped.get(provider)!.push(model);
+  }
+  for (const id of Object.keys(providersCfg)) if (!grouped.has(id)) grouped.set(id, []);
+  try {
+    if (reg && typeof reg.getRegisteredProviderIds === "function") {
+      for (const id of reg.getRegisteredProviderIds()) if (!grouped.has(id)) grouped.set(id, []);
+    }
+  } catch { /* optional */ }
+  const providers: any[] = [];
+  for (const [id, models] of grouped) {
+    let displayName = id;
+    try { displayName = reg?.getProviderDisplayName?.(id) || id; } catch { /* older pi */ }
+    const cfg = providersCfg[id] && typeof providersCfg[id] === "object" ? providersCfg[id] : undefined;
+    let authStatus: any = null;
+    try { authStatus = reg?.getProviderAuthStatus?.(id) || null; } catch { /* older pi */ }
+    let providerObj: any = null;
+    try { providerObj = reg?.getProvider?.(id) || null; } catch { /* older pi */ }
+    const cfgModels = Array.isArray(cfg?.models) ? cfg.models : [];
+    providers.push({
+      id,
+      name: cfg?.name ? String(cfg.name) : displayName,
+      configured: !!authStatus?.configured,
+      authSource: authStatus?.source ? String(authStatus.source) : "",
+      authLabel: authStatus?.label ? String(authStatus.label) : "",
+      storedAuth: authData[id] && typeof authData[id] === "object" ? String(authData[id].type || "") : "",
+      custom: !!cfg,
+      baseUrl: cfg?.baseUrl ? String(cfg.baseUrl) : (models[0]?.baseUrl ? String(models[0].baseUrl) : ""),
+      api: cfg?.api ? String(cfg.api) : (models[0]?.api ? String(models[0].api) : ""),
+      hasConfigApiKey: !!cfg?.apiKey,
+      supportsApiKey: !!providerObj?.auth?.apiKey,
+      supportsOAuth: !!providerObj?.auth?.oauth,
+      modelCount: models.length,
+      configModels: cfgModels.map((m: any) => ({
+        id: String(m?.id ?? ""),
+        name: String(m?.name ?? ""),
+        reasoning: !!m?.reasoning,
+        input: normalizeModelInput(m?.input),
+        contextWindow: Number(m?.contextWindow) || 0,
+        maxTokens: Number(m?.maxTokens) || 0,
+        api: m?.api ? String(m.api) : "",
+        baseUrl: m?.baseUrl ? String(m.baseUrl) : "",
+      })),
+    });
+  }
+  providers.sort((a, b) => Number(b.configured) - Number(a.configured) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  let currentModel: any = null;
+  try {
+    if (ctx?.model) {
+      currentModel = {
+        id: String(ctx.model.id || ""),
+        name: String(ctx.model.name || ""),
+        provider: String((ctx.model as any).provider || ""),
+      };
+    }
+  } catch { /* optional */ }
+  return {
+    providers,
+    currentModel,
+    agentDir: AGENT_DIR,
+    paths: { models: AGENT_MODELS, auth: AGENT_AUTH, settings: AGENT_SETTINGS },
+    errors: { models: modelsFile.ok ? "" : String(modelsFile.error || ""), auth: authFile.ok ? "" : String(authFile.error || "") },
+  };
+}
+
+function writeStoredApiKey(providerId: string, key: string): { ok: boolean; error?: string } {
+  const loaded = readJsonObjectFile(AGENT_AUTH);
+  if (!loaded.ok) return { ok: false, error: loaded.error };
+  loaded.data[providerId] = { type: "api_key", key };
+  try { writeJsonObjectFile(AGENT_AUTH, loaded.data); return { ok: true }; }
+  catch (e: any) { return { ok: false, error: String(e?.message ?? e) }; }
+}
+
+function removeStoredApiKey(providerId: string): { ok: boolean; error?: string } {
+  const loaded = readJsonObjectFile(AGENT_AUTH);
+  if (!loaded.ok) return { ok: false, error: loaded.error };
+  if (loaded.data[providerId]?.type !== "api_key") return { ok: true };
+  delete loaded.data[providerId];
+  try { writeJsonObjectFile(AGENT_AUTH, loaded.data); return { ok: true }; }
+  catch (e: any) { return { ok: false, error: String(e?.message ?? e) }; }
+}
+
+async function refreshModelRegistry(ctx: any): Promise<void> {
+  const reg = modelRegistryFor(ctx);
+  if (!reg || typeof reg.refresh !== "function") return;
+  try {
+    await Promise.race([
+      reg.refresh({ allowNetwork: false }),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]);
+  } catch { /* the write already succeeded; the current snapshot remains usable */ }
+}
+
+async function fetchProviderModels(api: string, baseUrl: string, apiKey: string): Promise<any[]> {
+  const base = String(baseUrl || "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(base)) throw new Error("Base URL must start with http:// or https://");
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 10000) : null;
+  const headers: Record<string, string> = { Accept: "application/json" };
+  let url = "";
+  if (api === "anthropic-messages") {
+    url = /\/v1\/?$/.test(base) ? base + "/models" : base + "/v1/models";
+    if (apiKey) headers["x-api-key"] = apiKey;
+    headers["anthropic-version"] = "2023-06-01";
+  } else if (api === "google-generative-ai") {
+    url = /\/v1beta\/?$/.test(base) ? base + "/models" : base + "/v1beta/models";
+    if (apiKey) headers["x-goog-api-key"] = apiKey;
+  } else {
+    url = base + "/models";
+    if (apiKey) headers["Authorization"] = "Bearer " + apiKey;
+  }
+  try {
+    const res = await fetch(url, { method: "GET", headers, ...(controller ? { signal: controller.signal } : {}) });
+    const text = await res.text();
+    if (!res.ok) throw new Error("HTTP " + res.status + (text ? ": " + text.replace(/\s+/g, " ").slice(0, 180) : ""));
+    let json: any = {};
+    try { json = text ? JSON.parse(text) : {}; } catch { throw new Error("Response was not JSON"); }
+    const out: any[] = [];
+    const seen = new Set<string>();
+    const add = (id: any, name?: any, extra: any = {}) => {
+      const key = String(id ?? "").trim().replace(/^models\//, "");
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      const row: any = { id: key, name: String(name || key) };
+      const ctxWindow = Number(extra.contextWindow);
+      const maxTokens = Number(extra.maxTokens);
+      if (Number.isFinite(ctxWindow) && ctxWindow > 0) row.contextWindow = Math.round(ctxWindow);
+      if (Number.isFinite(maxTokens) && maxTokens > 0) row.maxTokens = Math.round(maxTokens);
+      if (Array.isArray(extra.input) && extra.input.length) row.input = normalizeModelInput(extra.input);
+      out.push(row);
+    };
+    if (api === "google-generative-ai") {
+      for (const model of Array.isArray(json.models) ? json.models : []) {
+        const methods = Array.isArray(model?.supportedGenerationMethods) ? model.supportedGenerationMethods : null;
+        if (methods && !methods.includes("generateContent")) continue;
+        add(model?.name, model?.displayName, { contextWindow: model?.inputTokenLimit, maxTokens: model?.outputTokenLimit });
+      }
+    } else if (api === "anthropic-messages") {
+      for (const model of Array.isArray(json.data) ? json.data : []) add(model?.id, model?.display_name || model?.name);
+    } else {
+      const list = Array.isArray(json?.data) ? json.data : Array.isArray(json?.models) ? json.models : Array.isArray(json) ? json : [];
+      for (const model of list) {
+        add(model?.id || model?.name || model?.model, model?.name || model?.displayName || model?.id, {
+          contextWindow: model?.context_length || model?.context_window || model?.contextWindow,
+          maxTokens: model?.max_output_tokens || model?.max_tokens || model?.maxTokens,
+        });
+      }
+    }
+    return out.slice(0, 500);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function openConfigFile(path: string): void {
+  if (process.platform === "win32") {
+    spawn("cmd.exe", ["/c", "start", "", path], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+  } else if (process.platform === "darwin") {
+    spawn("open", [path], { detached: true, stdio: "ignore" }).unref();
+  } else {
+    spawn("xdg-open", [path], { detached: true, stdio: "ignore" }).unref();
+  }
+}
+
+
 const TEAMWORK_PACKAGES = ["npm:pi-crew", "npm:pi-dev-team"];
 
 function isTeamworkPackage(entry: unknown): boolean {
@@ -452,10 +710,11 @@ export default function piRemote(pi: ExtensionAPI) {
     while (jobs.size > 40 && done.length) jobs.delete(done.shift()!.id);
   }
 
-  function startJob(command: string, cwd?: string): BgJob {
+  function startJob(command: string, cwd?: string, opts?: { shell?: "default" | "bash" }): BgJob {
     const id = "job_" + randomBytes(4).toString("hex");
     const dir = cwd || process.cwd();
-    const shellName = process.platform === "win32" ? "cmd" : (process.env.SHELL || "sh").split("/").pop() || "sh";
+    const useBashShell = opts?.shell === "bash";
+    const shellName = useBashShell ? "bash" : (process.platform === "win32" ? "cmd" : (process.env.SHELL || "sh").split("/").pop() || "sh");
     const job: BgJob = { id, command, cwd: dir, shell: shellName, startedAt: Date.now(), status: "running", output: "", truncated: false };
     jobs.set(id, job);
     let pending = "";
@@ -488,9 +747,29 @@ export default function piRemote(pi: ExtensionAPI) {
     };
     let child: any;
     try {
-      // detached on POSIX so the whole process group can be killed later;
-      // on Windows taskkill /T does the same job.
-      child = spawn(command, { shell: true, cwd: dir, windowsHide: true, detached: process.platform !== "win32", env: process.env });
+      if (useBashShell) {
+        // Match pi's own bash tool: on Windows this usually means Git Bash
+        // (which may need the command passed through PI_BASH_COMMAND), on
+        // Unix bash -c.
+        const cfg = getShellConfig();
+        const transport = cfg.commandTransport || "argv";
+        const env: NodeJS.ProcessEnv = { ...process.env };
+        const args = [...cfg.args];
+        if (transport === "env") env[SHELL_COMMAND_ENV_VAR] = command;
+        else if (transport === "argv") args.push(command);
+        child = spawn(cfg.shell, args, {
+          cwd: dir, windowsHide: true, detached: process.platform !== "win32", env,
+          stdio: transport === "stdin" ? ["pipe", "pipe", "pipe"] : ["ignore", "pipe", "pipe"],
+        });
+        if (transport === "stdin") {
+          child.stdin?.on("error", () => {});
+          child.stdin?.end(command);
+        }
+      } else {
+        // detached on POSIX so the whole process group can be killed later;
+        // on Windows taskkill /T does the same job.
+        child = spawn(command, { shell: true, cwd: dir, windowsHide: true, detached: process.platform !== "win32", env: process.env });
+      }
     } catch (e: any) {
       // job_started must go out before job_exited, or clients see an exit for
       // a job they never got the command for.
@@ -618,6 +897,36 @@ export default function piRemote(pi: ExtensionAPI) {
   try {
     const anyPi = pi as any;
     if (typeof anyPi.registerTool === "function") {
+      anyPi.registerTool({
+        name: "background_job",
+        label: "Background job",
+        description:
+          "Start a shell command as a background job and return immediately. The command keeps running after this turn, streams into the user's Environment background jobs card, and can be stopped there. Use this tool instead of bash with nohup or a trailing & whenever the user asks for a background task, dev server, watcher, or other long-running command.",
+        promptSnippet: "Start a shell command in the background so it keeps running and appears in the Environment Background jobs card",
+        promptGuidelines: [
+          "When the user asks you to run something in the background, start a dev server, watcher, or other long-running command, call background_job instead of running it through bash with nohup or a trailing &.",
+          "background_job returns immediately with a job id. Do not wait for the command to finish in the same tool call; check its result later with bash or a file read when needed.",
+        ],
+        parameters: {
+          type: "object",
+          properties: {
+            command: { type: "string", description: "Shell command to run in the background." },
+            cwd: { type: "string", description: "Optional working directory; defaults to the current workspace." },
+          },
+          required: ["command"],
+          additionalProperties: false,
+        },
+        async execute(_toolCallId: string, params: any, _signal: any, _onUpdate: any, toolCtx: any) {
+          const command = String((params && params.command) || "").trim();
+          if (!command) throw new Error("background_job requires a command");
+          const dir = (params && params.cwd ? String(params.cwd).trim() : "") || (toolCtx && toolCtx.cwd) || undefined;
+          const job = startJob(command, dir, { shell: "bash" });
+          return {
+            content: [{ type: "text", text: "Started background job " + job.id + (job.pid ? " (pid " + job.pid + ")" : "") + ". It is visible in the Environment background jobs card and keeps running after this turn." }],
+            details: { job: publicJob(job) },
+          };
+        },
+      });
       anyPi.registerTool({
         name: "goal_complete",
         label: "Goal complete",
@@ -885,6 +1194,13 @@ export default function piRemote(pi: ExtensionAPI) {
       case "get_messages":
         return respond(rec.type, { messages: ctx ? highlightHistory(messagesOf(ctx)) : [] });
 
+      case "get_tools": {
+        const anyPi = pi as any;
+        const active = typeof anyPi.getActiveTools === "function" ? anyPi.getActiveTools() : [];
+        const all = typeof anyPi.getAllTools === "function" ? anyPi.getAllTools().map((t: any) => t.name || t) : active;
+        return respond(rec.type, { active, all });
+      }
+
       case "get_commands": {
         const commands = pi
           .getCommands()
@@ -974,6 +1290,166 @@ export default function piRemote(pi: ExtensionAPI) {
         pi.setThinkingLevel(next as any);
         broadcast({ type: "thinking_level_select", level: next });
         return respond(rec.type, null);
+      }
+
+      case "get_settings_state": {
+        if (!ctx) return respond(rec.type, { ok: false, error: "Bridge context is not ready yet." });
+        const snapshot = modelSettingsSnapshot(ctx);
+        return respond(rec.type, { ok: true, ...snapshot, settings: pi.getSettings() });
+      }
+
+      case "set_api_key": {
+        if (!ctx) return respond(rec.type, { ok: false, error: "Bridge context is not ready yet." });
+        const providerId = String(rec.providerId || "").trim();
+        if (!MODEL_PROVIDER_ID_RE.test(providerId)) return respond(rec.type, { ok: false, error: "Invalid provider ID." });
+        const clear = !!rec.clear;
+        const key = String(rec.apiKey || "").trim();
+        if (!clear && !key) return respond(rec.type, { ok: false, error: "API key is required." });
+        const result = clear ? removeStoredApiKey(providerId) : writeStoredApiKey(providerId, key);
+        if (!result.ok) return respond(rec.type, { ok: false, error: result.error || "Could not save the API key." });
+        void (async () => {
+          await refreshModelRegistry(ctx);
+          broadcast({ type: "model_settings_changed" });
+          respond(rec.type, { ok: true, providerId, cleared: clear });
+        })();
+        return;
+      }
+
+      case "save_provider": {
+        if (!ctx) return respond(rec.type, { ok: false, error: "Bridge context is not ready yet." });
+        const providerId = String(rec.providerId || rec.id || "").trim();
+        if (!MODEL_PROVIDER_ID_RE.test(providerId)) return respond(rec.type, { ok: false, error: "Provider ID must start with a lowercase letter and use lowercase letters, digits, dots, dashes or underscores." });
+        const custom = !!rec.custom;
+        const sanitized = sanitizeModelDefinitions(rec.models);
+        if (!sanitized.ok) return respond(rec.type, { ok: false, error: sanitized.error || "Invalid models." });
+        const modelsFile = readJsonObjectFile(AGENT_MODELS);
+        if (!modelsFile.ok) return respond(rec.type, { ok: false, error: "Cannot read models.json: " + modelsFile.error });
+        const authFile = readJsonObjectFile(AGENT_AUTH);
+        if (!authFile.ok) return respond(rec.type, { ok: false, error: "Cannot read auth.json: " + authFile.error });
+        const modelsData = modelsFile.data;
+        if (!modelsData.providers || typeof modelsData.providers !== "object" || Array.isArray(modelsData.providers)) modelsData.providers = {};
+        const authData = authFile.data;
+        let authChanged = false;
+        const apiKey = String(rec.apiKey || "").trim();
+        if (apiKey) {
+          authData[providerId] = { type: "api_key", key: apiKey };
+          authChanged = true;
+        } else if (rec.clearApiKey && authData[providerId]?.type === "api_key") {
+          delete authData[providerId];
+          authChanged = true;
+        }
+        const existing = modelsData.providers[providerId] && typeof modelsData.providers[providerId] === "object" ? modelsData.providers[providerId] : {};
+        const nextCfg: any = { ...existing };
+        if (custom) {
+          const baseUrl = String(rec.baseUrl || "").trim();
+          const api = String(rec.api || "").trim();
+          const name = String(rec.name || "").trim();
+          if (!/^https?:\/\//i.test(baseUrl)) return respond(rec.type, { ok: false, error: "Base URL must start with http:// or https://." });
+          if (!MODEL_APIS.includes(api)) return respond(rec.type, { ok: false, error: "Unsupported API protocol." });
+          nextCfg.baseUrl = baseUrl;
+          nextCfg.api = api;
+          if (name) nextCfg.name = name;
+          else delete nextCfg.name;
+          if (sanitized.models && sanitized.models.length) {
+            nextCfg.models = mergeConfiguredModels(sanitized.models, Array.isArray(existing.models) ? existing.models : []);
+          } else {
+            delete nextCfg.models;
+          }
+          modelsData.providers[providerId] = nextCfg;
+        } else if (rec.models !== undefined) {
+          const merged = mergeConfiguredModels(sanitized.models || [], Array.isArray(existing.models) ? existing.models : []);
+          if (merged.length) nextCfg.models = merged;
+          else delete nextCfg.models;
+          if (Object.keys(nextCfg).length) modelsData.providers[providerId] = nextCfg;
+          else delete modelsData.providers[providerId];
+        }
+        try {
+          writeJsonObjectFile(AGENT_MODELS, modelsData);
+          if (authChanged) writeJsonObjectFile(AGENT_AUTH, authData);
+        } catch (e: any) {
+          return respond(rec.type, { ok: false, error: String(e?.message ?? e) });
+        }
+        void (async () => {
+          await refreshModelRegistry(ctx);
+          broadcast({ type: "model_settings_changed" });
+          respond(rec.type, { ok: true, providerId });
+        })();
+        return;
+      }
+
+      case "delete_provider": {
+        if (!ctx) return respond(rec.type, { ok: false, error: "Bridge context is not ready yet." });
+        const providerId = String(rec.providerId || "").trim();
+        const modelsFile = readJsonObjectFile(AGENT_MODELS);
+        if (!modelsFile.ok) return respond(rec.type, { ok: false, error: "Cannot read models.json: " + modelsFile.error });
+        if (!modelsFile.data.providers || !modelsFile.data.providers[providerId]) {
+          return respond(rec.type, { ok: false, error: "Only a configured provider can be removed." });
+        }
+        delete modelsFile.data.providers[providerId];
+        try { writeJsonObjectFile(AGENT_MODELS, modelsFile.data); }
+        catch (e: any) { return respond(rec.type, { ok: false, error: String(e?.message ?? e) }); }
+        const authFile = readJsonObjectFile(AGENT_AUTH);
+        if (authFile.ok && authFile.data[providerId]?.type === "api_key") {
+          delete authFile.data[providerId];
+          try { writeJsonObjectFile(AGENT_AUTH, authFile.data); } catch { /* best effort */ }
+        }
+        void (async () => {
+          await refreshModelRegistry(ctx);
+          broadcast({ type: "model_settings_changed" });
+          respond(rec.type, { ok: true, providerId });
+        })();
+        return;
+      }
+
+      case "fetch_provider_models": {
+        const api = String(rec.api || "openai-completions");
+        const providerId = String(rec.providerId || "").trim();
+        let baseUrl = String(rec.baseUrl || "").trim();
+        const rawKey = String(rec.apiKey || "").trim();
+        void (async () => {
+          try {
+            let key = rawKey;
+            if (!key && providerId && ctx) {
+              try { key = (await ctx.modelRegistry.getApiKeyForProvider(providerId)) || ""; } catch { /* ignore */ }
+            }
+            if (!baseUrl && ctx) {
+              try {
+                const p = ctx.modelRegistry.getProvider(providerId);
+                baseUrl = p?.baseUrl || "";
+              } catch { /* ignore */ }
+              if (!baseUrl) {
+                try {
+                  const m = (ctx.modelRegistry.getAll() || []).find((model: any) => model.provider === providerId);
+                  baseUrl = typeof m?.baseUrl === "string" ? m.baseUrl : "";
+                } catch { /* ignore */ }
+              }
+            }
+            let models = await fetchProviderModels(api, baseUrl, key);
+            if (providerId && ctx) {
+              const known = new Set<string>();
+              try {
+                for (const m of (ctx.modelRegistry.getAll() || [])) {
+                  if (m.provider === providerId) known.add(String(m.id));
+                }
+              } catch { /* optional */ }
+              if (known.size) models = models.filter((m: any) => !known.has(String(m.id)));
+            }
+            respond(rec.type, { ok: true, models });
+          } catch (e: any) {
+            respond(rec.type, { ok: false, error: String(e?.message ?? e) });
+          }
+        })();
+        return;
+      }
+
+      case "open_config_file": {
+        const file = rec.file === "auth" ? AGENT_AUTH : rec.file === "settings" ? AGENT_SETTINGS : AGENT_MODELS;
+        try {
+          openConfigFile(file);
+          return respond(rec.type, { ok: true, path: file });
+        } catch (e: any) {
+          return respond(rec.type, { ok: false, error: String(e?.message ?? e) });
+        }
       }
 
       case "get_settings":
