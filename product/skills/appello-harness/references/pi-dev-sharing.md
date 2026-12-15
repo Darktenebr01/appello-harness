@@ -20,9 +20,8 @@ promotional posts out of that repository and do not send automated issues or PRs
 At v1.2 the project has a source repo, GitHub release and website/live demo, but no npm
 package manifest and no published npm package, so it is not in the pi.dev gallery.
 
-When checked on 2026-12-15, the npm CLI was not logged in and these names had no npm
-package: `appello-harness`, `pi-appello-harness`, `@darktenebr01/appello-harness`. Check
-again before publishing.
+At the time of writing, these names had no npm package: `appello-harness`,
+`pi-appello-harness`, `@darktenebr01/appello-harness`. Check again before publishing.
 
 ## Package shape to publish
 

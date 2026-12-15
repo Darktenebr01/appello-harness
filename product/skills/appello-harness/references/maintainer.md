@@ -105,7 +105,7 @@ UI reloads every 10 seconds.
 
 Current mock behavior:
 
-- Seeded history, two sessions, and two background jobs (the dev server keeps running;
+- Seeded history, three sessions, and two background jobs (the dev server keeps running;
   the test job finishes after a short delay).
 - Providers: DeepSeek and Ollama are configured; other built-in providers can be added
   from Settings. Saving a custom provider with a dummy key and models should make it
