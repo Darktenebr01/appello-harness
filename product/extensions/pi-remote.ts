@@ -1,0 +1,1968 @@
+/**
+ * pi-remote extension
+ *
+ * Runs the phone/web UI bridge INSIDE the pi TUI process, so messages sent
+ * from the phone appear live in the terminal session (and vice versa).
+ *
+ * Endpoints (port 8420):
+ *   GET  /            web UI (web/index.html, no-store)
+ *   GET  /events      SSE stream of every agent event + replay buffer
+ *   POST /cmd         RPC-style commands (prompt, abort, set_model, ...)
+ *   GET  /version     start-time + UI mtime token for client auto-refresh
+ *
+ * Env overrides: PI_REMOTE_PORT, PI_REMOTE_WEB
+ */
+
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { mkdirSync, readFile, statSync, writeFileSync, readFileSync } from "node:fs";
+import { readFile as readFileP, readdir as readdirP, rm as rmP, stat as statP, unlink as unlinkP } from "node:fs/promises";
+import { join, extname, dirname, isAbsolute, resolve, sep, relative } from "node:path";
+import { homedir, networkInterfaces, tmpdir } from "node:os";
+import { StringDecoder } from "node:string_decoder";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getMarkdownTheme, getPackageDir } from "@earendil-works/pi-coding-agent";
+
+const PORT = Number(process.env.PI_REMOTE_PORT || 8420);
+const HOST = process.env.PI_REMOTE_HOST || "0.0.0.0";
+// install-time placeholder: restore/install rewrites {{REMOTE_FWD}} to the
+// folder the pi-remote project was unpacked into.
+const WEB_DIR =
+  process.env.PI_REMOTE_WEB || "{{REMOTE_FWD}}/web";
+const MODEL_REFRESH_TIMEOUT_MS = 4000;
+const REPLAY_BUFFER = 5000;
+
+// ---------- access control ----------
+// This bridge can drive an agent that runs arbitrary shell commands, so it is
+// never open. One shared token, compared in constant time, accepted as
+// ?token=..., as an Authorization bearer, or as the cookie the unlock page sets.
+// Generated once into ~/.pi/agent/pi-remote-token (or PI_REMOTE_TOKEN).
+const TOKEN_FILE = join(
+  process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"),
+  "pi-remote-token",
+);
+const TOKEN = (() => {
+  const fromEnv = (process.env.PI_REMOTE_TOKEN || "").trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const existing = readFileSync(TOKEN_FILE, "utf8").trim();
+    if (existing) return existing;
+  } catch { /* first run */ }
+  const fresh = randomBytes(16).toString("hex");
+  try {
+    mkdirSync(dirname(TOKEN_FILE), { recursive: true });
+    writeFileSync(TOKEN_FILE, fresh, { mode: 0o600 });
+  } catch { /* read-only home: token won't survive a restart, still enforced */ }
+  return fresh;
+})();
+const TOKEN_SOURCE = (process.env.PI_REMOTE_TOKEN || "").trim()
+  ? "from PI_REMOTE_TOKEN"
+  : `saved in ${TOKEN_FILE}`;
+
+// ---------- "Agent teamwork" switch ----------
+// The model-menu row is the on/off switch for the multi-agent stack: the
+// pi-crew and pi-dev-team packages. Both live in pi's user settings, so the
+// switch IS that package list — Off removes the two entries and reloads the
+// session (pi drops their tools, hooks and system-prompt sections), On puts
+// them back and reloads. Reading settings.json means the menu always shows
+// what is actually loaded, never a stale browser preference.
+const AGENT_DIR = process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
+const AGENT_SETTINGS = join(AGENT_DIR, "settings.json");
+const TEAMWORK_PACKAGES = ["npm:pi-crew", "npm:pi-dev-team"];
+
+function isTeamworkPackage(entry: unknown): boolean {
+  return typeof entry === "string" && TEAMWORK_PACKAGES.some((p) => entry === p || entry.startsWith(p + "@"));
+}
+
+function readAgentSettings(): any {
+  try {
+    const parsed = JSON.parse(readFileSync(AGENT_SETTINGS, "utf8"));
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function teamworkEnabled(): boolean {
+  const s = readAgentSettings();
+  const pkgs: unknown[] = Array.isArray(s?.packages) ? s.packages : [];
+  return pkgs.some(isTeamworkPackage);
+}
+
+function setTeamwork(on: boolean): { ok: boolean; error?: string } {
+  const s = readAgentSettings();
+  if (!s) return { ok: false, error: "cannot read " + AGENT_SETTINGS };
+  const pkgs: unknown[] = Array.isArray(s.packages) ? s.packages.slice() : [];
+  const kept = pkgs.filter((p) => !isTeamworkPackage(p));
+  if (on) {
+    // Put them back at the end, reusing the exact entries that were removed so
+    // a version pin survives, and filling in the bare spec for any that were
+    // never there.
+    const owned = pkgs.filter(isTeamworkPackage);
+    const restored = TEAMWORK_PACKAGES.map((p) => owned.find((e) => e === p || String(e).startsWith(p + "@")) ?? p);
+    s.packages = [...kept, ...restored];
+  } else {
+    s.packages = kept;
+  }
+  try {
+    writeFileSync(AGENT_SETTINGS, JSON.stringify(s, null, 2) + "\n", "utf8");
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: String(e?.message ?? e) };
+  }
+}
+
+function tokenMatches(candidate: string | null | undefined): boolean {
+  if (!candidate) return false;
+  const a = Buffer.from(candidate), b = Buffer.from(TOKEN);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function samePath(a?: string | null, b?: string | null): boolean {
+  // Windows hands the same file back with different separators or casing
+  // depending on where the path came from.
+  if (!a || !b) return false;
+  return a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
+}
+
+function requestToken(req: { headers: Record<string, any> }, url: URL): string {
+  const q = url.searchParams.get("token");
+  if (q) return q;
+  const auth = String(req.headers.authorization || "");
+  if (auth.startsWith("Bearer ")) return auth.slice(7);
+  const m = /(?:^|;\s*)pi_remote=([^;]+)/.exec(String(req.headers.cookie || ""));
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+// Served instead of the UI when the token is missing or wrong. The phone only
+// sees this once: after a good token the cookie carries every later request,
+// including the SSE stream and the POSTs.
+const LOCK_PAGE = `<!doctype html><meta charset="utf-8"><title>pi-remote</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#15161a;color:#ddd;font:15px system-ui}
+form{background:#1e2027;border:1px solid #33343d;border-radius:14px;padding:22px;width:min(92vw,380px)}
+p{margin:0 0 14px;color:#9a9aa6;font-size:13px;line-height:1.45}
+input{width:100%;box-sizing:border-box;padding:11px;border-radius:9px;border:1px solid #3a3a46;background:#12131a;color:#eee;font:inherit}
+button{margin-top:10px;width:100%;padding:11px;border:0;border-radius:9px;background:#5b8def;color:#fff;font:inherit;font-weight:600}</style>
+<form onsubmit="event.preventDefault();var v=this.t.value.trim();if(v.indexOf('token=')>-1)v=v.split('token=')[1].split('&')[0];location.href='/?token='+encodeURIComponent(v)">
+<p><b>pi-remote is locked.</b><br>Paste the token printed in your terminal, or the whole URL you were handed.</p>
+<input name="t" placeholder="token" autofocus autocapitalize="off" autocomplete="off" spellcheck="false">
+<button>Unlock</button></form>`;
+
+// Events forwarded verbatim to connected phones (same shapes the web UI expects).
+const FORWARDED = [
+  "agent_start",
+  "agent_end",
+  "agent_settled",
+  "turn_start",
+  "turn_end",
+  "message_start",
+  "message_update",
+  "message_end",
+  "tool_execution_start",
+  "tool_execution_update",
+  "tool_execution_end",
+  "model_select",
+  "thinking_level_select",
+  "extension_ui_request",
+] as const;
+
+export default function piRemote(pi: ExtensionAPI) {
+  const startedAt = Date.now();
+  // A /reload (the Agent teamwork switch, the reload button) swaps this
+  // extension instance inside the same Node process. The SSE clients, the
+  // replay buffer and the background-job table live in a process-wide registry
+  // so the next instance adopts them instead of dropping the phone and killing
+  // whatever background tasks the user started.
+  const SHARED: { replay: string[]; clients: Set<(line: string) => void>; jobs: Map<string, any> } =
+    ((globalThis as any).__piRemoteShared ??= { replay: [], clients: new Set(), jobs: new Map() });
+  const replay: string[] = SHARED.replay;
+  const clients = SHARED.clients;
+  let ctxRef: ExtensionContext | undefined; // captured from the first event handler
+  let cmdCtxRef: any = null; // newest /remote-* command context (has reload())
+  const pendingUi = new Map<string, (value: unknown) => void>();
+  let pendingTrust: ((r: { trusted: string }) => void) | null = null;
+  let pendingSwitch: string | null = null; // session path for the next /remote-switch
+  let pendingTree: string | null = null; // entry id for the next /remote-tree
+  let pendingFork: { id: string; position: "at" | "before" } | null = null;
+
+  // Route the TUI's "trust this project?" decision to the phone (it shows a
+  // yes/no dialog). If nobody answers in time, the TUI handles it itself.
+  pi.on("project_trust", () =>
+    new Promise<{ trusted: string }>((resolve) => {
+      const timer = setTimeout(() => resolve({ trusted: "undecided" }), 30000);
+      pendingTrust = (r) => { clearTimeout(timer); resolve(r); };
+      broadcast({ type: "trust_request" });
+    }),
+  );
+
+  // ---------- broadcast ----------
+  function broadcast(obj: unknown) {
+    const line = JSON.stringify(obj);
+    replay.push(line);
+    if (replay.length > REPLAY_BUFFER) replay.splice(0, replay.length - REPLAY_BUFFER);
+    for (const write of clients) {
+      try { write(line); } catch { /* dead client */ }
+    }
+  }
+  function respond(command: string, data: unknown, success = true) {
+    broadcast({ type: "response", command, success, data });
+  }
+
+  // Cumulative token usage for the status strip, mirroring pi's own footer:
+  // summed over every session entry, cache hit rate from the newest assistant
+  // turn, context fill from getContextUsage().
+  function usageOf(ctx: ExtensionContext) {
+    const totals = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+    let cacheHitRate: number | null = null;
+    const sm: any = ctx.sessionManager;
+    const entries: any[] = sm.getEntries?.() ?? sm.getBranch?.() ?? [];
+    const add = (u: any) => {
+      if (!u) return;
+      totals.input += u.input || 0;
+      totals.output += u.output || 0;
+      totals.cacheRead += u.cacheRead || 0;
+      totals.cacheWrite += u.cacheWrite || 0;
+    };
+    for (const e of entries) {
+      if (e.type === "usage") add(e.usage);
+      else if (e.type === "message" && e.message?.role === "assistant") {
+        add(e.message.usage);
+        const u = e.message.usage || {};
+        const prompt = (u.input || 0) + (u.cacheRead || 0) + (u.cacheWrite || 0);
+        if (prompt > 0) cacheHitRate = ((u.cacheRead || 0) / prompt) * 100;
+      } else if (e.type === "message" && e.message?.role === "toolResult" && e.message.usage) {
+        add(e.message.usage);
+      } else if ((e.type === "branch_summary" || e.type === "compaction") && e.usage) {
+        add(e.usage);
+      }
+    }
+    const cu: any = (ctx as any).getContextUsage?.();
+    return {
+      ...totals,
+      cacheHitRate,
+      contextTokens: cu?.tokens ?? null,
+      contextPercent: cu?.percent ?? null,
+      contextWindow: cu?.contextWindow ?? (ctx.model as any)?.contextWindow ?? 0,
+    };
+  }
+
+  function stateOf(ctx: ExtensionContext) {
+    return {
+      model: ctx.model ? { name: ctx.model.name, id: ctx.model.id, provider: (ctx.model as any).provider } : null,
+      thinkingLevel: pi.getThinkingLevel(),
+      sessionFile: ctx.sessionManager.getSessionFile() ?? null,
+      isStreaming: !ctx.isIdle(),
+      usage: usageOf(ctx),
+      goal: publicGoal(),
+      teamwork: teamworkEnabled(),
+    };
+  }
+  function messagesOf(ctx: ExtensionContext) {
+    return (ctx.sessionManager.getBranch() ?? [])
+      .filter((e: any) => e.type === "message")
+      .map((e: any) => ({ ...e.message, ts: e.timestamp }));
+  }
+
+  // ---------- HTML code highlighting for the web UI ----------
+  // The TUI colors code with ANSI escapes; the phone wants HTML spans instead.
+  // Reuse the TUI's own highlight.js + theme so colors match the terminal.
+  // Truecolor: ESC[38;2;r;g;bm. Indexed (16-color/256-color): ESC[38;5;Nm —
+  // the TUI emits indexed escapes whenever the terminal isn't truecolor.
+  const TRUECOLOR_RE = /\x1b\[38;2;(\d+);(\d+);(\d+)m/g;
+  const INDEXED_RE = /\x1b\[38;5;(\d+)m/g;
+  const ESC_ANY_RE = /\x1b\[[0-9;]*m/g;
+  // The 16 basic ANSI colors (Win10-ish palette) + the 240 6x6x6 cube.
+  const ANSI16 = [
+    [0, 0, 0], [205, 49, 49], [13, 188, 121], [229, 229, 16],
+    [61, 105, 214], [206, 69, 206], [32, 172, 221], [250, 250, 250],
+    [102, 102, 102], [241, 76, 76], [35, 209, 139], [245, 245, 67],
+    [110, 150, 238], [206, 129, 238], [72, 206, 221], [255, 255, 255],
+  ];
+  function indexedColor(n: number): [number, number, number] | null {
+    if (n < 16) return ANSI16[n];
+    if (n < 232) {
+      const i = n - 16;
+      // xterm 6x6x6 cube: level v maps to v * 255/5.
+      const L = (v: number) => Math.round((v / 5) * 255);
+      return [L(Math.floor(i / 36)), L(Math.floor((i / 6) % 6)), L(i % 6)];
+    }
+    const g = 8 + (n - 232) * 10;
+    return [g, g, g];
+  }
+  const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function htmlColor(text: string): string {
+    // Wrap each ANSI-colored run in a span with the TUI's RGB color.
+    // Two passes: truecolor first (exact), then leftover indexed escapes.
+    const RESET = "\x1b[39m";
+    const runs: Array<{ start: number; end: number; color: string }> = [];
+    for (const [re, isTruecolor] of [[TRUECOLOR_RE, true], [INDEXED_RE, false]] as const) {
+      re.lastIndex = 0;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(text))) {
+        let rgb: string | null;
+        if (isTruecolor) {
+          rgb = `rgb(${m[1]},${m[2]},${m[3]})`;
+        } else {
+          const c = indexedColor(Number(m[1]));
+          rgb = c ? `rgb(${c[0]},${c[1]},${c[2]})` : null;
+        }
+        if (!rgb) continue;
+        // Span covers the text up to (and consuming) the matching reset.
+        const end = text.indexOf(RESET, m.index + m[0].length);
+        const stop = end === -1 ? text.length : end + RESET.length;
+        runs.push({ start: m.index, end: stop, color: rgb });
+        re.lastIndex = stop; // skip past the consumed reset
+      }
+    }
+    if (!runs.length) return escHtml(text);
+    runs.sort((a, b) => a.start - b.start);
+    let out = "";
+    let last = 0;
+    for (const r of runs) {
+      if (r.start > last) out += stripEsc(escHtml(text.slice(last, r.start)));
+      // also strip any escapes in the trailing gap (handled after the loop)
+      // Start after the opening color escape (not before it), end before the
+      // trailing reset. The TUI emits doubled resets (ESC[39mESC[39m), so
+      // dim/bold closers arrive as ESC[22;39m, ESC[22m, or ESC[22mESC[39m.
+      const openLen = openEscapeLen(text, r.start);
+      const raw = text.slice(r.start + openLen, r.end);
+      const inner = escHtml(raw)
+        .replace(/\x1b\[39m/g, "")
+        .replace(/\x1b\[22;39m/g, "</em>")
+        .replace(/\x1b\[2m/g, "<em>")
+        .replace(/\x1b\[22m/g, "</em>")
+        .replace(/\x1b\[[0-9;]*m/g, "");
+      out += `<span style="color:${r.color}">${inner}</span>`;
+      last = r.end;
+    }
+    if (last < text.length) out += stripEsc(escHtml(text.slice(last)));
+    return out;
+  }
+  /** Remove leftover escape codes from escaped text. */
+  function stripEsc(s: string): string {
+    return s.replace(/\x1b\[[0-9;]*m/g, "");
+  }
+  /** Length of the opening color escape at a run start, if any. */
+  function openEscapeLen(text: string, start: number): number {
+    const rest = text.slice(start);
+    const tc = rest.match(/^\x1b\[38;2;\d+;\d+;\d+m/);
+    if (tc) return tc[0].length;
+    const ix = rest.match(/^\x1b\[38;5;\d+m/);
+    if (ix) return ix[0].length;
+    return 0;
+  }
+  function highlightCodeHtml(code: string, lang?: string): string {
+    try {
+      const mt = getMarkdownTheme();
+      if (typeof mt.highlightCode !== "function") return escapeHtml(code);
+      const lines = mt.highlightCode(code, lang);
+      return lines.map((l: string) => htmlColor(l)).join("\n");
+    } catch {
+      return escapeHtml(code);
+    }
+  }
+  function escapeHtml(s: string): string {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function highlightText(src: string): { text: string; html: boolean } {
+    if (!src.includes("```")) return { text: src, html: false };
+    // Wrap each fence body in <pre><code>HTML</code></pre> with inline RGB
+    // colors from the TUI theme; the web UI passes html:true through verbatim.
+    const highlighted = src.replace(/```(\w*)\n([\s\S]*?)```/g, (_: any, lang: string, body: string) => {
+      return "<pre><code" + (lang ? ' class="lang-' + lang + '"' : "") + ">" + highlightCodeHtml(body.replace(/\n$/, ""), lang || undefined) + "</code></pre>";
+    });
+    return { text: highlighted, html: true };
+  }
+
+  function highlightHistory(messages: any[]) {
+    // Walk assistant messages and highlight fenced code blocks in their text.
+    return messages.map((m) => {
+      if (m.role !== "assistant" || !Array.isArray(m.content)) return m;
+      const content = m.content.map((c: any) => {
+        if (c.type === "text" && typeof c.text === "string" && c.text.includes("```")) {
+          const r = highlightText(c.text);
+          return r.html ? { ...c, text: r.text, html: true } : c;
+        }
+        return c;
+      });
+      return { ...m, content };
+    });
+  }
+
+  // ---------- forward the event bus ----------
+  for (const ev of FORWARDED) {
+    pi.on(ev as any, (event: any, ctx) => {
+      if (!ctxRef) {
+        ctxRef = ctx;
+        // First activity since load: push live state + history so connected
+        // phones stop showing an empty chat.
+        respond("get_state", stateOf(ctx));
+        respond("get_messages", { messages: highlightHistory(messagesOf(ctx)) });
+      }
+      broadcast(ev === "message_end" ? highlightEvent(event) : event);
+    });
+  }
+
+  function highlightEvent(event: any) {
+    // message_end carries the finished message: highlight its code blocks so
+    // the phone renders them with the TUI's exact colors.
+    if (event.message && Array.isArray(event.message.content)) {
+      return { ...event, message: highlightHistory([event.message])[0] };
+    }
+    return event;
+  }
+  pi.on("session_start", (_event, ctx) => {
+    ctxRef = ctx;
+    const addr = lanAddress();
+    console.log(`pi-remote: http://localhost:${PORT}/  (phone: http://${addr}:${PORT}/)`);
+  });
+  pi.on("session_shutdown", (event: any) => {
+    // A reload swaps this extension instance in place: the background jobs
+    // keep running and the next instance finds them in the shared registry.
+    if (event && event.reason === "reload") return;
+    killAllJobs();
+    broadcast({ type: "pi_exit" });
+  });
+
+  // ---------- background jobs ----------
+  // Long shell commands the user starts from the UI. They run detached from the
+  // agent turn, stream their output over SSE, and can be cancelled one by one
+  // without aborting whatever pi itself is doing.
+  type BgJob = {
+    id: string;
+    command: string;
+    cwd: string;
+    shell: string;
+    pid?: number;
+    startedAt: number;
+    endedAt?: number;
+    status: "running" | "exited" | "killed" | "error";
+    code?: number | null;
+    output: string;
+    truncated: boolean;
+  };
+  const jobs: Map<string, BgJob> = SHARED.jobs;
+  const JOB_MAX_OUTPUT = 200_000;
+  const publicJob = (j: BgJob): BgJob => ({ ...j });
+
+  function pruneJobs() {
+    const done = [...jobs.values()].filter((j) => j.status !== "running").sort((a, b) => (a.endedAt || 0) - (b.endedAt || 0));
+    while (jobs.size > 40 && done.length) jobs.delete(done.shift()!.id);
+  }
+
+  function startJob(command: string, cwd?: string): BgJob {
+    const id = "job_" + randomBytes(4).toString("hex");
+    const dir = cwd || process.cwd();
+    const shellName = process.platform === "win32" ? "cmd" : (process.env.SHELL || "sh").split("/").pop() || "sh";
+    const job: BgJob = { id, command, cwd: dir, shell: shellName, startedAt: Date.now(), status: "running", output: "", truncated: false };
+    jobs.set(id, job);
+    let pending = "";
+    let flushTimer: any = null;
+    const flush = () => {
+      flushTimer = null;
+      if (!pending) return;
+      broadcast({ type: "job_output", id, chunk: pending });
+      pending = "";
+    };
+    // StringDecoder keeps multibyte characters split across chunks intact.
+    const decOut = new StringDecoder("utf8");
+    const decErr = new StringDecoder("utf8");
+    const append = (s: string) => {
+      if (!s) return;
+      if (job.output.length < JOB_MAX_OUTPUT) job.output += s; else job.truncated = true;
+      pending += s;
+      if (pending.length > 60_000) pending = pending.slice(-60_000);
+      if (!flushTimer) flushTimer = setTimeout(flush, 150);
+    };
+    const finish = (status: BgJob["status"], code: number | null, extra?: string) => {
+      if (job.endedAt) return;
+      if (extra) job.output += (job.output ? "\n" : "") + extra;
+      flush();
+      job.status = status;
+      job.code = code;
+      job.endedAt = Date.now();
+      broadcast({ type: "job_exited", id, code, status, endedAt: job.endedAt, output: job.output });
+      pruneJobs();
+    };
+    let child: any;
+    try {
+      // detached on POSIX so the whole process group can be killed later;
+      // on Windows taskkill /T does the same job.
+      child = spawn(command, { shell: true, cwd: dir, windowsHide: true, detached: process.platform !== "win32", env: process.env });
+    } catch (e: any) {
+      // job_started must go out before job_exited, or clients see an exit for
+      // a job they never got the command for.
+      broadcast({ type: "job_started", job: publicJob(job) });
+      finish("error", null, String(e?.message ?? e));
+      return job;
+    }
+    job.pid = child.pid;
+    child.stdout?.on("data", (c: Buffer) => append(decOut.write(c)));
+    child.stderr?.on("data", (c: Buffer) => append(decErr.write(c)));
+    child.on("close", () => append(decOut.end() + decErr.end()));
+    child.on("error", (e: any) => finish("error", null, String(e?.message ?? e)));
+    child.on("close", (code: number | null) => finish("exited", code));
+    broadcast({ type: "job_started", job: publicJob(job) });
+    return job;
+  }
+
+  function killJob(id: string): boolean {
+    const job = jobs.get(id);
+    if (!job || job.status !== "running") return false;
+    const pid = job.pid;
+    if (pid) {
+      try {
+        if (process.platform === "win32") {
+          spawn("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+        } else {
+          try { process.kill(-pid, "SIGKILL"); } catch { process.kill(pid, "SIGKILL"); }
+        }
+      } catch { /* already gone */ }
+    }
+    job.status = "killed";
+    job.code = null;
+    job.endedAt = Date.now();
+    broadcast({ type: "job_exited", id, code: null, status: "killed", endedAt: job.endedAt, output: job.output });
+    pruneJobs();
+    return true;
+  }
+
+  function killAllJobs() {
+    for (const j of [...jobs.values()]) if (j.status === "running") killJob(j.id);
+  }
+
+  // ---------- ongoing goal (the goal guide loop) ----------
+  // A goal the user sets (from the phone, the + menu, /goal, or the goal bar).
+  // While it is active the bridge keeps the agent working on it: every time a
+  // run settles without the goal being marked complete, a continuation prompt
+  // is sent. The agent ends the loop by calling the goal_complete tool, or
+  // hands control back with goal_blocked when it needs the user. A hard cap on
+  // automatic continuations (maxTurns) pauses the goal instead of looping.
+  const GOAL_FILE = join(process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"), "pi-remote-goal.json");
+  type Goal = {
+    text: string;
+    paused: boolean;
+    achieved: boolean;
+    createdAt?: number;
+    achievedAt?: number;
+    turns: number;
+    maxTurns: number;
+    summary?: string;
+    blocked?: string;
+  };
+  const DEFAULT_GOAL_MAX_TURNS = 40;
+  let goal: Goal = {
+    text: "",
+    paused: false,
+    achieved: false,
+    turns: 0,
+    maxTurns: Number(process.env.PI_REMOTE_GOAL_MAX_TURNS || DEFAULT_GOAL_MAX_TURNS) || DEFAULT_GOAL_MAX_TURNS,
+  };
+  try {
+    const raw = JSON.parse(readFileSync(GOAL_FILE, "utf-8"));
+    if (raw && typeof raw === "object") goal = { ...goal, ...raw, maxTurns: goal.maxTurns };
+  } catch { /* no goal saved yet */ }
+  let goalTimer: any = null;
+  const publicGoal = () => ({
+    text: goal.text,
+    paused: goal.paused,
+    achieved: goal.achieved,
+    createdAt: goal.createdAt ?? null,
+    achievedAt: goal.achievedAt ?? null,
+    turns: goal.turns,
+    maxTurns: goal.maxTurns,
+    summary: goal.summary || "",
+    blocked: goal.blocked || "",
+  });
+  const goalActive = () => !!goal.text && !goal.paused && !goal.achieved;
+  function announceGoal() {
+    try { writeFileSync(GOAL_FILE, JSON.stringify(goal, null, 2)); } catch { /* best effort */ }
+    broadcast({ type: "goal_changed", goal: publicGoal() });
+  }
+  function setGoal(text: string) {
+    const t = String(text || "").trim();
+    clearTimeout(goalTimer); goalTimer = null;
+    goal = { text: t, paused: false, achieved: false, turns: 0, maxTurns: goal.maxTurns, createdAt: t ? Date.now() : undefined };
+    announceGoal();
+  }
+  function pauseGoal(paused: boolean) {
+    if (!goal.text || goal.achieved) return;
+    goal.paused = !!paused;
+    goal.blocked = "";
+    if (!goal.paused) goal.turns = 0;
+    announceGoal();
+  }
+  function clearGoal() {
+    clearTimeout(goalTimer); goalTimer = null;
+    goal = { text: "", paused: false, achieved: false, turns: 0, maxTurns: goal.maxTurns };
+    announceGoal();
+  }
+  function completeGoal(summary: string) {
+    clearTimeout(goalTimer); goalTimer = null;
+    goal.achieved = true;
+    goal.achievedAt = Date.now();
+    goal.summary = summary;
+    announceGoal();
+  }
+  function blockGoal(reason: string) {
+    clearTimeout(goalTimer); goalTimer = null;
+    goal.paused = true;
+    goal.blocked = reason;
+    announceGoal();
+  }
+
+  // Tools the model uses to close the loop. Registered once at load; while no
+  // goal is set they just say so.
+  try {
+    const anyPi = pi as any;
+    if (typeof anyPi.registerTool === "function") {
+      anyPi.registerTool({
+        name: "goal_complete",
+        label: "Goal complete",
+        description:
+          "Mark the user's ongoing goal as achieved. Only call this when the whole goal is done and verified, not when a step is merely finished.",
+        promptSnippet: "Mark the ongoing goal as achieved once it is fully done and verified",
+        promptGuidelines: [
+          "When an ongoing goal is active, keep working on it until it is achieved, then call goal_complete with a short summary of what was done.",
+          "If an ongoing goal cannot continue without a decision or information from the user, call goal_blocked with the reason instead of guessing.",
+        ],
+        parameters: {
+          type: "object",
+          properties: { summary: { type: "string", description: "Short summary of what was achieved." } },
+          additionalProperties: false,
+        },
+        async execute(_toolCallId: string, params: any) {
+          if (!goal.text) return { content: [{ type: "text", text: "No ongoing goal is set." }], details: {} };
+          const summary = String((params && params.summary) || "").trim();
+          completeGoal(summary);
+          return {
+            content: [{ type: "text", text: "Goal marked as achieved; the goal loop has stopped." }],
+            details: { goal: publicGoal() },
+          };
+        },
+      });
+      anyPi.registerTool({
+        name: "goal_blocked",
+        label: "Goal blocked",
+        description:
+          "Pause the user's ongoing goal and hand control back when it cannot continue without an answer or decision from the user.",
+        parameters: {
+          type: "object",
+          properties: { reason: { type: "string", description: "What is needed from the user to continue." } },
+          required: ["reason"],
+          additionalProperties: false,
+        },
+        async execute(_toolCallId: string, params: any) {
+          if (!goal.text) return { content: [{ type: "text", text: "No ongoing goal is set." }], details: {} };
+          const reason = String((params && params.reason) || "needs user input").trim();
+          blockGoal(reason);
+          return {
+            content: [{ type: "text", text: "Goal paused (blocked): " + reason }],
+            details: { goal: publicGoal() },
+          };
+        },
+      });
+    }
+  } catch { /* host without registerTool */ }
+
+  function goalContinuationPrompt(): string {
+    return (
+      "Ongoing goal: " + goal.text + "\n\n" +
+      "Keep working toward this goal until it is achieved. Check the current state, do the next concrete step, and verify the result. " +
+      "When the goal is fully achieved, call the goal_complete tool with a short summary. " +
+      "If you cannot continue without a decision or information from the user, call goal_blocked instead of guessing."
+    );
+  }
+
+  // reload() refuses to run mid-response, so a teamwork flip that arrives while
+  // the agent is busy waits here for the run to settle.
+  pi.on("agent_settled", (_event: any, _ctx: any) => {
+    if (teamworkReloadPending) flushTeamworkReload();
+  });
+
+  // The loop: when a run settles (truly idle, after retries/compaction/follow-ups)
+  // and a goal is still active, queue the next continuation turn.
+  pi.on("agent_settled", (event: any, _ctx: any) => {
+    if (event && event.aborted) return; // the user stopped this turn on purpose
+    if (!goalActive()) return;
+    if (goal.turns >= goal.maxTurns) {
+      goal.paused = true;
+      goal.blocked = "auto-continue limit reached (" + goal.maxTurns + " turns)";
+      announceGoal();
+      return;
+    }
+    goal.turns += 1;
+    announceGoal();
+    const prompt = goalContinuationPrompt();
+    // Sending from agent_settled is deferred until all settled handlers finish.
+    clearTimeout(goalTimer);
+    goalTimer = setTimeout(() => {
+      goalTimer = null;
+      if (!goalActive()) return;
+      try { Promise.resolve(pi.sendUserMessage(prompt, { expandPromptTemplates: false })).catch(() => {}); } catch { /* ignore */ }
+    }, 250);
+  });
+
+  // ---------- Agent teamwork: reload after the settings edit ----------
+  let teamworkReloadPending = false;
+  let teamworkReloadTimer: any = null;
+
+  function reloadExtensions(attempt = 1) {
+    const retry = (e: any) => {
+      // Still streaming/compacting: try again shortly.
+      if (attempt < 20) teamworkReloadTimer = setTimeout(() => reloadExtensions(attempt + 1), 1500);
+      else broadcast({ type: "teamwork_error", message: String(e?.message ?? e) });
+    };
+    const ctx: any = cmdCtxRef;
+    if (ctx && typeof ctx.reload === "function") {
+      try {
+        Promise.resolve(ctx.reload()).catch(retry);
+      } catch (e) {
+        retry(e);
+      }
+      return;
+    }
+    // No /remote-* command has run yet, so there is no command context to call
+    // reload() on: ask pi to run the helper command, which gets one.
+    try {
+      pi.sendUserMessage("/remote-reload", { expandPromptTemplates: true });
+    } catch (e) {
+      broadcast({ type: "teamwork_error", message: String((e as any)?.message ?? e) });
+    }
+  }
+
+  function flushTeamworkReload() {
+    if (!teamworkReloadPending) return;
+    teamworkReloadPending = false;
+    clearTimeout(teamworkReloadTimer);
+    teamworkReloadTimer = setTimeout(() => reloadExtensions(), 250);
+  }
+
+  function scheduleTeamworkReload() {
+    teamworkReloadPending = true;
+    if (ctxRef && !ctxRef.isIdle()) return; // agent_settled flushes it
+    flushTeamworkReload();
+  }
+
+  // ---------- /cmd dispatch ----------
+  function handleCmd(rec: any) {
+    const ctx = ctxRef;
+    switch (rec.type) {
+      case "prompt":
+        // Native TUI commands aren't dispatched by sendUserMessage, so handle
+        // the useful ones explicitly instead of injecting them as text.
+        const text = rec.message.trim();
+        if (text === "/reload") {
+          // reload() only exists on a command context. Use the captured one when
+          // available (works even while the agent is busy); sendUserMessage alone
+          // just queued text and never ran the command.
+          if (cmdCtxRef && typeof cmdCtxRef.reload === "function") {
+            Promise.resolve(cmdCtxRef.reload()).catch(() => {});
+            return respond(rec.type, { ok: true, via: "cmdCtx" });
+          }
+          pi.sendUserMessage("/remote-reload", { expandPromptTemplates: true });
+          return respond(rec.type, { ok: false, via: "message" });
+        }
+        if (text.startsWith("/name ")) {
+          const name = text.slice(6).trim();
+          if (name) pi.setSessionName(name);
+          return respond(rec.type, null);
+        }
+        if (text.startsWith("!")) {
+          // TUI-style bash mode from the phone: run it, echo the result back.
+          // `!& command` starts it as a background job instead (own process group,
+          // cancellable on its own from the session bar).
+          const shellCmd = text.slice(1).trim();
+          if (shellCmd.startsWith("&")) {
+            const bg = shellCmd.slice(1).trim();
+            if (bg) startJob(bg);
+            return respond(rec.type, null);
+          }
+          if (shellCmd) {
+            pi.exec(shellCmd, []).then((r) => {
+              broadcast({
+                type: "bash_result",
+                command: shellCmd,
+                output: [r.stdout, r.stderr].filter(Boolean).join("\n").slice(0, 20000),
+                code: r.code,
+              });
+            }).catch((e) => broadcast({ type: "bash_result", command: shellCmd, output: String(e.message ?? e), code: 1 }));
+          }
+          return respond(rec.type, null);
+        }
+        // A fresh human prompt restarts the goal's auto-continue budget.
+        if (goalActive()) { goal.turns = 0; announceGoal(); }
+        // pi.sendUserMessage() lives on the ExtensionAPI itself, so prompts
+        // work even before any event has handed us a ctx.
+        pi.sendUserMessage(rec.message, {
+          deliverAs: rec.streamingBehavior === "steer" ? "steer" : "followUp",
+          expandPromptTemplates: true,
+        });
+        return respond(rec.type, null);
+
+      case "prompt_image":
+        // Base64 image attached from the web UI (/upload or data URL).
+        pi.sendUserMessage(
+          [{ type: "text", text: rec.message || "" }, { type: "image", data: rec.data, mimeType: rec.mimeType || "image/png" }],
+          { deliverAs: rec.streamingBehavior === "steer" ? "steer" : "followUp" },
+        );
+        return respond(rec.type, null);
+
+      case "prompt_clipboard":
+        // Attach the newest TUI clipboard paste (pi-clipboard-*.png in TEMP),
+        // so pasting an image in the terminal and sending from the phone works.
+        newestClipboardImage().then((img) => {
+          const content: any[] = [{ type: "text", text: rec.message || "" }];
+          if (img) content.push(img);
+          pi.sendUserMessage(content, { deliverAs: rec.streamingBehavior === "steer" ? "steer" : "followUp" });
+        });
+        return respond(rec.type, null);
+
+      case "abort":
+        ctx?.abort();
+        return respond(rec.type, null);
+
+      case "compact":
+        ctx?.compact();
+        return respond(rec.type, null);
+
+      case "new_session":
+        // newSession() only exists on command contexts, and sendUserMessage()
+        // only exists on the pi API (not on the event context), so dispatch the
+        // registered /remote-new command through pi.
+        pi.sendUserMessage("/remote-new", { expandPromptTemplates: true });
+        return respond(rec.type, null);
+
+      case "switch_session": {
+        // Same shape: switchSession() lives on the COMMAND context that a
+        // registered command handler receives, so the click dispatches
+        // /remote-switch and the path rides in pendingSwitch.
+        const file = String(rec.file || "");
+        if (!file) return respond(rec.type, null);
+        pendingSwitch = file;
+        pi.sendUserMessage("/remote-switch", { expandPromptTemplates: true });
+        return respond(rec.type, null);
+      }
+
+      case "delete_session": {
+        // Removes the .jsonl from disk. Refuse anything outside the pi sessions
+        // tree, and refuse the session this process is currently running.
+        const raw = String(rec.file || "");
+        const base = resolve(process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"), "sessions");
+        const target = resolve(raw);
+        const inside = samePath(target, base) || target.toLowerCase().startsWith((base + sep).toLowerCase());
+        if (!raw.toLowerCase().endsWith(".jsonl") || !inside) {
+          broadcast({ type: "session_delete_error", file: raw, message: "refusing to delete outside the pi sessions folder" });
+          return respond(rec.type, null);
+        }
+        if (ctxRef && samePath(ctxRef.sessionManager.getSessionFile(), target)) {
+          broadcast({ type: "session_delete_error", file: target, message: "that is the session you are running - switch away first" });
+          return respond(rec.type, null);
+        }
+        unlinkP(target)
+          .then(() => broadcast({ type: "session_deleted", file: target }))
+          .catch((e: any) => broadcast({ type: "session_delete_error", file: target, message: String(e?.message ?? e) }));
+        return respond(rec.type, null);
+      }
+
+      case "add_workspace":
+        if (rec.name && rec.path) addWorkspace(String(rec.name).trim(), String(rec.path).trim());
+        return respond(rec.type, null);
+
+      case "get_workspaces":
+        return respond(rec.type, { workspaces: readWorkspaces() });
+
+      case "get_state":
+        return respond(
+          rec.type,
+          ctx
+            ? stateOf(ctx)
+            : { model: null, thinkingLevel: pi.getThinkingLevel(), sessionFile: null, isStreaming: false, teamwork: teamworkEnabled() },
+        );
+
+      case "get_messages":
+        return respond(rec.type, { messages: ctx ? highlightHistory(messagesOf(ctx)) : [] });
+
+      case "get_commands": {
+        const commands = pi
+          .getCommands()
+          .filter((c) => !c.name.startsWith("remote-"))
+          .map((c) => ({ name: c.name, description: c.description, source: c.source }));
+        return respond(rec.type, { commands });
+      }
+
+      case "get_available_thinking_levels":
+        return respond(rec.type, { levels: ["off", "minimal", "low", "medium", "high", "xhigh"] });
+
+      case "get_available_models": {
+        // Refresh provider catalogs before listing: dynamic providers (the
+        // local-models extension discovers whatever is running on this PC) only
+        // publish their models during a refresh. Bounded so a dead local
+        // server can never hang the menu; on failure the current snapshot wins.
+        void (async () => {
+          const registry: any = ctx?.modelRegistry;
+          if (registry && typeof registry.refresh === "function") {
+            const signal = typeof AbortSignal !== "undefined" && (AbortSignal as any).timeout
+              ? (AbortSignal as any).timeout(MODEL_REFRESH_TIMEOUT_MS)
+              : undefined;
+            try {
+              await Promise.race([
+                registry.refresh(signal ? { signal } : {}),
+                new Promise((resolve) => setTimeout(resolve, MODEL_REFRESH_TIMEOUT_MS + 500)),
+              ]);
+            } catch { /* keep whatever the registry already had */ }
+          }
+          // Same rule as the TUI /model picker: only models whose provider has
+          // working credentials ("Only showing models from configured providers").
+          const models = (ctx?.modelRegistry.getAvailable() ?? []).map((m) => {
+            const provider = (m as any).provider;
+            let providerName = provider;
+            try { providerName = ctx?.modelRegistry.getProviderDisplayName(provider) || provider; } catch { /* older pi */ }
+            return { id: m.id, name: m.name, provider, providerName, reasoning: !!(m as any).reasoning };
+          });
+          respond(rec.type, { models });
+        })();
+        return;
+      }
+
+      case "get_session_stats":
+        return respond(rec.type, {
+          contextUsage: ctx?.getContextUsage() ?? null,
+          thinkingLevel: pi.getThinkingLevel(),
+        });
+
+      case "set_thinking_level":
+        pi.setThinkingLevel(rec.level);
+        broadcast({ type: "thinking_level_select", level: rec.level });
+        return respond(rec.type, null);
+
+      case "set_teamwork": {
+        const want = !!rec.enabled;
+        const before = teamworkEnabled();
+        const res = setTeamwork(want);
+        if (!res.ok) return respond(rec.type, { ok: false, enabled: before, error: res.error }, false);
+        const reloading = want !== before;
+        respond(rec.type, { ok: true, enabled: want, reloading });
+        broadcast({ type: "teamwork", enabled: want });
+        if (reloading) scheduleTeamworkReload();
+        return;
+      }
+
+      case "set_model": {
+        const m = ctx?.modelRegistry.find(rec.provider, rec.modelId);
+        if (m) pi.setModel(m).then((ok) => respond(rec.type, { ok }));
+        else respond(rec.type, { ok: false }, false);
+        return;
+      }
+
+      case "cycle_model": {
+        const list = ctx?.modelRegistry.getAvailable() ?? [];
+        if (!list.length || !ctx?.model) return respond(rec.type, null);
+        const i = list.findIndex((m) => m.id === ctx.model!.id && (m as any).provider === (ctx.model as any).provider);
+        const next = list[(i + 1) % list.length];
+        pi.setModel(next);
+        return respond(rec.type, null);
+      }
+
+      case "cycle_thinking_level": {
+        const levels = ["off", "minimal", "low", "medium", "high", "xhigh"];
+        const cur = pi.getThinkingLevel();
+        const i = levels.indexOf(cur);
+        const next = levels[(i + 1) % levels.length];
+        pi.setThinkingLevel(next as any);
+        broadcast({ type: "thinking_level_select", level: next });
+        return respond(rec.type, null);
+      }
+
+      case "get_settings":
+        return respond(rec.type, { settings: pi.getSettings() });
+
+      case "get_scoped_models":
+        return respond(rec.type, {
+          scoped: (ctx?.scopedModels ?? []).map((s) => ({
+            name: s.model?.name,
+            id: s.model?.id,
+            provider: (s.model as any)?.provider,
+            thinkingLevel: s.thinkingLevel ?? null,
+          })),
+        });
+
+      case "get_themes":
+        return respond(rec.type, { themes: ctx ? ctx.ui.getAllThemes().map((t) => t.name) : [] });
+
+      case "set_theme": {
+        const r = ctx ? ctx.ui.setTheme(rec.name) : { success: false };
+        return respond(rec.type, r);
+      }
+
+      case "get_changelog": {
+        readFile(join(getPackageDir(), "CHANGELOG.md"), "utf-8", (err, text) =>
+          respond(rec.type, { text: err ? "(no CHANGELOG.md found)" : String(text).slice(0, 6000) }),
+        );
+        return;
+      }
+
+      case "get_tree": {
+        const leafId = ctx?.sessionManager.getLeafId();
+        const entries = ctx ? ctx.sessionManager.getTree() ?? [] : [];
+        return respond(rec.type, {
+          entries: entries.map((e: any) => {
+            let label = e.type ?? "entry";
+            const msg = e.message;
+            if (msg && msg.role) {
+              const icon = msg.role === "user" ? "\u{1F464}" : msg.role === "assistant" ? "\u{1F916}" : "\u{1F9F0}";
+              const txt =
+                typeof msg.content === "string"
+                  ? msg.content
+                  : Array.isArray(msg.content)
+                    ? msg.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join(" ")
+                    : "";
+              label = icon + " " + (txt.trim().slice(0, 80) || "(non-text)");
+            }
+            return { id: e.id, parentId: e.parentId ?? null, label, current: e.id === leafId };
+          }),
+        });
+      }
+
+      case "navigate_tree":
+        // navigateTree() is command-context only, like switchSession().
+        pendingTree = String(rec.targetId || "");
+        ctxRef = undefined; // this ctx goes stale after a tree move
+        pi.sendUserMessage("/remote-tree", { expandPromptTemplates: true });
+        return respond(rec.type, null);
+
+      case "fork":
+        pendingFork = { id: String(rec.entryId || ""), position: rec.position === "at" ? "at" : "before" };
+        ctxRef = undefined; // stale after a fork
+        pi.sendUserMessage("/remote-fork", { expandPromptTemplates: true });
+        return respond(rec.type, null);
+
+      case "quit":
+        ctxRef?.shutdown();
+        return respond(rec.type, null);
+
+      case "trust": {
+        const resolve = pendingTrust;
+        pendingTrust = null;
+        resolve?.({ trusted: rec.decision });
+        return respond(rec.type, null);
+      }
+
+      case "extension_ui_response": {
+        const resolve = pendingUi.get(rec.id);
+        if (resolve) { resolve(rec.value); pendingUi.delete(rec.id); }
+        return respond(rec.type, null);
+      }
+
+      case "rename_session": {
+        const name = String(rec.name || "").trim();
+        if (!name) return respond("rename_session", null, false);
+        pi.setSessionName(name);
+        broadcast({ type: "session_renamed", name, file: ctxRef?.sessionManager.getSessionFile() || null });
+        return respond("rename_session", { ok: true, name });
+      }
+      case "get_memory": {
+        // Context / memory files pi loads into the system prompt: AGENTS.md,
+        // AGENTS.override.md, CLAUDE.md (and a MEMORY.md if present) from the
+        // global agent dir and every ancestor of the workspace.
+        collectMemory()
+          .then((r) => respond("get_memory", r))
+          .catch((e: any) => respond("get_memory", { files: [], error: String(e?.message ?? e) }, false));
+        return;
+      }
+      case "get_skills": {
+        // Read the skill roots pi loads from (custom / user-agents / project-agents)
+        // and return SKILL.md contents for the Active skills panel.
+        collectSkills()
+          .then((res) => respond("get_skills", { skills: res.skills, roots: res.roots, at: Date.now(), cwd: res.cwd }))
+          .catch((e: any) => respond("get_skills", { skills: [], error: String(e?.message ?? e) }, false));
+        return;
+      }
+      case "open_url": {
+        // Open a URL in the PC's default browser (the Start panel's "Browser" card).
+        const raw = String(rec.url || "").trim();
+        const url = /^https?:\/\//i.test(raw) ? raw : raw ? "https://" + raw : "";
+        if (!url) return respond("open_url", null, false);
+        try {
+          if (process.platform === "win32") {
+            spawn("cmd.exe", ["/c", "start", "", url], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+          } else if (process.platform === "darwin") {
+            spawn("open", [url], { detached: true, stdio: "ignore" }).unref();
+          } else {
+            spawn("xdg-open", [url], { detached: true, stdio: "ignore" }).unref();
+          }
+          return respond("open_url", { ok: true, url });
+        } catch (e: any) {
+          return respond("open_url", { ok: false, message: String(e?.message ?? e) }, false);
+        }
+      }
+      case "open_terminal": {
+        // "New terminal" card / Ctrl+`: open a real terminal window at the
+        // workspace folder (Windows Terminal when installed, plain cmd otherwise).
+        const launch = (dir: string) => {
+          try {
+            if (process.platform === "win32") {
+              const wt = spawn("wt.exe", ["-d", dir, "cmd.exe"], { detached: true, stdio: "ignore", windowsHide: false });
+              wt.on("error", () => {
+                // no Windows Terminal: ask cmd's start to open a new console window in dir
+                try {
+                  spawn("cmd.exe", ["/c", "start", "cmd.exe", "/K", "cd", "/d", dir], { detached: true, stdio: "ignore", windowsHide: false }).unref();
+                } catch { /* ignore */ }
+              });
+              wt.unref();
+            } else if (process.platform === "darwin") {
+              spawn("open", ["-a", "Terminal", dir], { detached: true, stdio: "ignore" }).unref();
+            } else {
+              spawn("x-terminal-emulator", [], { cwd: dir, detached: true, stdio: "ignore" }).unref();
+            }
+            respond("open_terminal", { ok: true, dir });
+          } catch (e: any) {
+            respond("open_terminal", { ok: false, message: String(e?.message ?? e) }, false);
+          }
+        };
+        if (rec.dir) { launch(String(rec.dir)); return; }
+        currentCwd().then(launch).catch((e: any) => respond("open_terminal", { ok: false, message: String(e?.message ?? e) }, false));
+        return;
+      }
+      case "open_folder": {
+        // Reveal the session workspace in the OS file manager. handleCmd is not
+        // async, so the cwd lookup is resolved in a .then() instead of await.
+        const open = (dir: string) => {
+          try {
+            if (process.platform === "win32") {
+              spawn("explorer", [dir], { detached: true, stdio: "ignore" }).unref();
+            } else if (process.platform === "darwin") {
+              spawn("open", [dir], { detached: true, stdio: "ignore" }).unref();
+            } else {
+              spawn("xdg-open", [dir], { detached: true, stdio: "ignore" }).unref();
+            }
+            respond("open_folder", { ok: true, dir });
+          } catch (e: any) {
+            respond("open_folder", { ok: false, message: String(e?.message ?? e) }, false);
+          }
+        };
+        if (rec.dir) { open(String(rec.dir)); return; }
+        currentCwd().then(open).catch((e: any) => respond("open_folder", { ok: false, message: String(e?.message ?? e) }, false));
+        return;
+      }
+      case "job_start": {
+        const command = String(rec.command || "").trim();
+        if (!command) return respond("job_start", null, false);
+        const job = startJob(command, rec.cwd ? String(rec.cwd) : undefined);
+        return respond("job_start", publicJob(job));
+      }
+      case "job_list":
+        return respond("job_list", { jobs: [...jobs.values()].map(publicJob) });
+      case "crew_list": {
+        // Teamwork panel: pi-crew owns these files, the bridge only reads them.
+        currentCwd()
+          .then((cwd) => readCrewRuns(cwd))
+          .then((runs) => respond("crew_list", { runs }))
+          .catch((e: any) => respond("crew_list", { runs: [], error: String(e?.message ?? e) }));
+        return;
+      }
+      case "crew_clear": {
+        // "Clear" in the teamwork panel: remove finished run folders (state and
+        // artifacts) so the list does not grow forever. A run that is still
+        // active is never touched.
+        const runId = rec.runId ? String(rec.runId) : "";
+        currentCwd()
+          .then((cwd) => clearCrewRuns(cwd, runId))
+          .then((res) => respond("crew_clear", res))
+          .catch((e: any) => respond("crew_clear", { ok: false, removed: [], skipped: [], error: String(e?.message ?? e) }, false));
+        return;
+      }
+      case "job_kill": {
+        const killed = killJob(String(rec.id || ""));
+        return respond("job_kill", { killed });
+      }
+      case "get_goal":
+        return respond("get_goal", { goal: publicGoal() });
+      case "set_goal":
+        setGoal(String(rec.text || ""));
+        return respond("set_goal", { goal: publicGoal() });
+      case "pause_goal":
+        pauseGoal(!!rec.paused);
+        return respond("pause_goal", { goal: publicGoal() });
+      case "clear_goal":
+        clearGoal();
+        return respond("clear_goal", { goal: publicGoal() });
+      case "job_clear": {
+        const removed: string[] = [];
+        for (const j of [...jobs.values()]) if (j.status !== "running") { jobs.delete(j.id); removed.push(j.id); }
+        if (removed.length) broadcast({ type: "job_cleared", ids: removed });
+        return respond("job_clear", { jobs: [...jobs.values()].map(publicJob) });
+      }
+
+      default:
+        return respond(rec.type, null);
+    }
+  }
+
+  // ---------- HTTP server ----------
+  // ---------- workspaces: phone-UI groups sessions by folder ----------
+  const WORKSPACES_FILE = join(homedir(), ".pi", "agent", "pi-remote-workspaces.json");
+  function readWorkspaces(): { name: string; path: string }[] {
+    try { return JSON.parse(readFileSync(WORKSPACES_FILE, "utf-8")); } catch { return []; }
+  }
+  function addWorkspace(name: string, path: string) {
+    const list = readWorkspaces();
+    const i = list.findIndex((w) => w.name === name);
+    if (i >= 0) list[i].path = path;
+    else list.push({ name, path });
+    try { writeFileSync(WORKSPACES_FILE, JSON.stringify(list, null, 2)); } catch { /* disk full */ }
+  }
+
+  // Workspace root for /files and /file: the cwd of the live session, read
+  // off the first line of its jsonl, falling back to this process's cwd.
+  async function currentCwd(): Promise<string> {
+    try {
+      const f = ctxRef?.sessionManager.getSessionFile();
+      if (f) {
+        const first = (await readFileP(f, "utf-8")).split("\n", 1)[0];
+        const e = JSON.parse(first);
+        if (e?.cwd) return e.cwd as string;
+      }
+    } catch { /* no session file yet */ }
+    return process.cwd();
+  }
+
+  // ---------- pi-crew run state (the teamwork panel) ----------
+  // pi-crew keeps every run under <cwd>/.pi/teams/state/runs/<runId>/:
+  // manifest.json (run meta), tasks.json and agents.json. We only read them
+  // and ship a compact snapshot to the browser - pi-crew owns every write.
+  async function readCrewRuns(cwd: string): Promise<any[]> {
+    // pi-crew writes sync (tool) runs under .pi/teams and async/background runs
+    // under .crew - scan both so the panel shows either kind.
+    const roots = [join(cwd, ".pi", "teams", "state", "runs"), join(cwd, ".crew", "state", "runs")];
+    const dirs: string[] = [];
+    for (const root of roots) {
+      try {
+        const ents = await readdirP(root, { withFileTypes: true });
+        for (const d of ents) if (d.isDirectory()) dirs.push(join(root, d.name));
+      } catch { /* no runs there yet */ }
+    }
+    const readJson = async (file: string): Promise<any> => {
+      try { return JSON.parse(await readFileP(file, "utf-8")); } catch { return null; }
+    };
+    const runs: any[] = [];
+    for (const dir of dirs) {
+      const name = dir.split(/[\\/]/).pop() || dir;
+      const manifest = await readJson(join(dir, "manifest.json"));
+      if (!manifest) continue;
+      const rawTasks = await readJson(join(dir, "tasks.json"));
+      const rawAgents = await readJson(join(dir, "agents.json"));
+      const tasks: any[] = Array.isArray(rawTasks) ? rawTasks : (rawTasks?.tasks ?? []);
+      const agents: any[] = Array.isArray(rawAgents) ? rawAgents : (rawAgents?.agents ?? []);
+      // summary.md next to the artifacts is the human-readable run report
+      let summary = "";
+      if (manifest.artifactsRoot) {
+        try { summary = (await readFileP(join(manifest.artifactsRoot, "summary.md"), "utf-8")).slice(0, 4000); }
+        catch { /* no summary yet */ }
+      }
+      runs.push({
+        runId: manifest.runId || name,
+        team: manifest.team || "",
+        workflow: manifest.workflow || "",
+        goal: manifest.goal || "",
+        status: manifest.status || "unknown",
+        createdAt: manifest.createdAt || "",
+        updatedAt: manifest.updatedAt || "",
+        summary,
+        tasks: tasks.map((t: any) => ({
+          id: t.id,
+          stepId: t.stepId,
+          title: t.title,
+          role: t.role,
+          agent: t.agent,
+          status: t.status,
+          dependsOn: Array.isArray(t.dependsOn) ? t.dependsOn : [],
+          attempts: Array.isArray(t.attempts) ? t.attempts.length : 0,
+          startedAt: t.startedAt || t.attempts?.[0]?.startedAt,
+          endedAt: t.finishedAt || t.attempts?.[t.attempts.length - 1]?.endedAt,
+          error: t.error || t.attempts?.[t.attempts.length - 1]?.error || "",
+        })),
+        agents: agents.map((a: any) => ({
+          taskId: a.taskId,
+          agent: a.agent,
+          role: a.role,
+          status: a.status,
+          startedAt: a.startedAt,
+          completedAt: a.completedAt,
+          model: a.routing?.resolved || a.model || "",
+          toolUses: a.toolUses || 0,
+          error: a.error ? String(a.error).slice(0, 400) : "",
+        })),
+      });
+    }
+    runs.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const seen = new Set<string>();
+    return runs.filter((r) => (seen.has(r.runId) ? false : (seen.add(r.runId), true))).slice(0, 12);
+  }
+
+  // Delete finished crew runs the way the panel lists them. `onlyRunId` limits
+  // it to one run (the per-row clear); empty clears every finished run.
+  const CREW_ACTIVE = new Set(["queued", "planning", "running"]);
+  async function clearCrewRuns(cwd: string, onlyRunId = ""): Promise<{ ok: boolean; removed: string[]; skipped: string[] }> {
+    const roots = [join(cwd, ".pi", "teams", "state", "runs"), join(cwd, ".crew", "state", "runs")];
+    const removed: string[] = [];
+    const skipped: string[] = [];
+    const inside = (target: string) => {
+      const rel = relative(resolve(cwd), resolve(target));
+      return !!rel && !rel.startsWith("..") && !isAbsolute(rel);
+    };
+    for (const root of roots) {
+      let ents: any[];
+      try { ents = await readdirP(root, { withFileTypes: true }); } catch { continue; }
+      for (const d of ents) {
+        if (!d.isDirectory()) continue;
+        const dir = join(root, d.name);
+        let manifest: any = null;
+        try { manifest = JSON.parse(await readFileP(join(dir, "manifest.json"), "utf-8")); } catch { /* broken run dir */ }
+        const runId = String(manifest?.runId || d.name);
+        if (onlyRunId && runId !== onlyRunId) continue;
+        if (manifest && CREW_ACTIVE.has(String(manifest.status))) {
+          skipped.push(runId);
+          continue;
+        }
+        try {
+          await rmP(dir, { recursive: true, force: true });
+          // Artifacts sit beside the state folder (…/teams/artifacts/<runId>).
+          const art = manifest?.artifactsRoot ? String(manifest.artifactsRoot) : "";
+          if (art && inside(art)) await rmP(art, { recursive: true, force: true }).catch(() => {});
+          removed.push(runId);
+        } catch {
+          skipped.push(runId);
+        }
+      }
+    }
+    return { ok: true, removed, skipped };
+  }
+
+  // Markdown transcript of a session ("Copy Session as Markdown").
+  function sessionMarkdown(file: string, raw: string): string {
+    const blocks: string[] = [];
+    let title = "";
+    for (const line of raw.split("\n")) {
+      if (!line.trim()) continue;
+      let e: any;
+      try { e = JSON.parse(line); } catch { continue; }
+      if (e.type !== "message" || !e.message) continue;
+      const m = e.message;
+      const parts: any[] = typeof m.content === "string" ? [{ type: "text", text: m.content }] : (m.content || []);
+      const texts: string[] = [];
+      const extras: string[] = [];
+      for (const p of parts) {
+        if (p.type === "text" && p.text) texts.push(String(p.text));
+        else if (p.type === "toolCall") {
+          const arg = JSON.stringify(p.arguments || {});
+          extras.push("- tool `" + (p.name || "tool") + "` " + (arg.length > 200 ? arg.slice(0, 200) + "\u2026" : arg));
+        } else if (p.type === "image") extras.push("- [image]");
+      }
+      const text = texts.join("\n").trim();
+      if (m.role === "user" && text && !title) title = text.replace(/\s+/g, " ").slice(0, 80);
+      const body = [text, extras.join("\n")].filter(Boolean).join("\n\n");
+      if (!body) continue;
+      if (m.role === "user") blocks.push("## User\n\n" + body);
+      else if (m.role === "assistant") blocks.push("## Assistant\n\n" + body);
+      else if (m.role === "toolResult") blocks.push("### Tool result\n\n" + body);
+    }
+    const name = file.split(/[\\/]/).pop()?.replace(/\.jsonl$/, "") || "session";
+    return "# " + (title || name) + "\n\n" + blocks.join("\n\n") + "\n";
+  }
+
+  // ---------- skills (Active skills panel) ----------
+  async function collectSkills(): Promise<{ skills: any[]; cwd: string; roots: string[] }> {
+    const cwd = await currentCwd();
+    const home = homedir();
+    const agentDir = process.env.PI_CODING_AGENT_DIR || join(home, ".pi", "agent");
+    const roots = [
+      { source: "custom", dir: join(agentDir, "skills") },
+      { source: "user-agents", dir: join(home, ".agents", "skills") },
+      { source: "project-agents", dir: join(cwd, ".agents", "skills") },
+      { source: "project", dir: join(cwd, ".pi", "skills") },
+    ];
+    const skills: any[] = [];
+    const seen = new Set<string>();
+    for (const root of roots) {
+      let entries: any[] = [];
+      try { entries = await readdirP(root.dir, { withFileTypes: true }); } catch { continue; }
+      for (const e of entries) {
+        if (!e.isDirectory()) continue;
+        const file = join(root.dir, e.name, "SKILL.md");
+        let raw = "";
+        try { raw = await readFileP(file, "utf-8"); } catch { continue; }
+        const key = e.name;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        let name = e.name, description = "", body = raw;
+        const fm = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(raw);
+        if (fm) {
+          body = raw.slice(fm[0].length);
+          for (const line of fm[1].split(/\r?\n/)) {
+            const m = /^(name|description)\s*:\s*(.*)$/.exec(line);
+            if (!m) continue;
+            const v = m[2].trim().replace(/^["']|["']$/g, "");
+            if (m[1] === "name" && v) name = v;
+            if (m[1] === "description") description = v;
+          }
+        }
+        skills.push({ name, description, source: root.source, path: file, body });
+      }
+    }
+    skills.sort((a, b) => a.name.localeCompare(b.name));
+    return { skills, cwd, roots: roots.map((r) => r.dir) };
+  }
+
+  async function collectMemory(): Promise<{ files: any[]; cwd: string; at: number; searched: string[] }> {
+    const cwd = await currentCwd();
+    const home = homedir();
+    const agentDir = process.env.PI_CODING_AGENT_DIR || join(home, ".pi", "agent");
+    const names = ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD", "MEMORY.md", "memory.md"];
+    const files: any[] = [];
+    const seen = new Set<string>();
+    const take = async (dir: string, scope: string) => {
+      for (const nm of names) {
+        const p = join(dir, nm);
+        if (seen.has(p.toLowerCase())) continue;
+        try {
+          const st = await statP(p);
+          if (!st.isFile()) continue;
+        } catch { continue; }
+        let content = "";
+        try { content = await readFileP(p, "utf-8"); } catch { continue; }
+        seen.add(p.toLowerCase());
+        files.push({ name: nm, path: p, scope, content, size: content.length, mtime: Date.now() });
+        break; // one memory file per directory, like pi's context loader
+      }
+    };
+    await take(agentDir, "global");
+    // walk from the root down to cwd so the ordering reads global -> project
+    const chain: string[] = [];
+    let cur = cwd;
+    while (true) {
+      chain.unshift(cur);
+      const parent = dirname(cur);
+      if (parent === cur) break;
+      cur = parent;
+    }
+    for (const dir of chain) await take(dir, "project");
+    return { files, cwd, at: Date.now(), searched: [agentDir, ...chain] };
+  }
+
+  const server = createServer(async (req, res) => {
+    try {
+      await handleRequest(req, res);
+    } catch (err: any) {
+      // A throw inside a route used to escape as an unhandled rejection and end
+      // the whole pi process (uncaughtException) - one bad request killed the
+      // session. Answer 500 instead and keep serving.
+      console.error(`pi-remote: ${req.method} ${req.url} failed:`, err);
+      try {
+        if (!res.headersSent) {
+          res.writeHead(500, { "Content-Type": "text/plain", "Cache-Control": "no-store" });
+          res.end("pi-remote: request failed");
+        } else if (!res.writableEnded) {
+          res.end();
+        }
+      } catch { /* client already gone */ }
+    }
+  });
+
+  async function handleRequest(req: any, res: any): Promise<void> {
+    const url = new URL(req.url || "/", `http://localhost:${PORT}`);
+
+    // Unlock: a valid ?token= on the UI route plants the cookie, so the phone
+    // handles the token once and every later request (SSE, POSTs, /export) is
+    // authorised without touching the page's own fetch calls.
+    if ((url.pathname === "/" || url.pathname === "/index.html") && tokenMatches(url.searchParams.get("token"))) {
+      res.setHeader("Set-Cookie", `pi_remote=${TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`);
+    }
+    if (!tokenMatches(requestToken(req, url))) {
+      res.writeHead(401, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(LOCK_PAGE);
+      return;
+    }
+
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      readFile(join(WEB_DIR, "index.html"), (err, html) => {
+        if (err) {
+          res.writeHead(500, { "Content-Type": "text/plain" });
+          res.end(String(err));
+        } else {
+          res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+          res.end(html);
+        }
+      });
+      return;
+    }
+
+    if (url.pathname === "/upload-file" && req.method === "POST") {
+      // Files dropped/attached in the phone composer: store them under a temp
+      // folder so the agent can read them by path.
+      const rawName = (url.searchParams.get("name") || "file").replace(/[\\/:*?"<>|]/g, "_").slice(0, 120) || "file";
+      const chunks: Buffer[] = [];
+      let tooBig = false;
+      for await (const chunk of req) {
+        chunks.push(chunk as Buffer);
+        if (chunks.reduce((n, c) => n + c.length, 0) > 200 * 1024 * 1024) { tooBig = true; break; }
+      }
+      if (tooBig) { res.writeHead(413, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: false, error: "file too large (200 MB max)" })); return; }
+      try {
+        const dir = join(tmpdir(), "pi-remote-files");
+        mkdirSync(dir, { recursive: true });
+        const target = join(dir, Date.now() + "-" + rawName);
+        writeFileSync(target, Buffer.concat(chunks));
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ ok: true, name: rawName, path: target, size: Buffer.concat(chunks).length }));
+      } catch (e: any) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: String(e?.message ?? e) }));
+      }
+      return;
+    }
+
+    if (url.pathname === "/export") {
+      const file = ctxRef ? ctxRef.sessionManager.getSessionFile() : undefined;
+      if (!file) { res.writeHead(404, { "Content-Type": "text/plain" }); res.end("no session file"); return; }
+      if (url.searchParams.get("format") === "md") {
+        // "Copy Session as Markdown": plain markdown transcript of the session.
+        readFile(file, "utf-8", (err, data) => {
+          if (err) { res.writeHead(500, { "Content-Type": "text/plain" }); res.end(String(err)); return; }
+          res.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "no-store" });
+          res.end(sessionMarkdown(file, data));
+        });
+        return;
+      }
+      readFile(file, (err, data) => {
+        if (err) { res.writeHead(500, { "Content-Type": "text/plain" }); res.end(String(err)); return; }
+        const name = file.split(/[\\/]/).pop() || "session.jsonl";
+        res.writeHead(200, {
+          "Content-Type": "application/x-ndjson",
+          "Content-Disposition": `attachment; filename="${name}"`,
+          "Cache-Control": "no-store",
+        });
+        res.end(data);
+      });
+      return;
+    }
+
+    if (url.pathname === "/debug") {
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ ctxBound: !!ctxRef, sseClients: clients.size, startedAt }));
+      return;
+    }
+
+    if (url.pathname === "/version") {
+      let v = String(startedAt);
+      try { v += "-" + statSync(join(WEB_DIR, "index.html")).mtimeMs; } catch { /* ignore */ }
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ version: v }));
+      return;
+    }
+
+    if (url.pathname === "/sessions") {
+      // Every project session dir, not just the current one — the phone drawer
+      // groups all sessions by workspace folder.
+      const base = join(process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"), "sessions");
+      const current = ctxRef ? ctxRef.sessionManager.getSessionFile() : undefined;
+      const out: { sessions: any[]; workspaces: { name: string; path: string }[] } = { sessions: [], workspaces: readWorkspaces() };
+      for (const dir of await readdirP(base).catch(() => [])) {
+        for (const f of (await readdirP(join(base, dir)).catch(() => [])).filter((f) => f.endsWith(".jsonl"))) {
+          const file = join(base, dir, f);
+          const st = statSync(file);
+          let cwd = "", firstUser = "", anyUser = "", count = 0, name = "";
+          try {
+            for (const line of (await readFileP(file, "utf-8")).split("\n")) {
+              if (!line.trim()) continue;
+              let e: any; try { e = JSON.parse(line); } catch { continue; }
+              if (e.type === "session" && !cwd) cwd = e.cwd || "";
+              if (e.type === "session_info") {
+                // user-defined display name, latest entry wins
+                if (typeof e.name === "string") name = e.name;
+                continue;
+              }
+              if (e.type !== "message") continue;
+              count++;
+              const m = e.message;
+              if (m && m.role === "user") {
+                const txt = (typeof m.content === "string" ? m.content
+                  : (m.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join(" ")).replace(/\s+/g, " ").trim();
+                if (txt && !anyUser) anyUser = txt;
+                // compaction rewrites the first user message into a summary;
+                // prefer the real opening line as the session title
+                if (txt && !firstUser && !txt.startsWith("Compacted")) firstUser = txt;
+              }
+            }
+          } catch { /* unreadable */ }
+          out.sessions.push({
+            file, cwd, mtime: st.mtimeMs, size: st.size, count,
+            firstUser: (firstUser || anyUser).slice(0, 90),
+            name: name.slice(0, 90),
+            current: samePath(current, file),
+          });
+        }
+      }
+      out.sessions.sort((a, b) => b.mtime - a.mtime);
+      // getSessionFile() can come back empty mid-session; fall back to the
+      // newest session whose cwd is this process's project directory.
+      if (!out.sessions.some((s) => s.current)) {
+        const live = out.sessions.find((s) => samePath(s.cwd, process.cwd()));
+        if (live) live.current = true;
+      }
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(out));
+      return;
+    }
+
+    if (url.pathname === "/web") {
+      // In-app browser pane: fetch the page server-side and rewrite its asset
+      // URLs through this proxy, so localhost dev servers on the PC are visible
+      // from the phone and framing restrictions don't apply.
+      const target = url.searchParams.get("url") || "";
+      let u: URL;
+      try { u = new URL(target); } catch { res.writeHead(400, { "Content-Type": "text/plain" }); res.end("bad url"); return; }
+      if (u.protocol !== "http:" && u.protocol !== "https:") { res.writeHead(400, { "Content-Type": "text/plain" }); res.end("only http/https"); return; }
+      const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const prox = (abs: string) => "/web?url=" + encodeURIComponent(abs);
+      const resolveUrl = (raw: string, base: URL): string | null => {
+        const v = raw.trim();
+        if (!v || v.startsWith("#") || /^(data:|javascript:|mailto:|tel:|blob:|about:)/i.test(v)) return null;
+        try { return new URL(v, base).href; } catch { return null; }
+      };
+      const rewriteCss = (css: string, base: URL) =>
+        css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (m, q, raw) => {
+          const abs = resolveUrl(raw, base);
+          return abs ? "url(" + q + prox(abs) + q + ")" : m;
+        });
+      const rewriteHtml = (html: string, base: URL) => {
+        // drop CSP meta tags that would block our inlined shim, then rewrite URLs
+        html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, "");
+        html = html.replace(/\s(src|href|action|poster|data-src)=(["'])([^"']+)\2/gi, (m, attr, q, raw) => {
+          const abs = resolveUrl(raw, base);
+          return abs ? ` ${attr}=${q}${prox(abs)}${q}` : m;
+        });
+        html = html.replace(/\s(srcset)=(["'])([^"']+)\2/gi, (m, attr, q, raw) => {
+          const parts = raw.split(",").map((s) => {
+            const bits = s.trim().split(/\s+/);
+            const abs = resolveUrl(bits[0] || "", base);
+            if (!abs) return s;
+            bits[0] = prox(abs);
+            return bits.join(" ");
+          });
+          return ` ${attr}=${q}${parts.join(", ")}${q}`;
+        });
+        html = html.replace(/<style([^>]*)>([\s\S]*?)<\/style>/gi, (m, attrs, css) => `<style${attrs}>${rewriteCss(css, base)}</style>`);
+        // route fetch/XHR for absolute http(s) URLs through the proxy too
+        const shim = `<script>(function(){var B=${JSON.stringify(base.href)};` +
+          `function P(x){try{var a=new URL(x,B);if(!/^https?:$/.test(a.protocol))return x;` +
+          `if(a.origin===location.origin)return x;return "/web?url="+encodeURIComponent(a.href);}catch(e){return x;}}` +
+          `var f=window.fetch;if(f){window.fetch=function(i,o){try{var u=typeof i==="string"?i:(i&&i.url)||"";var p=P(u);` +
+          `if(p!==u){i=typeof i==="string"?p:new Request(p,i);}}catch(e){}return f.call(this,i,o);};}` +
+          `var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){var a=[].slice.call(arguments);` +
+          `a[1]=P(String(u));return xo.apply(this,a);};` +
+          `document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");` +
+          `if(!a)return;var h=a.getAttribute("href")||"";if(/^#/.test(h))return;var abs=null;try{abs=new URL(h,B).href}catch(_){return;}` +
+          `e.preventDefault();parent.postMessage({piBrowserNav:abs},"*");},true);` +
+          `})();</script>`;
+        if (/<head[^>]*>/i.test(html)) html = html.replace(/<head([^>]*)>/i, (m) => m + shim);
+        else html = shim + html;
+        return html;
+      };
+      try {
+        const r = await fetch(u.href, {
+          redirect: "follow",
+          signal: AbortSignal.timeout(20000),
+          headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) pi-remote", accept: String(req.headers.accept || "*/*") },
+        });
+        const finalBase = new URL(r.url || u.href);
+        const ct = String(r.headers.get("content-type") || "application/octet-stream");
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (/text\/html/i.test(ct)) {
+          res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+          res.end(rewriteHtml(buf.toString("utf-8"), finalBase));
+        } else if (/text\/css/i.test(ct)) {
+          res.writeHead(200, { "Content-Type": "text/css; charset=utf-8" });
+          res.end(rewriteCss(buf.toString("utf-8"), finalBase));
+        } else {
+          res.writeHead(r.status, { "Content-Type": ct, "Cache-Control": "public, max-age=60" });
+          res.end(buf);
+        }
+      } catch (e: any) {
+        res.writeHead(502, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(
+          "<body style=\"margin:0;padding:24px;background:#18181a;color:#ddd;font:14px system-ui,sans-serif\">" +
+          "<div style=\"font-weight:600;margin-bottom:6px\">Could not load " + esc(u.href) + "</div>" +
+          "<div style=\"color:#8e8f96\">" + esc(String(e?.message ?? e)) + "</div></body>",
+        );
+      }
+      return;
+    }
+
+    if (url.pathname === "/files" || url.pathname === "/file") {
+      // Read-only browser over the live session's workspace, backing the
+      // Start panel's "Workspace files" card. Paths are confined to the cwd.
+      const base = await currentCwd();
+      const rel = url.searchParams.get("dir") || url.searchParams.get("path") || "";
+      const target = resolve(base, rel);
+      if (target !== base && !target.startsWith(base + sep)) {
+        res.writeHead(403, { "Content-Type": "text/plain" });
+        res.end("outside the workspace");
+        return;
+      }
+      if (url.pathname === "/files") {
+        const ents = await readdirP(target, { withFileTypes: true }).catch(() => [] as any[]);
+        const entries: { name: string; dir: boolean; size: number; path: string }[] = [];
+        for (const e of ents.slice(0, 500)) {
+          let size = 0;
+          try { size = (await statP(join(target, e.name))).size; } catch { /* vanished */ }
+          entries.push({ name: e.name, dir: e.isDirectory(), size, path: relative(base, join(target, e.name)) });
+        }
+        entries.sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name) : a.dir ? -1 : 1));
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({
+          cwd: base,
+          path: target,
+          parent: target === base ? null : relative(base, dirname(target)),
+          entries,
+        }));
+        return;
+      }
+      let out: any = { path: target, text: null, truncated: false };
+      try {
+        const st = await statP(target);
+        if (st.isFile()) {
+          const buf = await readFileP(target);
+          const slice = buf.subarray(0, 200_000);
+          if (slice.includes(0)) out.text = null; // binary
+          else { out.text = slice.toString("utf-8"); out.truncated = buf.length > slice.length; }
+        }
+      } catch (e: any) { out.error = String(e?.message ?? e); }
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(out));
+      return;
+    }
+
+    if (url.pathname === "/history") {
+      const dir = ctxRef ? dirname(ctxRef.sessionManager.getSessionFile() ?? "") : "";
+      const f = url.searchParams.get("f") || "";
+      const fp = isAbsolute(f) ? f : join(dir, f);
+      let messages: any[] = [];
+      try {
+        for (const line of (await readFileP(fp, "utf-8")).split("\n")) {
+          if (!line.trim()) continue;
+          let e: any; try { e = JSON.parse(line); } catch { continue; }
+          if (e.type === "message" && e.message) messages.push({ ...e.message, ts: e.timestamp });
+        }
+      } catch { /* missing file */ }
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ messages: highlightHistory(messages) }));
+      return;
+    }
+
+    if (url.pathname === "/events") {
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+      res.write("retry: 2000\n\n");
+      // Job events are NOT replayed: the UI snapshots job state with job_list
+      // right after connecting, and replaying old job_started lines would
+      // resurrect jobs the user already cleared.
+      for (const line of replay) {
+        if (line.startsWith('{"type":"job_')) continue;
+        res.write(`data: ${line}\n\n`);
+      }
+      const write = (line: string) => { try { res.write(`data: ${line}\n\n`); } catch { /* gone */ } };
+      clients.add(write);
+      const ka = setInterval(() => { if (!res.writableEnded) res.write(": ping\n\n"); }, 15000);
+      req.on("close", () => { clients.delete(write); clearInterval(ka); });
+      return;
+    }
+
+    if (url.pathname === "/upload" && req.method === "POST") {
+      // Raw body: the image bytes; mime type via X-Mime-Type or content-type.
+      const mime = (req.headers["x-mime-type"] as string) || req.headers["content-type"] || "image/png";
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      const data = Buffer.concat(chunks).toString("base64");
+      handleCmd({ type: "prompt_image", message: req.headers["x-message"] ? decodeURIComponent(req.headers["x-message"] as string) : "", data, mimeType: mime.split(";")[0] });
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    if (url.pathname === "/cmd" && req.method === "POST") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      try {
+        handleCmd(JSON.parse(body));
+        res.writeHead(204);
+        res.end();
+      } catch (err) {
+        res.writeHead(400, { "Content-Type": "text/plain" });
+        res.end(String(err));
+      }
+      return;
+    }
+
+    res.writeHead(404, { "Content-Type": "text/plain" });
+    res.end("not found");
+  }
+
+  // Several TUIs can run at once; the first one to bind owns the port.
+  // If the owner dies, another TUI picks the port up on the next retry.
+  // Within one process, /reload loads a second instance while the first
+  // instance's socket still holds the port — take it back from ourselves.
+  const REG: Set<any> = ((globalThis as any).__piRemoteServers ??= new Set());
+  REG.add(server);
+  function tryListen(): void {
+    // Don't kick out the previous instance of THIS process (/reload):
+    // its SSE clients reconnect in ~2 s and get the replay buffer, while a
+    // phone WebView killed by a cold restart can be gone for minutes.
+    for (const s of REG) { if (s !== server && !s.listening) continue; try { s.close(); } catch { /* already gone */ } }
+    server.listen(PORT, HOST, () => {
+      const addr = HOST === "0.0.0.0" ? lanAddress() : HOST;
+      console.log(`pi-remote: token  ${TOKEN}   (${TOKEN_SOURCE})`);
+      console.log(`pi-remote: open   http://${addr}:${PORT}/?token=${TOKEN}`);
+      if (HOST === "0.0.0.0") {
+        console.log(`pi-remote: LAN-exposed on :${PORT} - anyone holding the token can drive this agent`);
+        console.log(`pi-remote: loopback only  ->  set PI_REMOTE_HOST=127.0.0.1`);
+      }
+    });
+  }
+  server.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EADDRINUSE") {
+      setTimeout(tryListen, 5000); // port taken (other TUI / server.mjs) — retry
+    } else {
+      console.log(`pi-remote: server error: ${err.message}`);
+      setTimeout(tryListen, 5000);
+    }
+  });
+  tryListen();
+
+  // ---------- helper command: new session from the phone ----------
+  pi.registerCommand("remote-new", {
+    description: "Start a new session (used by the phone UI)",
+    handler: async (_args, cmdCtx) => {
+      cmdCtxRef = cmdCtx;
+      // After a session replacement the captured pi and command ctx are STALE.
+      // Everything that touches session state must run inside withSession and
+      // use the ctx it hands us, never pi.getThinkingLevel() or cmdCtx.
+      await cmdCtx.newSession({
+        withSession: async (next: ExtensionContext) => {
+          ctxRef = next;
+          broadcast({ type: "session_switched", file: null });
+          broadcast({
+            type: "response", command: "get_state", success: true,
+            data: {
+              model: null,
+              thinkingLevel: next.thinkingLevel ?? null,
+              sessionFile: next.sessionManager.getSessionFile() ?? null,
+              isStreaming: false,
+            },
+          });
+        },
+      });
+    },
+  });
+
+  // ---------- helper command: switch session from the phone ----------
+  // Only a command context has switchSession(); the path travels through
+  // pendingSwitch so a Windows path with spaces never has to survive slash
+  // command argument parsing.
+  pi.registerCommand("remote-switch", {
+    description: "Switch to another session (used by the phone UI)",
+    handler: async (_args, cmdCtx) => {
+      cmdCtxRef = cmdCtx;
+      const file = pendingSwitch;
+      pendingSwitch = null;
+      if (!file) return;
+      try {
+        const res = await cmdCtx.switchSession(file, {
+          withSession: async (next: ExtensionContext) => {
+            ctxRef = next;
+            broadcast({ type: "session_switched", file });
+            broadcast({
+              type: "response", command: "get_state", success: true,
+              data: {
+                model: null,
+                thinkingLevel: next.thinkingLevel ?? null,
+                sessionFile: file,
+                isStreaming: false,
+              },
+            });
+          },
+        });
+        if (res?.cancelled) broadcast({ type: "session_switch_error", file, message: "cancelled" });
+      } catch (e: any) {
+        broadcast({ type: "session_switch_error", file, message: String(e?.message ?? e) });
+      }
+    },
+  });
+
+  // ---------- helper commands for the session-control routes ----------
+  // Everything below exists only on a command context, so each route dispatches
+  // one of these and lets pi hand it the right context.
+  pi.registerCommand("remote-reload", {
+    description: "Reload extensions (used by the phone UI)",
+    handler: async (_args, cmdCtx) => { cmdCtxRef = cmdCtx; await cmdCtx.reload(); },
+  });
+
+  pi.registerCommand("remote-tree", {
+    description: "Navigate the session tree (used by the phone UI)",
+    handler: async (_args, cmdCtx) => {
+      cmdCtxRef = cmdCtx;
+      const id = pendingTree;
+      pendingTree = null;
+      if (id) await cmdCtx.navigateTree(id);
+    },
+  });
+
+  pi.registerCommand("remote-fork", {
+    description: "Fork from an entry (used by the phone UI)",
+    handler: async (_args, cmdCtx) => {
+      cmdCtxRef = cmdCtx;
+      const req = pendingFork;
+      pendingFork = null;
+      if (req) await cmdCtx.fork(req.id, { position: req.position });
+    },
+  });
+}
+
+const MIME_BY_EXT: Record<string, string> = {
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+  ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp",
+};
+
+// The TUI writes every pasted image to %TEMP%\pi-clipboard-<uuid>.<ext>.
+// Find the newest one (up to 2 min old) and read it as base64 ImageContent.
+async function newestClipboardImage(): Promise<{ type: "image"; data: string; mimeType: string } | null> {
+  const dir = process.env.TEMP || process.env.TMP || ".";
+  try {
+    const names = (await readdirP(dir)).filter((n) => n.startsWith("pi-clipboard-") && MIME_BY_EXT[extname(n).toLowerCase()]);
+    let best: { path: string; mtime: number } | null = null;
+    for (const name of names) {
+      const p = join(dir, name);
+      const st = await statP(p);
+      if (!best || st.mtimeMs > best.mtime) best = { path: p, mtime: st.mtimeMs };
+    }
+    if (!best || Date.now() - best.mtime > 120000) return null; // only fresh pastes
+    const data = await readFileP(best.path).then((b) => b.toString("base64"));
+    return { type: "image", data, mimeType: MIME_BY_EXT[extname(best.path).toLowerCase()] };
+  } catch {
+    return null;
+  }
+}
+
+function lanAddress(): string {
+  for (const addrs of Object.values(networkInterfaces())) {
+    for (const a of addrs ?? []) {
+      if (a.family === "IPv4" && !a.internal) return a.address;
+    }
+  }
+  return "localhost";
+}

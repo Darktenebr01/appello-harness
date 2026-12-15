@@ -1,0 +1,65 @@
+{
+  "agents": {
+    "overrides": {
+      "analyst": {
+        "thinking": "high"
+      },
+      "cold-verifier": {
+        "thinking": "high"
+      },
+      "councillor-critic": {
+        "thinking": "high"
+      },
+      "councillor-pragmatist": {
+        "thinking": "high"
+      },
+      "councillor-skeptic": {
+        "thinking": "high"
+      },
+      "critic": {
+        "thinking": "high"
+      },
+      "designer": {
+        "thinking": "high"
+      },
+      "executor": {
+        "thinking": "high"
+      },
+      "explorer": {
+        "thinking": "high"
+      },
+      "librarian": {
+        "thinking": "high"
+      },
+      "oracle": {
+        "thinking": "high"
+      },
+      "orchestrator": {
+        "thinking": "high"
+      },
+      "planner": {
+        "thinking": "high"
+      },
+      "reviewer": {
+        "thinking": "high"
+      },
+      "security-reviewer": {
+        "thinking": "high"
+      },
+      "test-engineer": {
+        "thinking": "high"
+      },
+      "verifier": {
+        "thinking": "high"
+      },
+      "writer": {
+        "thinking": "high"
+      }
+    }
+  },
+  "runtime": {
+    "modelFallback": {
+      "defaultSubagentModel": "ollama/qwen4-35b-a3b-uncensored"
+    }
+  }
+}

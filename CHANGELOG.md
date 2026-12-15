@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.2.0
+
+- Dynamic local model discovery: `product/extensions/local-models.ts` registers
+  the Ollama provider with `refreshModels`; `models.json` ships empty and the
+  bridge refreshes catalogs before listing models in the web UI.
+- Sanitized portable export (`portable/export_harness.py`) with secret scanning,
+  path/username placeholders, manifest + SHA-256 sidecar, optional AES-256 zip.
+- Windows installer: PowerShell installer/uninstaller + single-file
+  `OltiHarness-Setup-<version>.exe` with embedded payload.
+- Git repository layout (README, LICENSE, VERSION, `.gitignore`, release workflow).
+- Release workflow bootstraps a pinned pi runtime (1.8.0) and the pinned
+  extension packages (`tools/ci-bootstrap-pi.ps1`), so tags build the installer
+  on GitHub Actions. Sanitized config templates (settings, pi-crew, compactor)
+  live in `product/config/`.
+- Earlier work included in 0.2.0: pi-remote bridge with SSE, background jobs
+  that survive reloads, crew panel with clear, Agent teamwork on/off switch,
+  auto-continue extension, 9:16 Android WebView client.
+
+## 0.1.0
+
+- Initial pi-remote bridge, web UI and Android client.

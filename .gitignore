@@ -1,0 +1,46 @@
+# build output
+dist/
+*.pyc
+__pycache__/
+
+# local harness state (never commit conversations, tokens or crew runs)
+.pi/
+.crew/
+backups/
+bench/
+restore_test/
+_restore_test/
+_twtest/
+tmp/
+*.log
+
+# screenshots / scratch from earlier sessions
+ol_*.png
+ol_*.xml
+r*.png
+*.tmp
+start-*.cmd
+teamwork-test.md
+
+# personal machine notes
+docs/system-sweep-*.md
+
+# android build junk (kept out of the repo; setup-sdk.ps1 recreates it)
+android/sdk/
+android/build/
+android/*.apk
+android/*.idsig
+android/cmdline-tools.zip
+android/debug.keystore
+
+# editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# secrets never enter the repo
+pi-remote-token
+*.key
+*.pem
+.env*

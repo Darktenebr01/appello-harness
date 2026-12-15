@@ -1,0 +1,60 @@
+# Olti Harness - portable bundle
+
+This zip is a complete, sanitized snapshot of Olti's pi harness:
+
+| Part | Where it lands after restore |
+|---|---|
+| pi runtime 1.8.0 (`bin/`, `install/releases/1.8.0`, `themes/`) | `%USERPROFILE%\.pi\agent\` |
+| settings + extensions (`pi-remote.ts`, `auto-continue.ts`) + npm packages | `%USERPROFILE%\.pi\agent\` |
+| `olti-harness` skill | `%USERPROFILE%\.agents\skills\olti-harness\` |
+| pi-remote project (web UI, bridge scripts, android source) | the folder you pass to `--remote-dir` |
+
+## Requirements
+
+- Windows 10/11 (x64) and **Node.js 22.19 or newer** on `PATH` (the pi runtime is bundled; Node is not).
+- Python 3.10+ for the restore script.
+- `--slim` bundles only: network access once, for `npm ci`.
+
+## Restore
+
+1. Verify the archive (optional): `certutil -hashfile olti-harness.zip SHA256` matches `olti-harness.zip.sha256`.
+2. Unzip it anywhere, e.g. `C:\Temp\olti-harness`.
+3. From the unzipped folder (the one that has `manifest.json`):
+
+```powershell
+python restore_harness.py --remote-dir C:\Users\me\pi-remote
+```
+
+Options: `--agent-dir` (default `%USERPROFILE%\.pi\agent`), `--force` (overwrite existing files;
+`auth.json` and `pi-remote-token` are always kept), `--npm-install` (run `npm ci` when
+`npm/node_modules` was not shipped), `--dry-run`.
+
+4. Add `%USERPROFILE%\.pi\agent\bin` to `PATH`.
+5. Run `pi` (or `run.bat` inside the restored pi-remote folder). Sign in with `/login` if the
+   provider needs a key - the archive carries an empty `auth.json` on purpose.
+6. Open the printed `pi-remote` URL. The bridge creates a fresh token in
+   `%USERPROFILE%\.pi\agent\pi-remote-token` on first run.
+
+## What was stripped (safe to hand out)
+
+- `sessions/`, chat logs, `.crew/` run state, `backups/`, `bench/`, `tmp/`, logs, crash dumps.
+- `auth.json` content (shipped as `{}`), `pi-remote-token`, credentials files, keys, keystores, `.env*`.
+- Machine paths and the account name are replaced with placeholders and filled back in by
+  `restore_harness.py`: `{{HOME_*}}`, `{{REMOTE_*}}`, `{{PI_ENV_*}}`, `{{USER}}`.
+- Skills other than `olti-harness` are left out unless the exporter was run with `--all-skills`.
+- The build performs a secret scan (private keys, `sk-*`, `ghp_*`, `AIza*`, `xox*`, `AKIA*`, JWTs,
+  known token literals) and refuses to write the zip on any hit.
+
+## Rebuilding the archive
+
+The exporter travels inside the bundle at `remote/portable/export_harness.py`:
+
+```powershell
+python portable\export_harness.py              # full zip -> dist\olti-harness.zip
+python portable\export_harness.py --slim       # no npm\node_modules
+python portable\export_harness.py --encrypt    # AES-256 via 7-Zip (prompts for a passphrase)
+python portable\export_harness.py --dry-run    # report only
+```
+
+`slim` zips need `python restore_harness.py --npm-install` (or `npm ci --omit=dev` in
+`%USERPROFILE%\.pi\agent\npm`).
