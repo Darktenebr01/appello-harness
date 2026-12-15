@@ -261,6 +261,40 @@
   #chat::-webkit-scrollbar { width: 6px; }
   #chat::-webkit-scrollbar-thumb { background: #2b2e38; border-radius: 3px; }
   .msg { max-width: 92%; padding: 9px 13px; border-radius: 13px; white-space: pre-wrap; word-break: break-word; animation: rise .18s ease; }
+  #chat .histmore {
+    flex: none; align-self: center; margin: 2px auto 10px; padding: 7px 14px;
+    background: #1f1f22; border: 1px solid #303035; border-radius: 999px;
+    color: #9db0ef; font: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  #chat .histmore:hover { background: #262a35; color: #dfe7ff; filter: none; }
+  /* conversation turn timeline: hover a tick for a preview, click to jump */
+  #chatnav { position: absolute; width: 16px; z-index: 6; pointer-events: none; }
+  #chatnav[hidden] { display: none; }
+  #chatnav .cn-mark {
+    position: absolute; left: 0; width: 16px; height: 12px; padding: 0; border: 0;
+    background: none; cursor: pointer; pointer-events: auto; display: flex; align-items: center;
+  }
+  #chatnav .cn-mark::before {
+    content: ""; display: block; width: 9px; height: 2px; border-radius: 2px;
+    background: #555761; transition: width .12s, background .12s;
+  }
+  #chatnav .cn-mark:hover::before, #chatnav .cn-mark:focus-visible::before,
+  #chatnav .cn-mark.active::before { width: 14px; background: #f0f1f5; }
+  #chatnav .cn-pop {
+    position: absolute; left: 20px; width: min(360px, calc(100vw - 80px));
+    padding: 12px 14px; background: #1f1f22; border: 1px solid #303035;
+    border-radius: 12px; box-shadow: 0 14px 34px rgba(0,0,0,.5);
+    pointer-events: none;
+  }
+  #chatnav .cn-pop[hidden] { display: none; }
+  #chatnav .cn-title {
+    color: #f0f0f3; font-size: 13px; font-weight: 650; line-height: 1.35;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 6px;
+  }
+  #chatnav .cn-body {
+    color: #a9aab1; font-size: 12.5px; line-height: 1.45; white-space: normal;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
   .msg.user { align-self: flex-end; background: #1e222b; border: 1px solid #2b3040; border-bottom-right-radius: 5px; }
   .msg.assistant { align-self: flex-start; background: transparent; border: 0; padding: 2px 0; max-width: 100%; }
@@ -447,16 +481,41 @@
   #form.dragover { border-color: #6f8ef7; box-shadow: 0 0 0 2px rgba(111,142,247,.25); }
   #form.dragover::after { content: "Drop files to attach"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(31,31,34,.88); border-radius: 16px; color: #9db0ef; font-size: 13px; pointer-events: none; }
   /* queued replies shown just above the composer */
-  #queuebox { display: flex; flex-direction: column; gap: 6px; margin: 0 18px 8px; min-width: 0; }
+  #queuebox {
+    margin: 0 18px 8px; min-width: 0; background: #1c1c1f;
+    border: 1px solid #2c2c31; border-radius: 12px; overflow: hidden;
+  }
   #queuebox[hidden] { display: none; }
+  #queuebox .qhead {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    color: #c9cad0; font-size: 13px; cursor: pointer; user-select: none;
+  }
+  #queuebox .qhead:hover { background: #202024; }
+  #queuebox .qhead .qicon { width: 16px; height: 16px; flex: none; color: #9b9ca3; display: inline-flex; }
+  #queuebox .qhead .qicon svg { width: 16px; height: 16px; }
+  #queuebox .qhead .qcount { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  #queuebox .qhead .qchev { color: #8e8f96; display: inline-flex; transition: transform .15s; }
+  #queuebox .qhead .qchev svg { width: 15px; height: 15px; }
+  #queuebox.collapsed .qhead .qchev { transform: rotate(-90deg); }
+  #queuebox.collapsed .qrows, #queuebox.collapsed .qhint { display: none; }
+  #queuebox .qrows { border-top: 1px solid #2a2a2e; }
   .qitem {
     display: flex; align-items: center; gap: 9px; min-width: 0;
-    background: #1f1f22; border: 1px solid #303035; border-radius: 12px;
-    padding: 8px 9px 8px 12px; color: #d5d5da; font-size: 13.5px;
+    padding: 8px 9px 8px 10px; color: #d5d5da; font-size: 13.5px;
   }
-  .qitem .qicon { width: 15px; height: 15px; flex: none; color: #8e8f96; display: inline-flex; }
+  .qitem + .qitem { border-top: 1px solid #26262a; }
+  .qitem .qicon { width: 18px; height: 18px; flex: none; color: #8e8f96; display: inline-flex; align-items: center; justify-content: center; }
   .qitem .qicon svg { width: 15px; height: 15px; }
+  .qitem .qthumb {
+    width: 24px; height: 24px; flex: none; object-fit: cover; border-radius: 5px;
+    border: 1px solid #2b2b30; background: #121214;
+  }
   .qitem .qtext { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qitem .qtext.editing {
+    overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto;
+    outline: none; padding: 3px 6px; border: 1px solid #4f66c9; border-radius: 6px;
+    background: #171a23; color: #f0f0f3; cursor: text;
+  }
   .qitem button {
     width: 27px; height: 27px; flex: none; padding: 0; border: 0; border-radius: 7px;
     background: none; color: #9b9ca3; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
@@ -466,7 +525,8 @@
   .qitem button.qsteer { color: #9db0ef; }
   .qitem button.qsteer:hover { background: #26304a; color: #dfe7ff; }
   .qitem button.qdel:hover { background: #33222a; color: #ff9aab; }
-  .qhint { padding: 0 4px; color: #7d7e85; font-size: 11.5px; line-height: 1.4; }
+  .qitem button.qedit:hover { background: #2a2a2e; color: #e9e9ec; }
+  .qhint { padding: 0 10px 8px; color: #7d7e85; font-size: 11.5px; line-height: 1.4; }
   #clipbtn, .imgbtn, #tabbtn {
     background: transparent; color: #9b9ca3;
     width: 30px; height: 30px; border-radius: 8px; border: 0;
@@ -1127,6 +1187,13 @@
   <div id="chat">
     <div id="working"><span class="dots"><i></i><i></i><i></i></span> <span id="workingLabel">thinking&hellip;</span></div>
   </div>
+  <div id="chatnav" hidden>
+    <div id="chatnavMarks"></div>
+    <div id="chatnavPop" class="cn-pop" hidden>
+      <div id="chatnavTitle" class="cn-title"></div>
+      <div id="chatnavBody" class="cn-body"></div>
+    </div>
+  </div>
   <button id="scrollfab" type="button" title="Jump to latest" aria-label="Jump to latest">&#8595;</button>
   <div id="goalbar" hidden>
     <span class="gicon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="2.1"/></svg></span>
@@ -1258,9 +1325,25 @@ syncHero();
 
 let streaming = false;
 let tabState = null; // { prefix, idx } while cycling Tab-completion candidates
+const HISTORY_INITIAL = 60;
+const HISTORY_STEP = 80;
+let historyLimit = HISTORY_INITIAL;
+let historyTotal = 0;
+let historyRefreshPending = false;
+let batchingChat = false;
+const renderedIds = new Set();
+let chatTurns = [];
+let chatNavRaf = 0;
+let chatNavDirty = false;
+let chatNavPreviewTurn = null;
+let chatNavPreviewBtn = null;
 let queueItems = [];  // replies queued while a turn is running: [{id,label,title,text,images,files,sendText}]
 let queueSeq = 0;
 let queueFlushTimer = 0;
+let queueCollapsed = false;
+let editingQueueId = 0;
+let queueEditDraft = null;
+let queueAutoFlush = false;
 
 // contenteditable composer helpers: plain text without chips, chip list, growth
 function inputText() {
@@ -1343,7 +1426,10 @@ function cmd(obj) {
 }
 
 let following = true; // stick-to-bottom: false while the user scrolls up to read
-function scrollBottom(force) { if (force || following) chat.scrollTop = chat.scrollHeight; }
+function scrollBottom(force) {
+  if (batchingChat) return;
+  if (force || following) chat.scrollTop = chat.scrollHeight;
+}
 
 function addEl(cls, html) {
   const div = document.createElement("div");
@@ -1724,8 +1810,18 @@ function handleEvent(ev) {
       turnStart = 0;
       setStreaming(false);
       if (elapsed > 400) addCompletedFooter(elapsed);
-      if (ev.aborted) toast(queueItems.length ? "Aborted. Queued replies are waiting." : "Aborted.");
-      else if (queueItems.length) scheduleQueueFlush();
+      if (ev.aborted) {
+        queueAutoFlush = false;
+        toast(queueItems.length ? "Aborted. Queued replies are waiting." : "Aborted.");
+      } else if (queueItems.length) {
+        queueAutoFlush = true;
+        scheduleQueueFlush();
+      }
+      if (historyRefreshPending) {
+        historyRefreshPending = false;
+        resetChat();
+        requestHistory();
+      }
       break;
     }
     case "tool_execution_start": {
@@ -1797,6 +1893,8 @@ function imagesOf(m) {
 function imgEl(img) {
   const im = document.createElement("img");
   im.className = "attach";
+  im.loading = "lazy";
+  im.decoding = "async";
   im.src = "data:" + (img.mimeType || "image/png") + ";base64," + img.data;
   return im;
 }
@@ -1825,6 +1923,7 @@ function addUserEl(text, images, ts) {
   meta.append(stamp, copy);
   wrap.appendChild(meta);
   chat.insertBefore(wrap, working);
+  registerChatTurn(wrap, text, images);
   scrollBottom();
   return div;
 }
@@ -2994,10 +3093,17 @@ function pickMenu(c) {
 let subActive = false;
 
 function resetChat() {
-  chat.querySelectorAll(".msg, .tool, .userwrap, .turnbar, .afoot").forEach((el) => el.remove());
+  chat.querySelectorAll(".msg, .tool, .userwrap, .turnbar, .afoot, .histmore").forEach((el) => el.remove());
   toolEls.clear();
   jobEls.clear();
   for (const j of jobs.values()) renderJobBlock(j); // background jobs outlive the chat view
+  chatTurns = [];
+  hideChatNavPreview();
+  buildChatNav();
+  renderedIds.clear();
+  historyLimit = HISTORY_INITIAL;
+  historyTotal = 0;
+  historyRefreshPending = false;
   historyLoaded = false; historyRequested = false;
 }
 
@@ -4495,6 +4601,9 @@ sendBtn.addEventListener("click", (e) => {
 const Q_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M2.4 3h11.2v7.5H7.1L4 12.8v-2.3H2.4z"/></svg>';
 const Q_STEER = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.6V3.6M4.4 7.2 8 3.6l3.6 3.6"/></svg>';
 const Q_DEL = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.6h10M6.4 4.6V3.2h3.2v1.4M4.4 4.6l.6 8.2h6l.6-8.2M6.7 6.9v3.9M9.3 6.9v3.9"/></svg>';
+const Q_EDIT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.7 3.2l3.1 3.1M3.4 12.6l.7-3 6.7-6.7 2.3 2.3-6.7 6.7z"/></svg>';
+const Q_CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.2l2.9 2.9 6.7-6.6"/></svg>';
+const Q_CHEV = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6.1 8 10.5l4.5-4.4"/></svg>';
 
 function syncQueueSendBtn() {
   const btn = $("queuesend");
@@ -4520,14 +4629,26 @@ function buildSendText(text, files) {
   return sendText;
 }
 
-function makeQueueItem(text, images, files) {
-  const sendText = buildSendText(text, files);
+function queueLabel(text, images, files) {
   const extras = [];
-  if (images.length) extras.push(images.length + (images.length === 1 ? " image" : " images"));
-  if (files.length) extras.push(files.length === 1 ? files[0].name : files.length + " files");
-  let label = text.replace(/\s+/g, " ").trim();
+  if (images && images.length) extras.push(images.length + (images.length === 1 ? " image" : " images"));
+  if (files && files.length) extras.push(files.length === 1 ? files[0].name : files.length + " files");
+  let label = String(text || "").replace(/\s+/g, " ").trim();
   if (!label) label = extras.join(" \u00b7 ") || "Queued message";
   else if (extras.length) label += " \u00b7 " + extras.join(" \u00b7 ");
+  return label;
+}
+
+function applyQueueItemText(item, text) {
+  item.text = text || "";
+  item.sendText = buildSendText(item.text, item.files || []);
+  item.label = queueLabel(item.text, item.images, item.files);
+  item.title = item.text || item.label;
+}
+
+function makeQueueItem(text, images, files) {
+  const sendText = buildSendText(text, files);
+  const label = queueLabel(text, images, files);
   return { id: ++queueSeq, label, title: text || label, text, images, files, sendText };
 }
 
@@ -4545,22 +4666,145 @@ function deliverItem(item, behavior) {
   if (item.text) cmd({ type: "prompt", message: item.sendText, streamingBehavior: behavior });
 }
 
+function commitQueueEdit() {
+  if (!editingQueueId) return;
+  const item = queueItems.find((q) => q.id === editingQueueId);
+  const ed = document.querySelector("#queuebox .qtext.editing");
+  const text = ed ? (ed.textContent || "").replace(/\u00a0/g, " ").trim()
+    : (queueEditDraft == null ? "" : String(queueEditDraft));
+  if (item) applyQueueItemText(item, text);
+  editingQueueId = 0;
+  queueEditDraft = null;
+}
+
+function cancelQueueEdit() {
+  editingQueueId = 0;
+  queueEditDraft = null;
+}
+
+function startQueueEdit(id) {
+  const item = queueItems.find((q) => q.id === id);
+  if (!item) return;
+  if (editingQueueId === id) return;
+  commitQueueEdit();
+  if (queueFlushTimer) { clearTimeout(queueFlushTimer); queueFlushTimer = 0; }
+  queueCollapsed = false;
+  editingQueueId = id;
+  queueEditDraft = item.text;
+  renderQueue();
+}
+
+function finishQueueEdit(commit) {
+  if (!editingQueueId) return;
+  if (commit) commitQueueEdit();
+  else cancelQueueEdit();
+  renderQueue();
+  if (queueAutoFlush && !streaming && queueItems.length) scheduleQueueFlush();
+}
+
 function renderQueue() {
   const box = $("queuebox");
   if (!box) return;
   if (!queueItems.length && queueFlushTimer) { clearTimeout(queueFlushTimer); queueFlushTimer = 0; }
+  if (editingQueueId && !queueItems.some((q) => q.id === editingQueueId)) cancelQueueEdit();
+  if (!queueItems.length) {
+    queueCollapsed = false;
+    queueAutoFlush = false;
+  }
   box.hidden = queueItems.length === 0;
+  box.classList.toggle("collapsed", queueCollapsed && queueItems.length > 0);
   box.textContent = "";
+  if (!queueItems.length) {
+    syncQueueSendBtn();
+    positionUsagePill();
+    return;
+  }
+  const head = document.createElement("div");
+  head.className = "qhead";
+  head.setAttribute("role", "button");
+  head.tabIndex = 0;
+  head.setAttribute("aria-expanded", String(!queueCollapsed));
+  const hicon = document.createElement("span");
+  hicon.className = "qicon";
+  hicon.innerHTML = Q_ICON;
+  const count = document.createElement("span");
+  count.className = "qcount";
+  count.textContent = queueItems.length + (queueItems.length === 1 ? " queued message" : " queued messages");
+  const chev = document.createElement("span");
+  chev.className = "qchev";
+  chev.innerHTML = Q_CHEV;
+  head.append(hicon, count, chev);
+  const toggleCollapse = () => {
+    commitQueueEdit();
+    queueCollapsed = !queueCollapsed;
+    renderQueue();
+  };
+  head.onclick = toggleCollapse;
+  head.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      toggleCollapse();
+    }
+  };
+  box.appendChild(head);
+  const rows = document.createElement("div");
+  rows.className = "qrows";
+  let editingEl = null;
   for (const item of queueItems) {
     const row = document.createElement("div");
     row.className = "qitem";
-    const icon = document.createElement("span");
-    icon.className = "qicon";
-    icon.innerHTML = Q_ICON;
+    if (item.images && item.images.length) {
+      const th = document.createElement("img");
+      th.className = "qthumb";
+      th.src = item.images[0].dataUrl || "";
+      th.alt = "";
+      row.appendChild(th);
+    } else {
+      const icon = document.createElement("span");
+      icon.className = "qicon";
+      icon.innerHTML = Q_ICON;
+      row.appendChild(icon);
+    }
+    const editing = item.id === editingQueueId;
     const tx = document.createElement("span");
-    tx.className = "qtext";
-    tx.textContent = item.label;
-    tx.title = item.title || item.label;
+    tx.className = "qtext" + (editing ? " editing" : "");
+    if (editing) {
+      tx.contentEditable = "true";
+      tx.spellcheck = false;
+      tx.title = "Enter saves \u00b7 Esc cancels";
+      tx.textContent = queueEditDraft != null ? queueEditDraft : item.text;
+      tx.addEventListener("input", () => { queueEditDraft = tx.textContent; });
+      tx.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          finishQueueEdit(true);
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          finishQueueEdit(false);
+        }
+      });
+      editingEl = tx;
+    } else {
+      tx.textContent = item.label;
+      tx.title = item.title || item.label;
+    }
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "qedit";
+    edit.title = editing ? "Save edit" : "Edit queued message";
+    edit.setAttribute("aria-label", edit.title);
+    edit.innerHTML = editing ? Q_CHECK : Q_EDIT;
+    edit.onclick = () => {
+      if (item.id === editingQueueId) finishQueueEdit(true);
+      else startQueueEdit(item.id);
+    };
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "qdel";
+    del.title = "Remove queued message";
+    del.setAttribute("aria-label", del.title);
+    del.innerHTML = Q_DEL;
+    del.onclick = () => removeQueuedItem(item.id);
     const steer = document.createElement("button");
     steer.type = "button";
     steer.className = "qsteer";
@@ -4569,30 +4813,40 @@ function renderQueue() {
     steer.setAttribute("aria-label", steerTitle);
     steer.innerHTML = Q_STEER;
     steer.onclick = () => steerQueuedItem(item.id);
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "qdel";
-    del.title = "Remove queued message";
-    del.setAttribute("aria-label", del.title);
-    del.innerHTML = Q_DEL;
-    del.onclick = () => removeQueuedItem(item.id);
-    row.append(icon, tx, steer, del);
-    box.appendChild(row);
+    row.append(tx, edit, del, steer);
+    rows.appendChild(row);
   }
-  if (queueItems.length) {
-    const hint = document.createElement("div");
-    hint.className = "qhint";
-    hint.textContent = streaming
+  box.appendChild(rows);
+  const hint = document.createElement("div");
+  hint.className = "qhint";
+  hint.textContent = editingQueueId
+    ? "Enter saves \u00b7 Esc cancels"
+    : streaming
       ? "Enter queues \u00b7 Ctrl/Cmd+Enter steers all queued messages"
       : "Queued for the next turn";
-    box.appendChild(hint);
-  }
+  box.appendChild(hint);
   syncQueueSendBtn();
+  positionUsagePill();
+  if (editingEl) {
+    requestAnimationFrame(() => {
+      if (!editingQueueId || !editingEl.isConnected) return;
+      editingEl.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editingEl);
+      range.collapse(false);
+      const sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    });
+  }
 }
 
 function steerQueuedItem(id) {
   const i = queueItems.findIndex((q) => q.id === id);
   if (i < 0) return;
+  commitQueueEdit();
   if (queueFlushTimer) { clearTimeout(queueFlushTimer); queueFlushTimer = 0; }
   const [item] = queueItems.splice(i, 1);
   renderQueue();
@@ -4602,13 +4856,17 @@ function steerQueuedItem(id) {
 function removeQueuedItem(id) {
   const i = queueItems.findIndex((q) => q.id === id);
   if (i < 0) return;
+  if (editingQueueId === id) cancelQueueEdit();
+  else commitQueueEdit();
   if (queueFlushTimer) { clearTimeout(queueFlushTimer); queueFlushTimer = 0; }
   queueItems.splice(i, 1);
   renderQueue();
+  if (queueAutoFlush && !streaming && queueItems.length) scheduleQueueFlush();
 }
 
 function steerAllQueued() {
   if (!queueItems.length) return;
+  commitQueueEdit();
   if (queueFlushTimer) { clearTimeout(queueFlushTimer); queueFlushTimer = 0; }
   const items = queueItems.splice(0, queueItems.length);
   renderQueue();
@@ -4617,10 +4875,10 @@ function steerAllQueued() {
 }
 
 function scheduleQueueFlush() {
-  if (queueFlushTimer || !queueItems.length) return;
+  if (queueFlushTimer || !queueItems.length || editingQueueId) return;
   queueFlushTimer = setTimeout(() => {
     queueFlushTimer = 0;
-    if (!queueItems.length) return;
+    if (!queueItems.length || editingQueueId) return;
     const item = queueItems.shift();
     renderQueue();
     // A goal continuation (or another run) may have started in the meantime:
@@ -4631,6 +4889,8 @@ function scheduleQueueFlush() {
 
 function clearQueued() {
   queueItems = [];
+  queueAutoFlush = false;
+  cancelQueueEdit();
   if (queueFlushTimer) { clearTimeout(queueFlushTimer); queueFlushTimer = 0; }
   renderQueue();
 }
@@ -4795,41 +5055,206 @@ function bashResultEl(command, output, code) {
   return div;
 }
 
-const renderedIds = new Set();
 let historyLoaded = false;
-function renderHistory(messages) {
-  following = true;
-  let sawAssistant = false;
-  for (const m of messages) {
-    if (m.id) {
-      if (renderedIds.has(m.id)) continue; // already rendered (live or earlier replay)
-      renderedIds.add(m.id);
+function loadEarlierHistory() {
+  if (streaming) { toast("Wait for the current turn to finish."); return; }
+  const next = Math.min(historyTotal, historyLimit + HISTORY_STEP);
+  if (next <= historyLimit) return;
+  resetChat();
+  historyLimit = next;
+  requestHistory();
+}
+
+// ---------- conversation turn timeline (hover preview, click to jump) ----------
+function registerChatTurn(anchor, text, images) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  const title = clean || (images && images.length
+    ? (images.length === 1 ? "Image" : images.length + " images")
+    : "Message");
+  chatTurns.push({ anchor, title });
+  scheduleChatNav(true);
+}
+
+function scheduleChatNav(rebuild) {
+  if (rebuild) chatNavDirty = true;
+  if (chatNavRaf) return;
+  chatNavRaf = requestAnimationFrame(() => {
+    chatNavRaf = 0;
+    if (chatNavDirty) {
+      chatNavDirty = false;
+      buildChatNav();
+    } else {
+      positionChatNav();
     }
-    if (m.role === "user") {
-      const t = textOf(m);
-      const imgs = imagesOf(m);
-      if (t || imgs.length) addUserEl(t, imgs, m.ts);
-    } else if (m.role === "toolResult") {
-      const el = toolElById(m.toolCallId);
-      if (el) toolFinish(el, { content: m.content }, m.isError);
-      scrollBottom(true);
-    } else if (m.role === "assistant") {
-      sawAssistant = true;
-      const parts = typeof m.content === "string" ? [{ type: "text", text: m.content }] : m.content || [];
-      for (const p of parts) if (p.type === "toolCall") toolBlock(p.id || "", p.name, p.arguments);
-      // Per-part: thinking becomes a collapsed details block; server-
-      // highlighted text parts are ready HTML; plain text gets md().
-      const html = parts.map((c) =>
-        c.type === "thinking" ? thinkingHtml(c.thinking)
-          : c.type === "text" ? (c.html ? c.text : md(c.text))
-          : ""
-      ).join("\n");
-      if (!html.trim()) continue;
-      const el = addEl("msg assistant", html);
-      attachAssistantFooter(el, m.ts);
+  });
+}
+
+function hideChatNavPreview() {
+  const pop = $("chatnavPop");
+  if (pop) pop.hidden = true;
+  chatNavPreviewTurn = null;
+  chatNavPreviewBtn = null;
+}
+
+function chatNavReplyText(turn) {
+  let out = "";
+  let node = turn.anchor.nextElementSibling;
+  while (node && node !== working && !node.classList.contains("userwrap") && !node.classList.contains("histmore")) {
+    if (node.classList.contains("msg") && node.classList.contains("assistant")) {
+      const clone = node.cloneNode(true);
+      clone.querySelectorAll(".thinking, button, .cbhead, .cbtools, .umeta, .afoot").forEach((n) => n.remove());
+      out += " " + (clone.textContent || "");
     }
+    node = node.nextElementSibling;
   }
-  if (sawAssistant) scrollBottom(true);
+  out = out.replace(/\s+/g, " ").trim();
+  if (out) return out.slice(0, 280);
+  return streaming ? "Waiting for reply\u2026" : "No text reply yet";
+}
+
+function positionChatNavPreview() {
+  const nav = $("chatnav"), pop = $("chatnavPop"), btn = chatNavPreviewBtn;
+  if (!nav || !pop || !btn || pop.hidden) return;
+  const top = btn.offsetTop - 6;
+  const maxTop = Math.max(4, nav.clientHeight - pop.offsetHeight - 4);
+  pop.style.top = Math.max(4, Math.min(maxTop, top)) + "px";
+}
+
+function showChatNavPreview(turn, btn) {
+  const pop = $("chatnavPop"), title = $("chatnavTitle"), body = $("chatnavBody");
+  if (!pop || !title || !body) return;
+  title.textContent = turn.title;
+  body.textContent = chatNavReplyText(turn);
+  pop.hidden = false;
+  chatNavPreviewTurn = turn;
+  chatNavPreviewBtn = btn;
+  positionChatNavPreview();
+}
+
+function positionChatNav() {
+  const nav = $("chatnav"), pop = $("chatnavPop");
+  if (!nav || !chat) return;
+  if (!chatTurns.length) {
+    nav.hidden = true;
+    hideChatNavPreview();
+    return;
+  }
+  const rect = chat.getBoundingClientRect(), mr = $("main").getBoundingClientRect();
+  const pad = parseFloat(getComputedStyle(chat).paddingLeft) || 16;
+  const show = chat.clientHeight > 120 && pad >= 14;
+  nav.hidden = !show;
+  if (!show) {
+    hideChatNavPreview();
+    return;
+  }
+  nav.style.top = Math.max(0, rect.top - mr.top) + "px";
+  nav.style.height = rect.height + "px";
+  nav.style.left = Math.max(0, rect.left - mr.left + 2) + "px";
+  const marks = nav.querySelectorAll(".cn-mark");
+  const maxTop = Math.max(0, nav.clientHeight - 12);
+  const scrollH = Math.max(1, chat.scrollHeight);
+  const center = chat.scrollTop + chat.clientHeight * 0.45;
+  let active = 0, found = false;
+  chatTurns.forEach((turn, i) => {
+    const b = marks[i];
+    if (!b || !turn.anchor.isConnected) return;
+    const r = turn.anchor.getBoundingClientRect();
+    const contentTop = r.top - rect.top + chat.scrollTop;
+    const top = Math.round(Math.max(0, Math.min(1, contentTop / scrollH)) * maxTop);
+    b.style.top = top + "px";
+    if (contentTop <= center) {
+      active = i;
+      found = true;
+    }
+  });
+  marks.forEach((b, i) => b.classList.toggle("active", i === (found ? active : 0)));
+  if (chatNavPreviewTurn && chatNavPreviewBtn && pop && !pop.hidden) positionChatNavPreview();
+}
+
+function buildChatNav() {
+  const nav = $("chatnav"), marks = $("chatnavMarks");
+  if (!nav || !marks) return;
+  if (chatNavRaf) {
+    cancelAnimationFrame(chatNavRaf);
+    chatNavRaf = 0;
+  }
+  chatNavDirty = false;
+  hideChatNavPreview();
+  marks.textContent = "";
+  chatTurns = chatTurns.filter((t) => t.anchor && t.anchor.isConnected);
+  for (const turn of chatTurns) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "cn-mark";
+    b.setAttribute("aria-label", "Jump to message: " + turn.title.slice(0, 80));
+    b.onclick = () => {
+      if (!turn.anchor.isConnected) return;
+      const cr = chat.getBoundingClientRect(), ar = turn.anchor.getBoundingClientRect();
+      const top = ar.top - cr.top + chat.scrollTop;
+      chat.scrollTo({ top: Math.max(0, top - 8), behavior: "smooth" });
+    };
+    b.onmouseenter = () => showChatNavPreview(turn, b);
+    b.onmouseleave = () => hideChatNavPreview();
+    b.onfocus = () => showChatNavPreview(turn, b);
+    b.onblur = () => hideChatNavPreview();
+    marks.appendChild(b);
+  }
+  positionChatNav();
+}
+
+chat.addEventListener("scroll", () => scheduleChatNav(false), { passive: true });
+if (window.ResizeObserver) new ResizeObserver(() => scheduleChatNav(false)).observe(chat);
+addEventListener("resize", () => scheduleChatNav(false));
+
+function renderHistory(messages) {
+  if (historyLoaded) return; // ignore replays broadcast to every connected tab
+  historyLoaded = true;
+  following = true;
+  const total = messages.length;
+  historyTotal = total;
+  const start = Math.max(0, total - historyLimit);
+  const shown = start > 0 ? messages.slice(start) : messages;
+  batchingChat = true;
+  try {
+    for (const m of shown) {
+      if (m.id) {
+        if (renderedIds.has(m.id)) continue; // already rendered (live or earlier replay)
+        renderedIds.add(m.id);
+      }
+      if (m.role === "user") {
+        const t = textOf(m);
+        const imgs = imagesOf(m);
+        if (t || imgs.length) addUserEl(t, imgs, m.ts);
+      } else if (m.role === "toolResult") {
+        const el = toolElById(m.toolCallId);
+        if (el) toolFinish(el, { content: m.content }, m.isError);
+      } else if (m.role === "assistant") {
+        const parts = typeof m.content === "string" ? [{ type: "text", text: m.content }] : m.content || [];
+        for (const p of parts) if (p.type === "toolCall") toolBlock(p.id || "", p.name, p.arguments);
+        // Per-part: thinking becomes a collapsed details block; server-
+        // highlighted text parts are ready HTML; plain text gets md().
+        const html = parts.map((c) =>
+          c.type === "thinking" ? thinkingHtml(c.thinking)
+            : c.type === "text" ? (c.html ? c.text : md(c.text))
+            : ""
+        ).join("\n");
+        if (!html.trim()) continue;
+        const el = addEl("msg assistant", html);
+        attachAssistantFooter(el, m.ts);
+      }
+    }
+  } finally {
+    batchingChat = false;
+  }
+  if (start > 0) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "histmore";
+    more.textContent = "Load earlier messages (" + start + " more)";
+    more.onclick = loadEarlierHistory;
+    chat.insertBefore(more, chat.firstChild);
+  }
+  if (shown.length) scrollBottom(true);
 }
 es.onopen = () => {
   hdr.classList.add("on");
@@ -4859,8 +5284,16 @@ es.onopen = () => {
   }).catch(() => {});
   // Catch up after any reconnect: rebuild the chat from the session file so
   // nothing that happened while the phone was away stays hidden.
-  historyLoaded = false; historyRequested = false;
-  requestHistory();
+  if (!historyLoaded) {
+    historyRequested = false;
+    historyRefreshPending = false;
+    requestHistory();
+  } else if (!streaming) {
+    resetChat();
+    requestHistory();
+  } else {
+    historyRefreshPending = true;
+  }
 };
 
 // ---------- auto-refresh ----------
@@ -5032,9 +5465,17 @@ function positionUsagePill() {
   const main = $("main"), form = $("form"), chips = $("chipsrow");
   if (!main || !form) return;
   const mainRect = main.getBoundingClientRect();
-  const formTop = form.getBoundingClientRect().top - mainRect.top;
-  const chipsRect = chips ? chips.getBoundingClientRect() : null;
-  const blockTop = chipsRect && chipsRect.height > 0 ? Math.min(formTop, chipsRect.top - mainRect.top) : formTop;
+  const topOfVisible = (el) => {
+    if (!el) return Infinity;
+    const r = el.getBoundingClientRect();
+    return r.height > 0 ? r.top - mainRect.top : Infinity;
+  };
+  const blockTop = Math.min(
+    form.getBoundingClientRect().top - mainRect.top,
+    topOfVisible(chips),
+    topOfVisible($("attachbar")),
+    topOfVisible($("queuebox"))
+  );
   const top = Math.max(6, blockTop - pill.offsetHeight - 8);
   pill.style.top = top + "px";
 }

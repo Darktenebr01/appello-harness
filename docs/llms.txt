@@ -18,7 +18,7 @@
 - Background jobs: detached commands stream output over SSE, can be stopped or cleared, and survive extension reloads.
 - Goal loop: the bridge queues follow-up turns until the goal is achieved, paused or the turn cap is reached.
 - Auto-continue: resumes a task interrupted by automatic context compaction or pi-crew's compaction guard.
-- Windows installer (AppelloHarness-Setup-1.0.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
+- Windows installer (AppelloHarness-Setup-1.1.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
 - Android WebView client and responsive 9:16 phone layout.
 
 ## Requirements
