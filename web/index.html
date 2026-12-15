@@ -400,11 +400,12 @@
     #modelpill .mthink:not(:empty) { display: inline; }
     #modelpill .dbicon { display: none; }
   }
-  #send {
+  #send, #queuesend {
     width: 32px; height: 32px; padding: 0; border-radius: 50%; flex: none;
     background: #3d4c69; color: #dbe4f7; font-size: 16px; line-height: 1;
     display: inline-flex; align-items: center; justify-content: center;
   }
+  #queuesend[hidden] { display: none; }
   #send.steer { background: #6f8ef7; color: #fff; }
   /* ---------- Ongoing Goal bar above the composer ---------- */
   #goalbar {
@@ -445,6 +446,27 @@
   #attachbar .chip.fchip svg { width: 13px; height: 13px; flex: none; }
   #form.dragover { border-color: #6f8ef7; box-shadow: 0 0 0 2px rgba(111,142,247,.25); }
   #form.dragover::after { content: "Drop files to attach"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(31,31,34,.88); border-radius: 16px; color: #9db0ef; font-size: 13px; pointer-events: none; }
+  /* queued replies shown just above the composer */
+  #queuebox { display: flex; flex-direction: column; gap: 6px; margin: 0 18px 8px; min-width: 0; }
+  #queuebox[hidden] { display: none; }
+  .qitem {
+    display: flex; align-items: center; gap: 9px; min-width: 0;
+    background: #1f1f22; border: 1px solid #303035; border-radius: 12px;
+    padding: 8px 9px 8px 12px; color: #d5d5da; font-size: 13.5px;
+  }
+  .qitem .qicon { width: 15px; height: 15px; flex: none; color: #8e8f96; display: inline-flex; }
+  .qitem .qicon svg { width: 15px; height: 15px; }
+  .qitem .qtext { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qitem button {
+    width: 27px; height: 27px; flex: none; padding: 0; border: 0; border-radius: 7px;
+    background: none; color: #9b9ca3; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .qitem button:hover { background: #2a2a2e; color: #e9e9ec; filter: none; }
+  .qitem button svg { width: 15px; height: 15px; }
+  .qitem button.qsteer { color: #9db0ef; }
+  .qitem button.qsteer:hover { background: #26304a; color: #dfe7ff; }
+  .qitem button.qdel:hover { background: #33222a; color: #ff9aab; }
+  .qhint { padding: 0 4px; color: #7d7e85; font-size: 11.5px; line-height: 1.4; }
   #clipbtn, .imgbtn, #tabbtn {
     background: transparent; color: #9b9ca3;
     width: 30px; height: 30px; border-radius: 8px; border: 0;
@@ -1120,6 +1142,7 @@
     <button class="chip" type="button" id="chipWsBtn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v5.2c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg><span id="chipSession">current workspace</span><span class="chev">&#9662;</span></button>
   </div>
   <div id="attachbar"></div>
+  <div id="queuebox" hidden></div>
   <form id="form">
     <div id="input" class="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message" data-placeholder="Message or run a task, / commands, @ files or sessions"></div>
     <input id="file" type="file" accept="image/*" multiple hidden>
@@ -1142,6 +1165,7 @@
           <span class="mthink" id="pillThink"></span>
           <span class="chev">&#9662;</span>
         </button>
+        <button id="queuesend" type="button" title="Queue message" hidden>&#8593;</button>
         <button id="send" type="submit" title="Send">&#8593;</button>
       </div>
     </div>
@@ -1234,6 +1258,9 @@ syncHero();
 
 let streaming = false;
 let tabState = null; // { prefix, idx } while cycling Tab-completion candidates
+let queueItems = [];  // replies queued while a turn is running: [{id,label,title,text,images,files,sendText}]
+let queueSeq = 0;
+let queueFlushTimer = 0;
 
 // contenteditable composer helpers: plain text without chips, chip list, growth
 function inputText() {
@@ -1481,6 +1508,7 @@ function setStreaming(on, label) {
     // header can be slotted in front of everything the turn produces
     turnAnchor = chat.children.length > 1 ? chat.children[chat.children.length - 2] : null;
   }
+  const wasStreaming = streaming;
   streaming = on;
   working.classList.toggle("on", on);
   if (label) $("workingLabel").textContent = label;
@@ -1489,6 +1517,8 @@ function setStreaming(on, label) {
   sendBtn.classList.toggle("steer", on);
   statusEl.textContent = on ? " \u2014 working" : (hdr.classList.contains("on") ? "connected" : "reconnecting\u2026");
   refreshJobs();
+  if (wasStreaming !== on && queueItems.length) renderQueue();
+  syncQueueSendBtn();
 }
 
 // ---------- live output speed (tok/s) ----------
@@ -1694,7 +1724,8 @@ function handleEvent(ev) {
       turnStart = 0;
       setStreaming(false);
       if (elapsed > 400) addCompletedFooter(elapsed);
-      if (ev.aborted) toast("Aborted.");
+      if (ev.aborted) toast(queueItems.length ? "Aborted. Queued replies are waiting." : "Aborted.");
+      else if (queueItems.length) scheduleQueueFlush();
       break;
     }
     case "tool_execution_start": {
@@ -1723,6 +1754,7 @@ function handleEvent(ev) {
       // rebuild the chat from scratch once the new ctx is bound.
       resetChat();
       setStreaming(false);
+      clearQueued();
       statusEl.textContent = "";
       setTimeout(requestHistory, 250);
       closeDrawer();
@@ -2998,6 +3030,7 @@ function renderAttachbar() {
     attachbar.appendChild(chip);
   }
   attachbar.classList.toggle("on", pendingImages.length + pendingFiles.length > 0);
+  syncQueueSendBtn();
 }
 
 // Files dropped on the composer (or picked): images stay inline as before,
@@ -4458,8 +4491,151 @@ sendBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   cmd({ type: "abort" });
 });
-$("form").onsubmit = (e) => {
-  e.preventDefault();
+// ---------- queued replies + steering ----------
+const Q_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M2.4 3h11.2v7.5H7.1L4 12.8v-2.3H2.4z"/></svg>';
+const Q_STEER = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.6V3.6M4.4 7.2 8 3.6l3.6 3.6"/></svg>';
+const Q_DEL = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.6h10M6.4 4.6V3.2h3.2v1.4M4.4 4.6l.6 8.2h6l.6-8.2M6.7 6.9v3.9M9.3 6.9v3.9"/></svg>';
+
+function syncQueueSendBtn() {
+  const btn = $("queuesend");
+  if (!btn) return;
+  const has = streaming && (!!inputText().trim() || pendingImages.length > 0 || inputChips().length > 0);
+  btn.hidden = !has;
+}
+
+function buildSendText(text, files) {
+  let sendText = planMode && text && !text.startsWith("/") && !text.startsWith("!")
+    ? "Plan mode: work out the steps first and do not change anything yet. Task: " + text
+    : text;
+  if (goalText && !goalPaused && !goalAchieved && text && !text.startsWith("/") && !text.startsWith("!")) {
+    sendText = "Ongoing goal: " + goalText + "\n\n" + sendText;
+  }
+  if (teamworkOn && text && !text.startsWith("/") && !text.startsWith("!")) {
+    sendText = "Agent teamwork is on: use the installed multi-agent extensions (pi-crew, pi-dev-team) and delegate to teammates where it helps.\n\n" + sendText;
+  }
+  if (files.length) {
+    const note = "Attached files:\n" + files.map((f) => "- " + f.name + ": " + f.path).join("\n");
+    sendText = sendText ? sendText + "\n\n" + note : note;
+  }
+  return sendText;
+}
+
+function makeQueueItem(text, images, files) {
+  const sendText = buildSendText(text, files);
+  const extras = [];
+  if (images.length) extras.push(images.length + (images.length === 1 ? " image" : " images"));
+  if (files.length) extras.push(files.length === 1 ? files[0].name : files.length + " files");
+  let label = text.replace(/\s+/g, " ").trim();
+  if (!label) label = extras.join(" \u00b7 ") || "Queued message";
+  else if (extras.length) label += " \u00b7 " + extras.join(" \u00b7 ");
+  return { id: ++queueSeq, label, title: text || label, text, images, files, sendText };
+}
+
+function deliverItem(item, behavior) {
+  const images = item.images || [];
+  if (!images.length) {
+    cmd({ type: "prompt", message: item.sendText, streamingBehavior: behavior });
+    return;
+  }
+  for (const img of images) {
+    const b64 = (img.dataUrl || "").split(",")[1] || "";
+    const mime = ((img.dataUrl || "").match(/^data:([^;]+);/) || [, "image/png"])[1];
+    cmd({ type: "prompt_image", message: "", data: b64, mimeType: mime, streamingBehavior: behavior });
+  }
+  if (item.text) cmd({ type: "prompt", message: item.sendText, streamingBehavior: behavior });
+}
+
+function renderQueue() {
+  const box = $("queuebox");
+  if (!box) return;
+  if (!queueItems.length && queueFlushTimer) { clearTimeout(queueFlushTimer); queueFlushTimer = 0; }
+  box.hidden = queueItems.length === 0;
+  box.textContent = "";
+  for (const item of queueItems) {
+    const row = document.createElement("div");
+    row.className = "qitem";
+    const icon = document.createElement("span");
+    icon.className = "qicon";
+    icon.innerHTML = Q_ICON;
+    const tx = document.createElement("span");
+    tx.className = "qtext";
+    tx.textContent = item.label;
+    tx.title = item.title || item.label;
+    const steer = document.createElement("button");
+    steer.type = "button";
+    steer.className = "qsteer";
+    const steerTitle = streaming ? "Steer queued message" : "Send queued message";
+    steer.title = steerTitle;
+    steer.setAttribute("aria-label", steerTitle);
+    steer.innerHTML = Q_STEER;
+    steer.onclick = () => steerQueuedItem(item.id);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "qdel";
+    del.title = "Remove queued message";
+    del.setAttribute("aria-label", del.title);
+    del.innerHTML = Q_DEL;
+    del.onclick = () => removeQueuedItem(item.id);
+    row.append(icon, tx, steer, del);
+    box.appendChild(row);
+  }
+  if (queueItems.length) {
+    const hint = document.createElement("div");
+    hint.className = "qhint";
+    hint.textContent = streaming
+      ? "Enter queues \u00b7 Ctrl/Cmd+Enter steers all queued messages"
+      : "Queued for the next turn";
+    box.appendChild(hint);
+  }
+  syncQueueSendBtn();
+}
+
+function steerQueuedItem(id) {
+  const i = queueItems.findIndex((q) => q.id === id);
+  if (i < 0) return;
+  if (queueFlushTimer) { clearTimeout(queueFlushTimer); queueFlushTimer = 0; }
+  const [item] = queueItems.splice(i, 1);
+  renderQueue();
+  deliverItem(item, streaming ? "steer" : undefined);
+}
+
+function removeQueuedItem(id) {
+  const i = queueItems.findIndex((q) => q.id === id);
+  if (i < 0) return;
+  if (queueFlushTimer) { clearTimeout(queueFlushTimer); queueFlushTimer = 0; }
+  queueItems.splice(i, 1);
+  renderQueue();
+}
+
+function steerAllQueued() {
+  if (!queueItems.length) return;
+  if (queueFlushTimer) { clearTimeout(queueFlushTimer); queueFlushTimer = 0; }
+  const items = queueItems.splice(0, queueItems.length);
+  renderQueue();
+  const behavior = streaming ? "steer" : undefined;
+  for (const item of items) deliverItem(item, behavior);
+}
+
+function scheduleQueueFlush() {
+  if (queueFlushTimer || !queueItems.length) return;
+  queueFlushTimer = setTimeout(() => {
+    queueFlushTimer = 0;
+    if (!queueItems.length) return;
+    const item = queueItems.shift();
+    renderQueue();
+    // A goal continuation (or another run) may have started in the meantime:
+    // queue behind it instead of competing with it.
+    deliverItem(item, streaming ? "followUp" : undefined);
+  }, 400);
+}
+
+function clearQueued() {
+  queueItems = [];
+  if (queueFlushTimer) { clearTimeout(queueFlushTimer); queueFlushTimer = 0; }
+  renderQueue();
+}
+
+function submitComposer() {
   const text = inputText().trim();
   const images = pendingImages.slice();
   const files = inputChips();
@@ -4471,51 +4647,62 @@ $("form").onsubmit = (e) => {
   renderAttachbar();
   hideMenu(); subActive = false;
   following = true; // my own message should always be visible
-  // plan mode: ask for a plan first instead of letting the agent change files
-  let sendText = planMode && text && !text.startsWith("/") && !text.startsWith("!")
-    ? "Plan mode: work out the steps first and do not change anything yet. Task: " + text
-    : text;
-  // ongoing goal: every message carries it so the agent stays on target
-  if (goalText && !goalPaused && !goalAchieved && text && !text.startsWith("/") && !text.startsWith("!")) {
-    sendText = "Ongoing goal: " + goalText + "\n\n" + sendText;
+  if (!images.length && text.startsWith("/") && !text.includes(" ")) {
+    showMenu(text);
+    // No matching menu entry (e.g. /reload): send it straight to the PC
+    // so native TUI commands work from the phone too.
+    if (menuItems.length === 0) {
+      cmd({ type: "prompt", message: text, streamingBehavior: streaming ? "steer" : undefined });
+    }
+    return;
   }
-  // agent teamwork: nudge the agent to use the installed multi-agent extensions
-  if (teamworkOn && text && !text.startsWith("/") && !text.startsWith("!")) {
-    sendText = "Agent teamwork is on: use the installed multi-agent extensions (pi-crew, pi-dev-team) and delegate to teammates where it helps.\n\n" + sendText;
+  const item = makeQueueItem(text, images, files);
+  if (streaming) {
+    queueItems.push(item);
+    renderQueue();
+    return;
   }
-  // attached files: hand the agent their absolute paths
-  if (files.length) {
-    const note = "Attached files:\n" + files.map((f) => "- " + f.name + ": " + f.path).join("\n");
-    sendText = sendText ? sendText + "\n\n" + note : note;
-  }
-  if (!images.length) {
-    if (text.startsWith("/") && !text.includes(" ")) {
+  deliverItem(item, undefined);
+  syncQueueSendBtn();
+}
+
+function steerComposerOrQueue() {
+  if (!streaming) { submitComposer(); return; }
+  const text = inputText().trim();
+  const images = pendingImages.slice();
+  const files = inputChips();
+  if (text || images.length || files.length) {
+    if (navigator.vibrate) navigator.vibrate(12);
+    setInputText("");
+    pendingImages = [];
+    pendingFiles = [];
+    renderAttachbar();
+    hideMenu(); subActive = false;
+    following = true;
+    if (!images.length && text.startsWith("/") && !text.includes(" ")) {
       showMenu(text);
-      // No matching menu entry (e.g. /reload): send it straight to the PC
-      // so native TUI commands work from the phone too.
       if (menuItems.length === 0) {
-        cmd({ type: "prompt", message: text, streamingBehavior: streaming ? "steer" : undefined });
-        return;
+        cmd({ type: "prompt", message: text, streamingBehavior: "steer" });
       }
       return;
     }
-    cmd({ type: "prompt", message: sendText, streamingBehavior: streaming ? "steer" : undefined });
+    deliverItem(makeQueueItem(text, images, files), "steer");
+    syncQueueSendBtn();
     return;
   }
-  // images first, then any trailing text as a normal prompt
-  for (const img of images) {
-    const b64 = (img.dataUrl || "").split(",")[1] || "";
-    const mime = ((img.dataUrl || "").match(/^data:([^;]+);/) || [, "image/png"])[1];
-    cmd({ type: "prompt_image", message: "", data: b64, mimeType: mime, streamingBehavior: streaming ? "steer" : undefined });
-  }
-  if (text) cmd({ type: "prompt", message: sendText, streamingBehavior: streaming ? "steer" : undefined });
-};
+  steerAllQueued();
+}
+
+$("form").onsubmit = (e) => { e.preventDefault(); submitComposer(); };
+$("queuesend").onclick = (e) => { e.preventDefault(); submitComposer(); };
+
 function onInputChange() {
   const v = inputText();
   tabState = null;
   if (v.startsWith("/") && !v.includes(" ")) showMenu(v);
   else hideMenu();
   growInput();
+  syncQueueSendBtn();
 }
 input.addEventListener("input", onInputChange);
 $("tabbtn").onclick = completeCommand;
@@ -4559,7 +4746,11 @@ input.addEventListener("keydown", (e) => {
     }
     if (e.key === "Escape") { e.preventDefault(); hideMenu(); return; }
   }
-  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").onsubmit(e); }
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    if ((e.ctrlKey || e.metaKey) && streaming) { steerComposerOrQueue(); return; }
+    submitComposer();
+  }
 });
 
 // refresh the extension command list on connect

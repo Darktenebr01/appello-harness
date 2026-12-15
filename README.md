@@ -24,7 +24,8 @@ installer.
 - **Self-hosted web UI for the pi coding agent.** The pi-remote bridge extension serves a single-file
   dark UI over SSE and `POST /cmd`, with streaming markdown, syntax-highlighted code blocks, tool
   blocks, thinking sections, token/context usage and a session drawer. Prompts typed in the browser
-  appear in the pi TUI and tool calls stream back the other way.
+  appear in the pi TUI and tool calls stream back the other way. Replies sent while a turn is running
+  can be queued above the composer and steered into the current run individually or all at once.
 - **Phone-ready.** A responsive 9:16 layout plus an Android WebView client let you follow and steer a
   running session from your phone. The page reloads itself when the bridge restarts or the UI changes.
 - **Dynamic Ollama model discovery.** No hardcoded model ids: the `local-models` extension queries the
@@ -147,7 +148,8 @@ Appello Harness is a handful of extensions around the pi runtime:
   interrupted task only when compaction interrupted work in progress; manual `/compact` and
   `willRetry` are skipped.
 - **`web/index.html`** is the single-file UI: sessions drawer, resizable panels, tools panel
-  (workspace files, terminal, browser), goal bar, crew panel, jobs panel and model menu.
+  (workspace files, terminal, browser), queued replies with steer controls, goal bar, crew panel,
+  jobs panel and model menu.
 - **`AppelloHarness-Setup.exe`** embeds the portable zip built by `export_harness.py`, which strips
   secrets, sessions, tokens and machine paths, replaces them with restore-time placeholders, scans
   the payload for secret patterns and writes a SHA-256 manifest.
