@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## 1.0
 
 - Web composer queue: replies sent while a turn is running are queued above the composer; steer one (↑), steer all (Ctrl/Cmd+Enter), delete one, or let them run automatically after the current turn. Resizing panels is also throttled to animation frames and GPU-heavy blur/shadow/gradient effects were removed. The usage pill now always shows the full set of counters, using zeros until a session records usage, so its layout no longer collapses in fresh sessions.
 - Rebranded to Appello Harness: new Appello logo mark, refreshed wordmark and badge, redesigned quick-tools panel, Appello Android launcher icon and APK label. Tagline is now "Remote Harness for Pi Coding Agent"; the brain emoji was removed from thinking blocks.
@@ -19,7 +19,7 @@
 - GitHub Pages landing page in `docs/` (SEO meta tags, Open Graph card,
   SoftwareApplication + FAQPage JSON-LD, robots.txt, sitemap.xml, llms.txt)
   and sanitized product screenshots rendered from a demo bridge with sample data.
-- Earlier work included in 0.2.0: pi-remote bridge with SSE, background jobs
+- Earlier work included in 1.0: pi-remote bridge with SSE, background jobs
   that survive reloads, crew panel with clear, Agent teamwork on/off switch,
   auto-continue extension, 9:16 Android WebView client.
 
