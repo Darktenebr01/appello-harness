@@ -2,7 +2,7 @@
 
 ## 0.2.0
 
-- Web composer queue: replies sent while a turn is running are queued above the composer; steer one (↑), steer all (Ctrl/Cmd+Enter), delete one, or let them run automatically after the current turn. Resizing panels is also throttled to animation frames and GPU-heavy blur/shadow/gradient effects were removed.
+- Web composer queue: replies sent while a turn is running are queued above the composer; steer one (↑), steer all (Ctrl/Cmd+Enter), delete one, or let them run automatically after the current turn. Resizing panels is also throttled to animation frames and GPU-heavy blur/shadow/gradient effects were removed. The usage pill now always shows the full set of counters, using zeros until a session records usage, so its layout no longer collapses in fresh sessions.
 - Rebranded to Appello Harness: new Appello logo mark, refreshed wordmark and badge, redesigned quick-tools panel, Appello Android launcher icon and APK label. Tagline is now "Remote Harness for Pi Coding Agent"; the brain emoji was removed from thinking blocks.
 - Dynamic local model discovery: `product/extensions/local-models.ts` registers
   the Ollama provider with `refreshModels`; `models.json` ships empty and the

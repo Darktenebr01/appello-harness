@@ -4921,12 +4921,13 @@ function fmtTok(n) {
 }
 function renderStats(u) {
   lastUsage = u;
-  const parts = [];
-  if (u.input) parts.push("\u2191" + fmtTok(u.input));
-  if (u.output) parts.push("\u2193" + fmtTok(u.output));
-  if (u.cacheRead) parts.push("R" + fmtTok(u.cacheRead));
+  const parts = [
+    "\u2191" + fmtTok(u.input || 0),
+    "\u2193" + fmtTok(u.output || 0),
+    "R" + fmtTok(u.cacheRead || 0),
+  ];
   if (u.cacheWrite) parts.push("W" + fmtTok(u.cacheWrite));
-  if (u.cacheHitRate != null) parts.push("CH" + u.cacheHitRate.toFixed(1) + "%");
+  parts.push("CH" + (u.cacheHitRate == null ? "0.0" : u.cacheHitRate.toFixed(1)) + "%");
   const pct = u.contextPercent;
   const cls = pct == null ? "" : pct > 90 ? " err" : pct > 70 ? " warn" : "";
   const ctxTxt = (pct == null ? "?" : pct.toFixed(1) + "%") + "/" + fmtTok(u.contextWindow || 0);
