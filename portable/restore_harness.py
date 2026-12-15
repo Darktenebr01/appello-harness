@@ -27,7 +27,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-PACKAGE_ROOT = "olti-harness"
+PACKAGE_ROOT = "appello-harness"
 TEXT_SUFFIXES = {
     ".json", ".ts", ".js", ".mjs", ".cjs", ".html", ".md", ".bat", ".cmd", ".ps1", ".xml",
     ".java", ".txt", ".yaml", ".yml", ".css", ".svg", ".properties",
@@ -137,7 +137,7 @@ def run_npm_install(agent_dir: Path, dry_run: bool) -> None:
 
 
 def parse_args():
-    ap = argparse.ArgumentParser(description="Restore the portable olti-harness zip.")
+    ap = argparse.ArgumentParser(description="Restore the portable appello-harness zip.")
     ap.add_argument("--source", default=str(Path(__file__).resolve().parent), help="unzipped archive folder")
     ap.add_argument("--agent-dir", default=os.environ.get("PI_CODING_AGENT_DIR") or str(Path.home() / ".pi" / "agent"))
     ap.add_argument("--remote-dir", default=str(Path.home() / "pi-remote"), help="where the pi-remote project goes")

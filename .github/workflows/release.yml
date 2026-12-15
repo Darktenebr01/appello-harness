@@ -26,18 +26,18 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: olti-harness-windows
+          name: appello-harness-windows
           path: |
-            dist/olti-harness.zip
-            dist/olti-harness.zip.sha256
-            dist/OltiHarness-Setup-*.exe
-            dist/OltiHarness-Setup-*.exe.sha256
+            dist/appello-harness.zip
+            dist/appello-harness.zip.sha256
+            dist/AppelloHarness-Setup-*.exe
+            dist/AppelloHarness-Setup-*.exe.sha256
       - name: Attach to GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/olti-harness.zip
-            dist/olti-harness.zip.sha256
-            dist/OltiHarness-Setup-*.exe
-            dist/OltiHarness-Setup-*.exe.sha256
+            dist/appello-harness.zip
+            dist/appello-harness.zip.sha256
+            dist/AppelloHarness-Setup-*.exe
+            dist/AppelloHarness-Setup-*.exe.sha256

@@ -138,14 +138,14 @@ function requestToken(req: { headers: Record<string, any> }, url: URL): string {
 // Served instead of the UI when the token is missing or wrong. The phone only
 // sees this once: after a good token the cookie carries every later request,
 // including the SSE stream and the POSTs.
-const LOCK_PAGE = `<!doctype html><meta charset="utf-8"><title>pi-remote</title>
+const LOCK_PAGE = `<!doctype html><meta charset="utf-8"><title>Appello Remote</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#15161a;color:#ddd;font:15px system-ui}
 form{background:#1e2027;border:1px solid #33343d;border-radius:14px;padding:22px;width:min(92vw,380px)}
 p{margin:0 0 14px;color:#9a9aa6;font-size:13px;line-height:1.45}
 input{width:100%;box-sizing:border-box;padding:11px;border-radius:9px;border:1px solid #3a3a46;background:#12131a;color:#eee;font:inherit}
 button{margin-top:10px;width:100%;padding:11px;border:0;border-radius:9px;background:#5b8def;color:#fff;font:inherit;font-weight:600}</style>
 <form onsubmit="event.preventDefault();var v=this.t.value.trim();if(v.indexOf('token=')>-1)v=v.split('token=')[1].split('&')[0];location.href='/?token='+encodeURIComponent(v)">
-<p><b>pi-remote is locked.</b><br>Paste the token printed in your terminal, or the whole URL you were handed.</p>
+<p><b>Appello Remote is locked.</b><br>Paste the token printed in your terminal, or the whole URL you were handed.</p>
 <input name="t" placeholder="token" autofocus autocapitalize="off" autocomplete="off" spellcheck="false">
 <button>Unlock</button></form>`;
 
@@ -1081,7 +1081,7 @@ export default function piRemote(pi: ExtensionAPI) {
         return;
       }
       case "open_url": {
-        // Open a URL in the PC's default browser (the Start panel's "Browser" card).
+        // Open a URL in the PC's default browser (the tools panel's "Browser" card).
         const raw = String(rec.url || "").trim();
         const url = /^https?:\/\//i.test(raw) ? raw : raw ? "https://" + raw : "";
         if (!url) return respond("open_url", null, false);
@@ -1703,7 +1703,7 @@ export default function piRemote(pi: ExtensionAPI) {
 
     if (url.pathname === "/files" || url.pathname === "/file") {
       // Read-only browser over the live session's workspace, backing the
-      // Start panel's "Workspace files" card. Paths are confined to the cwd.
+      // tools panel's "Workspace files" card. Paths are confined to the cwd.
       const base = await currentCwd();
       const rel = url.searchParams.get("dir") || url.searchParams.get("path") || "";
       const target = resolve(base, rel);

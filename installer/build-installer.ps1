@@ -1,12 +1,12 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Builds the release artifacts: dist\olti-harness.zip + dist\OltiHarness-Setup-<version>.exe.
+  Builds the release artifacts: dist\appello-harness.zip + dist\AppelloHarness-Setup-<version>.exe.
 
 .DESCRIPTION
   1. runs portable\export_harness.py (sanitized zip with manifest + sha256)
-  2. compiles installer\OltiHarness.Installer.cs with the .NET Framework csc.exe
-     and embeds olti-harness.zip as "payload.zip"
+  2. compiles installer\AppelloHarness.Installer.cs with the .NET Framework csc.exe
+     and embeds appello-harness.zip as "payload.zip"
   3. writes .sha256 sidecars for both files
 
   Requires: python 3, .NET Framework 4.x csc.exe (ships with Windows).
@@ -28,22 +28,22 @@ if (-not $Version) {
 
 $dist = Join-Path $repo "dist"
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
-$zip = Join-Path $dist "olti-harness.zip"
+$zip = Join-Path $dist "appello-harness.zip"
 
 if (-not $SkipExport) {
   Write-Host "exporting payload..."
   & python (Join-Path $repo "portable\export_harness.py") --out $zip --teamwork $Teamwork
   if ($LASTEXITCODE -ne 0) { throw "export_harness.py failed" }
 } elseif (-not (Test-Path $zip)) {
-  throw "dist\olti-harness.zip missing and -SkipExport was set"
+  throw "dist\appello-harness.zip missing and -SkipExport was set"
 }
 
 $csc = Join-Path $env:SystemRoot "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { $csc = Join-Path $env:SystemRoot "Microsoft.NET\Framework\v4.0.30319\csc.exe" }
 if (-not (Test-Path $csc)) { throw "csc.exe not found - .NET Framework 4.x is required to compile the installer" }
 
-$exe = Join-Path $dist "OltiHarness-Setup-$Version.exe"
-$src = Join-Path $repo "installer\OltiHarness.Installer.cs"
+$exe = Join-Path $dist "AppelloHarness-Setup-$Version.exe"
+$src = Join-Path $repo "installer\AppelloHarness.Installer.cs"
 
 Write-Host "compiling installer (embedded payload)..."
 $netDir = Split-Path $csc -Parent

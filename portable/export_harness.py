@@ -7,7 +7,7 @@ selected skills and the pi-remote project (web UI + tools) with placeholders
 for machine paths and secrets stripped.
 
 Usage (from the pi-remote project folder):
-    python portable/export_harness.py                 # full export -> dist/olti-harness.zip
+    python portable/export_harness.py                 # full export -> dist/appello-harness.zip
     python portable/export_harness.py --slim          # skip npm/node_modules (restore runs npm ci)
     python portable/export_harness.py --all-skills    # include every ~/.agents/skills skill
     python portable/export_harness.py --encrypt       # AES-256 zip via 7-Zip (asks for a passphrase)
@@ -38,7 +38,7 @@ AGENT_DIR = Path(os.environ.get("PI_CODING_AGENT_DIR") or (HOME / ".pi" / "agent
 SKILLS_DIR = HOME / ".agents" / "skills"
 REMOTE_DIR = Path(__file__).resolve().parent.parent
 PRODUCT_DIR = REMOTE_DIR / "product"
-PACKAGE_ROOT = "olti-harness"
+PACKAGE_ROOT = "appello-harness"
 
 # Files that never leave the machine, whatever folder they sit in.
 DENY_NAMES = {
@@ -50,7 +50,7 @@ DENY_DIRS = {"sessions", ".crew", "tmp", "backups", "bench", "sdk", "build", "__
 
 # Which skill folders travel with the export. Everything else in ~/.agents/skills
 # stays home unless --all-skills is passed.
-CORE_SKILLS = {"olti-harness"}
+CORE_SKILLS = {"appello-harness"}
 
 TEXT_SUFFIXES = {
     ".json", ".ts", ".js", ".mjs", ".cjs", ".html", ".md", ".bat", ".cmd", ".ps1", ".xml",
@@ -503,7 +503,7 @@ def encrypt_zip(plain: Path, out: Path, passphrase: str) -> None:
 
 def parse_args(argv: list[str] | None = None):
     ap = argparse.ArgumentParser(description="Build a sanitized portable zip of this pi harness.")
-    ap.add_argument("--out", default=str(REMOTE_DIR / "dist" / "olti-harness.zip"), help="zip path to write")
+    ap.add_argument("--out", default=str(REMOTE_DIR / "dist" / "appello-harness.zip"), help="zip path to write")
     ap.add_argument("--slim", action="store_true", help="skip npm/node_modules; restore runs npm ci")
     ap.add_argument("--all-skills", action="store_true", help="include every skill in ~/.agents/skills")
     ap.add_argument("--encrypt", action="store_true", help="encrypt the zip with AES-256 via 7-Zip")

@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
         root.addView(setup, lp);
 
         TextView hint = new TextView(this);
-        hint.setText("Enter the address of the PC running the pi-remote server\n(both devices on the same WiFi).\nExample: http://192.168.1.42:8420");
+        hint.setText("Enter the address of the PC running the Appello server\n(both devices on the same WiFi).\nExample: http://192.168.1.42:8420");
         hint.setTextSize(14);
         hint.setPadding(0, 0, 0, dp(16));
         setup.addView(hint);

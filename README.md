@@ -1,25 +1,25 @@
-# Olti Harness â€” Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
+# Appello Harness — Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
 
-[![Release](https://img.shields.io/github/v/release/Darktenebr01/olti-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/olti-harness/releases/latest)
+[![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
 [![Version](https://img.shields.io/badge/version-0.2.0-6f8ef7)](CHANGELOG.md)
-[![License](https://img.shields.io/github/license/Darktenebr01/olti-harness?color=6f8ef7)](LICENSE)
+[![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-14%20passing-2ea043)](tools/test_local_models.mjs)
 
-**Olti Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
+**Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted web and phone UI for your pi sessions. It bundles the pi runtime,
 local model discovery, multi-agent teamwork, background jobs that survive reloads, a goal loop
 that keeps the agent working, auto-continue after context compaction and a one-file Windows
 installer.
 
-**Website:** [darktenebr01.github.io/olti-harness](https://darktenebr01.github.io/olti-harness/) Â·
-**Download:** [latest release](https://github.com/Darktenebr01/olti-harness/releases/latest) Â·
+**Website:** [darktenebr01.github.io/appello-harness](https://darktenebr01.github.io/appello-harness/) ·
+**Download:** [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
-![Olti Harness web UI showing a coding chat that adds a /health endpoint, tool output, an ongoing goal bar and the local Ollama model selector](docs/ui-overview.png)
+![Appello Harness web UI showing a coding chat that adds a /health endpoint, tool output, an ongoing goal bar and the local Ollama model selector](docs/ui-overview.png)
 
-## Why Olti Harness
+## Why Appello Harness
 
 - **Self-hosted web UI for the pi coding agent.** The pi-remote bridge extension serves a single-file
   dark UI over SSE and `POST /cmd`, with streaming markdown, syntax-highlighted code blocks, tool
@@ -55,14 +55,14 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 | ![Model picker listing local Ollama models discovered from a running server](docs/models.png) | ![Agent teamwork toggle menu with Off and On options](docs/teamwork.png) |
 
 <p align="center">
-  <img src="docs/mobile.png" width="300" alt="Olti Harness phone layout with a chat, goal bar and composer">
+  <img src="docs/mobile.png" width="300" alt="Appello Harness phone layout with a chat, goal bar and composer">
 </p>
 
 ## Install on Windows
 
-Download **`OltiHarness-Setup-0.2.0.exe`** from the
-[latest release](https://github.com/Darktenebr01/olti-harness/releases/latest), or download
-`olti-harness.zip` and verify its `.sha256` sidecar. Then:
+Download **`AppelloHarness-Setup-0.2.0.exe`** from the
+[latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
+`appello-harness.zip` and verify its `.sha256` sidecar. Then:
 
 1. Run the setup exe. It embeds the sanitized payload, verifies every file against `manifest.json`
    (SHA-256), and copies:
@@ -79,7 +79,7 @@ Download **`OltiHarness-Setup-0.2.0.exe`** from the
 
 ### Install from the portable archive
 
-Unzip `olti-harness.zip` and run the restore script from the unzipped folder (the one containing
+Unzip `appello-harness.zip` and run the restore script from the unzipped folder (the one containing
 `manifest.json`):
 
 ```powershell
@@ -128,13 +128,13 @@ shows each step's model, duration and summary, and lets you clear finished runs.
 | Dynamic local model discovery (Ollama `refreshModels`) | `product/extensions/local-models.ts` |
 | Web UI (single file) | `web/index.html`, fallback bridge `server.mjs`, launcher `run.bat` |
 | Sanitized config shipped in the product | `product/config/` |
-| Skill for agents working on this project | `product/skills/olti-harness/SKILL.md` |
+| Skill for agents working on this project | `product/skills/appello-harness/SKILL.md` |
 | Sanitized portable zip builder and restore | `portable/export_harness.py`, `portable/restore_harness.py` |
-| Windows installer (PowerShell + compiled setup exe) | `installer/install.ps1`, `installer/OltiHarness.Installer.cs`, `installer/build-installer.ps1` |
+| Windows installer (PowerShell + compiled setup exe) | `installer/install.ps1`, `installer/AppelloHarness.Installer.cs`, `installer/build-installer.ps1` |
 | CI bootstrap (pinned pi runtime + extension packages) | `tools/ci-bootstrap-pi.ps1` |
 | Tests | `tools/test_local_models.mjs` |
 
-Olti Harness is a handful of extensions around the pi runtime:
+Appello Harness is a handful of extensions around the pi runtime:
 
 - **`pi-remote.ts`** serves `GET /` (the UI), `GET /events` (SSE), `POST /cmd` (JSON commands),
   `/sessions`, `/version`, `/files`, `/file`, `/upload-file` and more. It authenticates with one
@@ -142,13 +142,13 @@ Olti Harness is a handful of extensions around the pi runtime:
   replay buffer in a process-wide registry so reloading extensions adopts them instead of dropping
   them.
 - **`local-models.ts`** adds the `ollama` provider at runtime and enriches each model with
-  `num_ctx` â†’ context window plus reasoning/vision hints.
+  `num_ctx` → context window plus reasoning/vision hints.
 - **`auto-continue.ts`** listens for `session_before_compact` / `session_compact` and resumes the
   interrupted task only when compaction interrupted work in progress; manual `/compact` and
   `willRetry` are skipped.
-- **`web/index.html`** is the single-file UI: sessions drawer, resizable panels, Start panel
+- **`web/index.html`** is the single-file UI: sessions drawer, resizable panels, tools panel
   (workspace files, terminal, browser), goal bar, crew panel, jobs panel and model menu.
-- **`OltiHarness-Setup.exe`** embeds the portable zip built by `export_harness.py`, which strips
+- **`AppelloHarness-Setup.exe`** embeds the portable zip built by `export_harness.py`, which strips
   secrets, sessions, tokens and machine paths, replaces them with restore-time placeholders, scans
   the payload for secret patterns and writes a SHA-256 manifest.
 
@@ -165,9 +165,9 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 
 Outputs:
 
-- `dist/olti-harness.zip` (+ `.sha256`): sanitized portable archive with `manifest.json`,
+- `dist/appello-harness.zip` (+ `.sha256`): sanitized portable archive with `manifest.json`,
   `restore_harness.py`, `pi/agent`, `skills` and `remote`
-- `dist/OltiHarness-Setup-<version>.exe` (+ `.sha256`): single-file Windows installer with the
+- `dist/AppelloHarness-Setup-<version>.exe` (+ `.sha256`): single-file Windows installer with the
   archive embedded
 
 On GitHub, pushing a `v*` tag (or running the workflow manually) runs
@@ -196,7 +196,7 @@ SDK and APK outputs stay out of the repo.
 
 ## FAQ
 
-**What is Olti Harness?**
+**What is Appello Harness?**
 A Windows distribution of the pi coding agent with the pi-remote web and phone bridge, dynamic
 Ollama model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and a
 one-click installer.
@@ -209,7 +209,7 @@ Yes. The `local-models` extension registers the Ollama provider and queries `OLL
 refresh. No model ids are hardcoded.
 
 **How do I turn Agent teamwork on or off?**
-Model menu â†’ Agent teamwork â†’ Off or On. Off removes `npm:pi-crew` and `npm:pi-dev-team` from
+Model menu → Agent teamwork → Off or On. Off removes `npm:pi-crew` and `npm:pi-dev-team` from
 `settings.json` and reloads the runtime; On puts them back.
 
 **Do background jobs survive a reload?**

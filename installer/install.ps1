@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Installs the Olti Harness payload on this Windows machine.
+  Installs the Appello Harness payload on this Windows machine.
 
 .DESCRIPTION
   Verifies manifest.json hashes, copies the pi runtime + settings + extensions
@@ -10,7 +10,7 @@
   Node.js >= 22.19 (offers winget install), runs npm ci when node_modules was
   not shipped, adds the pi bin folder to the user PATH and creates shortcuts.
 
-  Runs from the extracted archive directly or is launched by OltiHarness-Setup.exe.
+  Runs from the extracted archive directly or is launched by AppelloHarness-Setup.exe.
 #>
 param(
   [string]$Source = $PSScriptRoot,
@@ -36,7 +36,7 @@ function LongPath([string]$p) {
 
 function Find-Payload([string]$root) {
   if (Test-Path (Join-Path $root "manifest.json")) { return (Resolve-Path $root).Path }
-  $nested = Join-Path $root "olti-harness"
+  $nested = Join-Path $root "appello-harness"
   if (Test-Path (Join-Path $nested "manifest.json")) { return (Resolve-Path $nested).Path }
   if (Test-Path (Join-Path $root "remote\installer\install.ps1")) {
     $parent = Split-Path $root -Parent
@@ -49,7 +49,7 @@ function Resolve-Source([string]$source) {
   $exeDir = Split-Path $MyInvocation.MyCommand.Path -Parent
   $candidates = @(
     $source,
-    (Join-Path $env:LOCALAPPDATA "OltiHarness\payload"),
+    (Join-Path $env:LOCALAPPDATA "AppelloHarness\payload"),
     (Join-Path $PSScriptRoot ".."),
     $PSScriptRoot
   )
@@ -70,7 +70,7 @@ $Payload = Resolve-Source $Source
 $manifest = Get-Content -Raw (Join-Path $Payload "manifest.json") | ConvertFrom-Json
 $Version = [string]$manifest.piVersion
 
-Say "Olti Harness installer (pi $Version, mode $($manifest.mode))"
+Say "Appello Harness installer (pi $Version, mode $($manifest.mode))"
 Say "payload: $Payload"
 Say "agent:   $AgentDir"
 Say "remote:  $RemoteDir"
@@ -233,14 +233,14 @@ if (Test-Path -LiteralPath $runBat) {
   $cmdExe = Join-Path $env:SystemRoot "System32\cmd.exe"
   $args_ = "/c ""$runBat"""
   $desktop = [Environment]::GetFolderPath("Desktop")
-  $startMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "Olti Harness"
+  $startMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "Appello Harness"
   New-Item -ItemType Directory -Force -Path $startMenu | Out-Null
-  New-Shortcut (Join-Path $desktop "Olti Harness.lnk") $cmdExe $args_ $RemoteDir ""
-  New-Shortcut (Join-Path $startMenu "Olti Harness.lnk") $cmdExe $args_ $RemoteDir ""
+  New-Shortcut (Join-Path $desktop "Appello Harness.lnk") $cmdExe $args_ $RemoteDir ""
+  New-Shortcut (Join-Path $startMenu "Appello Harness.lnk") $cmdExe $args_ $RemoteDir ""
   Say "  shortcuts created (Desktop, Start Menu)"
 }
 
-$uninstallDir = Join-Path $env:LOCALAPPDATA "OltiHarness"
+$uninstallDir = Join-Path $env:LOCALAPPDATA "AppelloHarness"
 New-Item -ItemType Directory -Force -Path $uninstallDir | Out-Null
 $uninstallSrc = Join-Path $RemoteDir "installer\uninstall.ps1"
 $uninstallDst = Join-Path $uninstallDir "uninstall.ps1"
@@ -253,12 +253,12 @@ $agentInfo = @{
   InstalledAt = (Get-Date).ToString("o")
 } | ConvertTo-Json
 [IO.File]::WriteAllText((Join-Path $uninstallDir "install.json"), $agentInfo, (New-Object Text.UTF8Encoding($false)))
-$regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OltiHarness"
+$regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AppelloHarness"
 New-Item -Path $regPath -Force | Out-Null
-Set-ItemProperty -Path $regPath -Name "DisplayName" -Value "Olti Harness"
+Set-ItemProperty -Path $regPath -Name "DisplayName" -Value "Appello Harness"
 Set-ItemProperty -Path $regPath -Name "DisplayVersion" -Value ([string]$manifest.piVersion)
 Set-ItemProperty -Path $regPath -Name "InstallLocation" -Value $RemoteDir
-Set-ItemProperty -Path $regPath -Name "Publisher" -Value "Olti Harness"
+Set-ItemProperty -Path $regPath -Name "Publisher" -Value "Appello Harness"
 if (Test-Path -LiteralPath $uninstallDst) {
   Set-ItemProperty -Path $regPath -Name "UninstallString" -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$uninstallDst`""
 } else {
@@ -275,9 +275,9 @@ if ((Test-Path -LiteralPath $launcher) -and (Get-Command node -ErrorAction Silen
 }
 
 Say ""
-Say "Olti Harness installed."
+Say "Appello Harness installed."
 Say "  1. open a NEW terminal (PATH changed) and run:  pi"
-Say "  2. or double-click the 'Olti Harness' shortcut (runs $runBat)"
+Say "  2. or double-click the 'Appello Harness' shortcut (runs $runBat)"
 Say "  3. login with /login when your provider needs a key"
 Say "  4. local models are discovered automatically from a running Ollama server (OLLAMA_HOST, default 127.0.0.1:11434)"
 exit 0

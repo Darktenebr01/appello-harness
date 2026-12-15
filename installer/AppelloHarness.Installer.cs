@@ -1,7 +1,7 @@
-// Olti Harness Windows installer bootstrap.
-// Single-file setup exe: the payload zip (olti-harness.zip) is embedded as a
+// Appello Harness Windows installer bootstrap.
+// Single-file setup exe: the payload zip (appello-harness.zip) is embedded as a
 // managed resource named "payload.zip", extracted to
-// %LOCALAPPDATA%\OltiHarness\payload and installed by the PowerShell installer
+// %LOCALAPPDATA%\AppelloHarness\payload and installed by the PowerShell installer
 // that travels inside the payload (remote\installer\install.ps1).
 //
 // Build with installer\build-installer.ps1 (uses the .NET Framework csc.exe).
@@ -14,7 +14,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Text;
 
-static class OltiHarnessInstaller
+static class AppelloHarnessInstaller
 {
     const string ResourceName = "payload.zip";
 
@@ -36,12 +36,12 @@ static class OltiHarnessInstaller
 
         try
         {
-            Console.WriteLine("Olti Harness Setup");
+            Console.WriteLine("Appello Harness Setup");
             Console.WriteLine("------------------");
 
             if (!silent && !uninstall)
             {
-                Console.Write("Install Olti Harness on this machine? [Y/n] ");
+                Console.Write("Install Appello Harness on this machine? [Y/n] ");
                 string answer = Console.ReadLine();
                 if (answer != null && answer.Trim().Length > 0 && !answer.Trim().ToLowerInvariant().StartsWith("y"))
                 {
@@ -50,7 +50,7 @@ static class OltiHarnessInstaller
                 }
             }
 
-            string payloadDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OltiHarness", "payload");
+            string payloadDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AppelloHarness", "payload");
             if (Directory.Exists(payloadDir)) Directory.Delete(payloadDir, true);
             Directory.CreateDirectory(payloadDir);
 
@@ -60,7 +60,7 @@ static class OltiHarnessInstaller
             if (uninstall)
             {
                 string unPs = Path.Combine(payloadDir, @"remote\installer\uninstall.ps1");
-                if (!File.Exists(unPs)) unPs = Path.Combine(payloadDir, @"olti-harness\remote\installer\uninstall.ps1");
+                if (!File.Exists(unPs)) unPs = Path.Combine(payloadDir, @"appello-harness\remote\installer\uninstall.ps1");
                 return RunPowerShell(unPs, "", silent);
             }
 
@@ -90,7 +90,7 @@ static class OltiHarnessInstaller
     static string FindPayloadRoot(string extractedDir)
     {
         if (File.Exists(Path.Combine(extractedDir, "manifest.json"))) return extractedDir;
-        string nested = Path.Combine(extractedDir, "olti-harness");
+        string nested = Path.Combine(extractedDir, "appello-harness");
         if (File.Exists(Path.Combine(nested, "manifest.json"))) return nested;
         return extractedDir;
     }
@@ -103,8 +103,8 @@ static class OltiHarnessInstaller
             if (res == null)
             {
                 // fallback for a dev build without the embedded payload
-                string beside = Path.Combine(Path.GetDirectoryName(asm.Location), "olti-harness.zip");
-                if (!File.Exists(beside)) throw new Exception("embedded payload.zip missing; place olti-harness.zip beside the exe");
+                string beside = Path.Combine(Path.GetDirectoryName(asm.Location), "appello-harness.zip");
+                if (!File.Exists(beside)) throw new Exception("embedded payload.zip missing; place appello-harness.zip beside the exe");
                 using (FileStream fs = File.OpenRead(beside))
                 {
                     ZipArchive zip = new ZipArchive(fs, ZipArchiveMode.Read);
@@ -154,7 +154,7 @@ static class OltiHarnessInstaller
 
     static void PrintHelp()
     {
-        Console.WriteLine("OltiHarness-Setup.exe [--silent] [--remote-dir <path>] [--no-node-install] [--uninstall]");
+        Console.WriteLine("AppelloHarness-Setup.exe [--silent] [--remote-dir <path>] [--no-node-install] [--uninstall]");
         Console.WriteLine("  Installs pi + pi-remote into %USERPROFILE%\\.pi\\agent and %USERPROFILE%\\pi-remote.");
     }
 }

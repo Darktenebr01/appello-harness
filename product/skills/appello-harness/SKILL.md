@@ -1,9 +1,9 @@
 ---
-name: olti-harness
-description: Orientation for Olti's custom pi harness — the pi-remote bridge extension, its web UI, the background-jobs / crew / goal panels, and the Agent teamwork switch (pi-crew + pi-dev-team). Use when editing `pi-remote.ts`, `web/index.html`, `auto-continue.ts`, when debugging the bridge, SSE, reload, background jobs, or the crew panel, or when the multi-agent packages are on/off.
+name: appello-harness
+description: Orientation for Appello's custom pi harness — the pi-remote bridge extension, its web UI, the background-jobs / crew / goal panels, and the Agent teamwork switch (pi-crew + pi-dev-team). Use when editing `pi-remote.ts`, `web/index.html`, `auto-continue.ts`, when debugging the bridge, SSE, reload, background jobs, or the crew panel, or when the multi-agent packages are on/off.
 ---
 
-# Olti Harness
+# Appello Harness
 
 Everything here runs inside one pi TUI process: a bridge extension serves a web UI, and the browser drives that same session.
 

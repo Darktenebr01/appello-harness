@@ -2,13 +2,14 @@
 
 ## 0.2.0
 
+- Rebranded to Appello: Appello Harness / Appello Remote wordmark, new Appello logo mark, redesigned quick-tools panel, Appello Android launcher icon and APK label.
 - Dynamic local model discovery: `product/extensions/local-models.ts` registers
   the Ollama provider with `refreshModels`; `models.json` ships empty and the
   bridge refreshes catalogs before listing models in the web UI.
 - Sanitized portable export (`portable/export_harness.py`) with secret scanning,
   path/username placeholders, manifest + SHA-256 sidecar, optional AES-256 zip.
 - Windows installer: PowerShell installer/uninstaller + single-file
-  `OltiHarness-Setup-<version>.exe` with embedded payload.
+  `AppelloHarness-Setup-<version>.exe` with embedded payload.
 - Git repository layout (README, LICENSE, VERSION, `.gitignore`, release workflow).
 - Release workflow bootstraps a pinned pi runtime (1.8.0) and the pinned
   extension packages (`tools/ci-bootstrap-pi.ps1`), so tags build the installer

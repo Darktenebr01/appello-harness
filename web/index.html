@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Olti Pi Remote Harness</title>
+<title>Appello Remote</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,77u/PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjODZhNGZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzhhNmJmNSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHJlY3QgeD0iMC41IiB5PSIwLjUiIHdpZHRoPSIzMSIgaGVpZ2h0PSIzMSIgcng9IjkuNSIgZmlsbD0idXJsKCNnKSIvPgogIDxwYXRoIGQ9Ik05LjkgMjIuOSAxNS4yIDkuOWEuODUuODUgMCAwIDEgMS42IDBsNS4zIDEzIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNMTIuNyAxOC4yaDYuNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPGNpcmNsZSBjeD0iMjMuMSIgY3k9IjkuNSIgcj0iMi4wNSIgZmlsbD0iI2ZmYmQ2ZSIvPgo8L3N2Zz4=">
 <style>
   :root {
     --bg: #131314; --side: #1b1b1c; --panel: #1a1a1b; --panel2: #202023;
@@ -21,8 +22,9 @@
   }
   /* ---------- shared atoms ---------- */
   .badge {
-    font-size: 9.5px; font-weight: 800; letter-spacing: .7px; text-transform: uppercase;
-    color: #131314; background: #d8d8dc; border-radius: 4px; padding: 2px 5px;
+    font-size: 9px; font-weight: 800; letter-spacing: .9px; text-transform: uppercase;
+    color: #b9c7ff; background: rgba(111,142,247,.13); border: 1px solid rgba(111,142,247,.34);
+    border-radius: 6px; padding: 2px 6px;
   }  .chev { color: #8e8f96; font-size: 10px; }
   /* ---------- main column (rounded panel) ---------- */
   #main {
@@ -31,7 +33,7 @@
     border: 1px solid #26262a; border-right: 0; border-radius: 14px 0 0 14px;
     container-type: inline-size;
   }
-  /* Start panel hidden → the chat panel closes on the right with rounded corners */
+  /* tools panel hidden → the chat panel closes on the right with rounded corners */
   body.right-hidden #main { border-right: 1px solid #26262a; border-radius: 14px; }
   @media (max-width: 1080px) {
     #main { border-right: 1px solid #26262a; border-radius: 14px; }
@@ -634,24 +636,26 @@
     body.sb-hidden #drawer { display: none; }
     #drawerBg { display: none; }
   }
-  .sbhead { display: flex; align-items: center; gap: 8px; padding: 4px 8px 14px; }
-  .sbhead strong { font-size: 17px; font-weight: 700; letter-spacing: -.2px; }
-  .sbhead .sbmark { width: 22px; height: 22px; flex: none; color: #e9e9ec; }
+  .sbhead { display: flex; align-items: center; gap: 10px; padding: 6px 8px 16px; }
+  .sbhead strong { font-size: 18px; font-weight: 800; letter-spacing: -.3px; }
+  .sbhead .sbmark { width: 27px; height: 27px; flex: none; filter: drop-shadow(0 4px 10px rgba(111,142,247,.28)); }
   #dnewsess {
     display: flex; align-items: center; justify-content: center; gap: 8px;
-    height: 40px; padding: 0 12px; border: 1px solid #444448; border-radius: 10px;
-    background: #2d2d31; color: #f2f2f5; font-weight: 600; font-size: 15px; cursor: pointer;
+    height: 40px; padding: 0 12px; border: 0; border-radius: 11px;
+    background: linear-gradient(135deg, #7f9bff 0%, #8d6ff3 100%);
+    color: #0f1020; font-weight: 700; font-size: 15px; cursor: pointer;
+    box-shadow: 0 8px 22px rgba(111,142,247,.22);
   }
-  #dnewsess:hover { background: #303034; filter: none; }
-  #dnewsess svg { width: 16px; height: 16px; color: #c9c9d0; }
-  .dmenu { display: flex; flex-direction: column; margin-top: 8px; }
+  #dnewsess:hover { filter: brightness(1.06); }
+  #dnewsess svg { width: 16px; height: 16px; color: #0f1020; }
+  .dmenu { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
   .dmenuitem {
     display: flex; align-items: center; gap: 11px; text-align: left;
     padding: 9px 10px; border: 0; background: none; border-radius: 8px;
-    color: #cfcfd6; font-size: 15px; cursor: pointer;
+    color: #cfcfd6; font-size: 14.5px; cursor: pointer;
   }
   .dmenuitem:hover { background: #26262a; color: #fff; filter: none; }
-  .dmenuitem svg { width: 16px; height: 16px; color: #a3a4ab; flex: none; }
+  .dmenuitem svg { width: 16px; height: 16px; color: #9db0ef; flex: none; }
   .dwshead {
     display: flex; justify-content: space-between; align-items: center;
     color: #b9bac1; font-size: 13.5px; font-weight: 500; padding: 16px 10px 6px;
@@ -693,40 +697,64 @@
   }
   #updbtn:hover { background: #26262a; filter: none; }
   #updbtn svg { width: 13px; height: 13px; }
-  /* ---------- right: Start panel ---------- */
+  /* ---------- right: quick tools panel ---------- */
   #right {
     flex: 1.42 1 0; min-width: 0; display: flex; flex-direction: column;
-    background: var(--panel); border-left: 1px solid #26262a; padding: 6px 0 10px;
+    background:
+      radial-gradient(520px 260px at 88% -8%, rgba(111,142,247,.14), transparent 65%),
+      radial-gradient(420px 240px at 0% 108%, rgba(141,111,243,.08), transparent 70%),
+      var(--panel);
+    border-left: 1px solid #26262a; padding: 6px 0 10px;
   }
   @media (max-width: 1080px) { #right { display: none; } #rightbtn { display: none; } }
   body.right-hidden #right { display: none; }
-  .rhead { display: flex; align-items: center; gap: 8px; padding: 8px 16px 10px 22px; color: #d7d7dc; font-size: 14px; }
-  .rhead > svg { width: 15px; height: 15px; color: #a3a4ab; flex: none; }
+  .rhead { display: flex; align-items: center; gap: 10px; padding: 10px 16px 8px 22px; color: #d7d7dc; }
+  .rheadmark { width: 24px; height: 24px; flex: none; filter: drop-shadow(0 4px 10px rgba(111,142,247,.25)); }
+  .rheadtitle { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .rheadtitle b { font-size: 14px; font-weight: 700; color: #f1f1f5; letter-spacing: .1px; }
+  .rheadtitle i { font-style: normal; font-size: 11px; color: #8e8f96; }
   .rheadbtns { margin-left: auto; display: flex; gap: 2px; }
   .rbtn { width: 28px; height: 28px; border-radius: 7px; border: 0; background: none; color: #9b9ca3; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
   .rbtn:hover { background: #232326; color: #e9e9ec; filter: none; }
   .rbtn svg { width: 15px; height: 15px; }
-  .rbody { flex: 1; overflow-y: auto; padding: 0 22px; display: flex; flex-direction: column; justify-content: safe center; align-items: center; }
-  .rwrap { width: 100%; max-width: 384px; padding-bottom: 60px; }
-  .rhero { display: flex; justify-content: center; padding: 0 0 42px; }
-  .rring { width: 46px; height: 46px; border-radius: 50%; border: 1px solid #35353a; background: #1c1c1e; color: #6f7076; display: inline-flex; align-items: center; justify-content: center; }
-  .rring svg { width: 20px; height: 20px; }
-  .rcard {
-    width: 100%; display: flex; align-items: center; gap: 14px; text-align: left;
-    background: var(--card); border: 1px solid #303033; border-radius: 12px;
-    padding: 14px 16px; margin-bottom: 10px; cursor: pointer; color: var(--fg);
+  .rbody { flex: 1; overflow-y: auto; padding: 26px 22px 0; display: flex; flex-direction: column; align-items: center; }
+  .rwrap { width: 100%; max-width: 480px; padding-bottom: 44px; }
+  .rhero { padding: 0 2px 20px; }
+  .rheroeyebrow {
+    display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: .12em;
+    text-transform: uppercase; color: #9db0ef; margin-bottom: 8px;
   }
-  .rcard:hover { background: #28282b; border-color: #3a3a40; filter: none; }
+  .rhero h3 { margin: 0 0 7px; font-size: 22px; line-height: 1.2; letter-spacing: -.02em; color: #f3f3f7; font-weight: 700; }
+  .rhero p { margin: 0; color: #9b9ca3; font-size: 13.5px; line-height: 1.55; max-width: 380px; }
+  .rgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .rcard {
+    position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 9px;
+    width: 100%; text-align: left; background: linear-gradient(165deg, #212226 0%, #1a1b1e 100%);
+    border: 1px solid #303137; border-radius: 14px; padding: 15px 15px 14px;
+    cursor: pointer; color: var(--fg); min-height: 128px;
+    transition: border-color .15s, transform .15s, background .15s;
+  }
+  .rcard:hover { background: linear-gradient(165deg, #25272e 0%, #1d1e22 100%); border-color: #4a5488; filter: none; transform: translateY(-1px); }
   .rcard:active { transform: none; }
-  .rcicon { width: 20px; height: 20px; flex: none; color: #b9bac1; display: inline-flex; align-items: center; justify-content: center; }
-  .rcicon svg { width: 19px; height: 19px; }
-  #cardFiles .rcicon { color: #d9a441; }
-  #cardTerm .rcicon, #cardBrowser .rcicon { color: #5b9cf5; }
-  .rctext { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .rctext b { font-weight: 600; font-size: 15px; color: #eaeaee; display: flex; align-items: center; gap: 5px; }
+  .rcicon {
+    width: 34px; height: 34px; flex: none; border-radius: 10px; display: inline-flex;
+    align-items: center; justify-content: center; color: #c7d2ff;
+    background: linear-gradient(150deg, rgba(111,142,247,.24), rgba(141,111,243,.14));
+    border: 1px solid rgba(111,142,247,.28);
+  }
+  .rcicon svg { width: 17px; height: 17px; }
+  #cardFiles .rcicon { color: #ffd08a; background: linear-gradient(150deg, rgba(255,179,102,.22), rgba(255,159,110,.10)); border-color: rgba(255,179,102,.28); }
+  #cardTerm .rcicon, #cardBrowser .rcicon { color: #c7d2ff; }
+  .rctext { display: flex; flex-direction: column; gap: 3px; min-width: 0; width: 100%; }
+  .rctext b { font-weight: 600; font-size: 14.5px; color: #f0f0f3; display: flex; align-items: center; gap: 5px; }
   .rctext b .rchev { color: #8b8c93; font-weight: 400; font-size: 11px; }
-  .rctext i { font-style: normal; font-size: 12.5px; color: #8b8c93; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rckbd { flex: none; color: #8b8c93; font-size: 12.5px; }
+  .rctext i { font-style: normal; font-size: 12.5px; color: #8b8c93; line-height: 1.45; }
+  .rckbd {
+    position: absolute; top: 13px; right: 12px; color: #8f90a0; font-size: 10.5px;
+    background: #121316; border: 1px solid #2c2d34; border-radius: 6px; padding: 2px 6px;
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .rfootnote { margin-top: 18px; color: #6f7079; font-size: 11.5px; padding-left: 2px; }
   #flist { display: flex; flex-direction: column; gap: 2px; max-height: 52vh; overflow-y: auto; margin: 0 0 10px; }
   #flist button {
     display: flex; align-items: center; gap: 9px; text-align: left; padding: 8px 10px;
@@ -813,7 +841,7 @@
   .rbody::-webkit-scrollbar-button, #chat::-webkit-scrollbar-button, #drawer::-webkit-scrollbar-button,
   textarea::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
   #modelpop { scrollbar-gutter: stable; }
-  /* anchored "More" menu (sidebar More / Start panel More tools) */
+  /* anchored "More" menu (sidebar More / tools panel More tools) */
   #menupop {
     position: fixed; z-index: 58; min-width: 232px; max-width: 300px;
     background: #232325; border: 1px solid #333338; border-radius: 12px;
@@ -1018,16 +1046,30 @@
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="apGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#86a4ff"/>
+      <stop offset="1" stop-color="#8a6bf5"/>
+    </linearGradient>
+  </defs>
+  <symbol id="apMark" viewBox="0 0 32 32">
+    <rect x="0.5" y="0.5" width="31" height="31" rx="9.5" fill="url(#apGrad)"/>
+    <path d="M9.9 22.9 15.2 9.9a.85.85 0 0 1 1.6 0l5.3 13" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12.7 18.2h6.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="23.1" cy="9.5" r="2.05" fill="#ffbd6e"/>
+  </symbol>
+</svg>
 <aside id="drawer">
   <div class="sbhead">
-    <svg class="sbmark" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="18.5" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="21" font-weight="700" fill="currentColor">&#960;</text></svg>
-    <strong>Olti Pi Remote</strong>
-    <span class="badge">Harness</span>
+    <svg class="sbmark" viewBox="0 0 32 32" aria-hidden="true"><use href="#apMark"/></svg>
+    <strong>Appello</strong>
+    <span class="badge">Remote</span>
   </div>
   <button id="dnewsess" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 5.2v5.6M5.2 8h5.6" stroke-linecap="round"/></svg>New Session</button>
   <div class="dmenu">
-    <button class="dmenuitem" data-d="plugins" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.7 4.2 4.2 1.7-4.2 1.7L8 13.6 6.3 9.4 2.1 7.7l4.2-1.7z"/></svg>Plugins</button>
-    <button class="dmenuitem" data-d="auto" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.4 1.6" stroke-linecap="round"/></svg>Automation tasks</button>
+    <button class="dmenuitem" data-d="plugins" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.7 4.2 4.2 1.7-4.2 1.7L8 13.6 6.3 9.4 2.1 7.7l4.2-1.7z"/></svg>Extensions</button>
+    <button class="dmenuitem" data-d="auto" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.4 1.6" stroke-linecap="round"/></svg>Automations</button>
     <button class="dmenuitem" data-d="more" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2.5" y="2.5" width="4.4" height="4.4" rx="1"/><rect x="9.1" y="2.5" width="4.4" height="4.4" rx="1"/><rect x="2.5" y="9.1" width="4.4" height="4.4" rx="1"/><path d="M11.3 9.1v4.4M9.1 11.3h4.4" stroke-linecap="round"/></svg>More</button>
   </div>
   <div class="dwshead"><span>Workspaces</span><span class="dwsicons">
@@ -1060,11 +1102,11 @@
     <button id="sessionsbtn" class="iconbtn" type="button" title="Collapse sidebar  (Ctrl + B)">&#9776;</button>
     <button id="filesbtn" class="iconbtn" type="button" title="Workspace files  (Ctrl + P)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v5.2c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg></button>
     <button id="morebtn" class="iconbtn" type="button" title="More">&#8943;</button>
-    <button id="rightbtn" class="iconbtn" type="button" title="Show the Start panel">&#9636;</button>
+    <button id="rightbtn" class="iconbtn" type="button" title="Show the tools panel">&#9636;</button>
   </div>
   <div id="morepop" hidden></div>
   <div id="emptyhero">
-    <div class="hrow"><svg class="hmark" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="18.5" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="21" font-weight="700" fill="currentColor">&#960;</text></svg><h2>Into the Unknown</h2><span class="hbadge">Preview</span></div>
+    <div class="hrow"><svg class="hmark" viewBox="0 0 32 32" aria-hidden="true"><use href="#apMark"/></svg><h2>What are we building?</h2><span class="hbadge">Appello</span></div>
   </div>
   <div id="chat">
     <div id="working"><span class="dots"><i></i><i></i><i></i></span> <span id="workingLabel">thinking&hellip;</span></div>
@@ -1119,36 +1161,43 @@
 <aside id="right">
   <div id="rzright" class="rz" title="Drag to resize"></div>
   <div class="rhead">
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M10.4 5.6L9 9l-3.4 1.4L7 7z" stroke-linejoin="round"/></svg>
-    <span>Start</span>
+    <svg class="rheadmark" viewBox="0 0 32 32" aria-hidden="true"><use href="#apMark"/></svg>
+    <div class="rheadtitle"><b>Appello</b><i>Workspace tools</i></div>
     <span class="rheadbtns">
       <button class="rbtn" id="rsplit" type="button" title="Split view"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2.2" y="3" width="11.6" height="10" rx="1.6"/><path d="M8 3v10"/></svg></button>
       <button class="rbtn" id="rexpand" type="button" title="Expand"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M6.4 2.6H2.6v3.8M9.6 2.6h3.8v3.8M6.4 13.4H2.6V9.6M9.6 13.4h3.8V9.6"/></svg></button>
-      <button class="rbtn" id="rclose" type="button" title="Hide Start panel"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2.2" y="3" width="11.6" height="10" rx="1.6"/><path d="M10 3v10"/></svg></button>
+      <button class="rbtn" id="rclose" type="button" title="Hide the tools panel"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2.2" y="3" width="11.6" height="10" rx="1.6"/><path d="M10 3v10"/></svg></button>
     </span>
   </div>
   <div class="rbody">
     <div class="rwrap">
-    <div class="rhero"><span class="rring"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M10.4 5.6L9 9l-3.4 1.4L7 7z" stroke-linejoin="round"/></svg></span></div>
-    <button class="rcard" id="cardFiles" type="button">
-      <span class="rcicon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v5.2c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg></span>
-      <span class="rctext"><b>Workspace files</b><i>Browse files in this session's workspace</i></span>
-      <span class="rckbd">Ctrl + P</span>
-    </button>
-    <button class="rcard" id="cardTerm" type="button">
-      <span class="rcicon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 5.4L6 8l-2.6 2.6M8.4 11h4.2"/></svg></span>
-      <span class="rctext"><b>New terminal<span class="rchev">&#9662;</span></b><i>Run commands in the Session workspace</i></span>
-      <span class="rckbd">Ctrl + `</span>
-    </button>
-    <button class="rcard" id="cardBrowser" type="button">
-      <span class="rcicon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 2 1.8 10 0 12M8 2c-1.8 2-1.8 10 0 12"/></svg></span>
-      <span class="rctext"><b>Browser</b><i>Browse web pages</i></span>
-      <span class="rckbd">Ctrl + T</span>
-    </button>
-    <button class="rcard" id="cardMore" type="button">
-      <span class="rcicon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2.5" y="2.5" width="4.4" height="4.4" rx="1"/><rect x="9.1" y="2.5" width="4.4" height="4.4" rx="1"/><rect x="2.5" y="9.1" width="4.4" height="4.4" rx="1"/><path d="M11.3 9.1v4.4M9.1 11.3h4.4" stroke-linecap="round"/></svg></span>
-      <span class="rctext"><b>More tools</b></span>
-    </button>
+      <div class="rhero">
+        <span class="rheroeyebrow">Quick actions</span>
+        <h3>Shape the session from one place</h3>
+        <p>Browse files, open a terminal or check a page while the agent keeps working.</p>
+      </div>
+      <div class="rgrid">
+        <button class="rcard" id="cardFiles" type="button">
+          <span class="rcicon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v5.2c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg></span>
+          <span class="rctext"><b>Workspace files</b><i>Browse files in this session's workspace</i></span>
+          <span class="rckbd">Ctrl + P</span>
+        </button>
+        <button class="rcard" id="cardTerm" type="button">
+          <span class="rcicon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 5.4L6 8l-2.6 2.6M8.4 11h4.2"/></svg></span>
+          <span class="rctext"><b>New terminal<span class="rchev">&#9662;</span></b><i>Run commands in the Session workspace</i></span>
+          <span class="rckbd">Ctrl + `</span>
+        </button>
+        <button class="rcard" id="cardBrowser" type="button">
+          <span class="rcicon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 2 1.8 10 0 12M8 2c-1.8 2-1.8 10 0 12"/></svg></span>
+          <span class="rctext"><b>Browser</b><i>Browse web pages</i></span>
+          <span class="rckbd">Ctrl + T</span>
+        </button>
+        <button class="rcard" id="cardMore" type="button">
+          <span class="rcicon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2.5" y="2.5" width="4.4" height="4.4" rx="1"/><rect x="9.1" y="2.5" width="4.4" height="4.4" rx="1"/><rect x="2.5" y="9.1" width="4.4" height="4.4" rx="1"/><path d="M11.3 9.1v4.4M9.1 11.3h4.4" stroke-linecap="round"/></svg></span>
+          <span class="rctext"><b>More tools</b><i>Settings, help and session utilities</i></span>
+        </button>
+      </div>
+      <div class="rfootnote">Shortcuts work anywhere outside the composer.</div>
     </div>
   </div>
 </aside>
@@ -3254,9 +3303,9 @@ function toggleSidebar() {
 }
 $("rightbtn").onclick = () => {
   document.body.classList.toggle("right-hidden");
-  $("rightbtn").title = document.body.classList.contains("right-hidden") ? "Show the Start panel" : "Hide the Start panel";
+  $("rightbtn").title = document.body.classList.contains("right-hidden") ? "Show the tools panel" : "Hide the tools panel";
 };
-$("rclose").onclick = () => { document.body.classList.add("right-hidden"); $("rightbtn").title = "Show the Start panel"; };
+$("rclose").onclick = () => { document.body.classList.add("right-hidden"); $("rightbtn").title = "Show the tools panel"; };
 $("rsplit").onclick = () => { document.body.classList.toggle("sb-hidden"); };
 $("rexpand").onclick = () => document.body.classList.toggle("right-hidden");
 $("updbtn").onclick = () => location.reload();
@@ -3700,7 +3749,7 @@ document.querySelectorAll(".dmenuitem").forEach((b) => {
 });
 function pluginsDialog() {
   askCmd("get_commands").then((d) => openDialog((card) => {
-    dlgHeader(card, "Plugins & commands");
+    dlgHeader(card, "Extensions & commands");
     const list = dlgList(card);
     const cmds = d?.commands || [];
     for (const c of cmds) dlgOpt(list, c.name, (c.source || "") + (c.description ? " \u00b7 " + c.description : ""), null);
@@ -3709,7 +3758,7 @@ function pluginsDialog() {
 }
 function automationDialog() {
   askCmd("get_commands").then((d) => openDialog((card) => {
-    dlgHeader(card, "Automation tasks");
+    dlgHeader(card, "Automations");
     const list = dlgList(card);
     const auto = (d?.commands || []).filter((c) => c.source === "extension");
     for (const c of auto) dlgOpt(list, c.name, c.description || "", null);
@@ -3797,7 +3846,7 @@ document.addEventListener("mousedown", (e) => {
 });
 addEventListener("resize", () => { if (menuPopOpen && menuPopAnchor) positionMenuPop(menuPopAnchor); });
 
-// ---------- Start panel: workspace files / terminal / browser / more ----------
+// ---------- tools panel: workspace files / terminal / browser / more ----------
 const FOLDER_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v5.2c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg>';
 const FILE_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M4 2.4h5l3 3v8.2H4z"/><path d="M9 2.4v3h3"/></svg>';
 
@@ -4042,7 +4091,7 @@ function feedbackDialog() {
   openDialog((card) => {
     dlgHeader(card, "Feedback");
     const p = document.createElement("p");
-    p.textContent = "Olti Pi Remote runs locally, so nothing is sent anywhere. Write your note and copy it wherever you report issues.";
+    p.textContent = "Appello Remote runs locally, so nothing is sent anywhere. Write your note and copy it wherever you report issues.";
     p.style.cssText = "color:var(--dim);font-size:12.5px;margin:0 0 10px";
     card.appendChild(p);
     const ta = document.createElement("textarea");
@@ -4310,7 +4359,7 @@ function memoryDialog() {
 $("cardBrowser").onclick = () => setBrowser(!browserOpen);
 $("cardMore").onclick = () => moreDialog($("cardMore"));
 $("chipWsBtn").onclick = () => openDrawer();
-// ---------- drag-resize the sidebar and the Start panel (desktop, remembered) ----------
+// ---------- drag-resize the sidebar and the tools panel (desktop, remembered) ----------
 (function panelResize() {
   const drawer = $("drawer"), right = $("right"), browser = $("browserpane");
   const isDesktop = () => matchMedia("(min-width: 768px)").matches;
@@ -4660,7 +4709,7 @@ function updateMeta(data) {
   metaEl.textContent = bits.join(" \u00b7 ");
   hdr.title = bits.join(" \u00b7 ");
   const pm = $("pillModel"), pt = $("pillThink");
-  pm.textContent = modelName || "Olti Pi Remote";
+  pm.textContent = modelName || "Appello Remote";
   pt.textContent = data.thinkingLevel
     ? EFFORT_OF(String(data.thinkingLevel)) || String(data.thinkingLevel).charAt(0).toUpperCase() + String(data.thinkingLevel).slice(1)
     : "";

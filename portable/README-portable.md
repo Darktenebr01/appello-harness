@@ -1,12 +1,12 @@
-# Olti Harness - portable bundle
+# Appello Harness - portable bundle
 
-This zip is a complete, sanitized snapshot of Olti's pi harness:
+This zip is a complete, sanitized snapshot of Appello's pi harness:
 
 | Part | Where it lands after restore |
 |---|---|
 | pi runtime 1.8.0 (`bin/`, `install/releases/1.8.0`, `themes/`) | `%USERPROFILE%\.pi\agent\` |
 | settings + extensions (`pi-remote.ts`, `auto-continue.ts`) + npm packages | `%USERPROFILE%\.pi\agent\` |
-| `olti-harness` skill | `%USERPROFILE%\.agents\skills\olti-harness\` |
+| `appello-harness` skill | `%USERPROFILE%\.agents\skills\appello-harness\` |
 | pi-remote project (web UI, bridge scripts, android source) | the folder you pass to `--remote-dir` |
 
 ## Requirements
@@ -17,8 +17,8 @@ This zip is a complete, sanitized snapshot of Olti's pi harness:
 
 ## Restore
 
-1. Verify the archive (optional): `certutil -hashfile olti-harness.zip SHA256` matches `olti-harness.zip.sha256`.
-2. Unzip it anywhere, e.g. `C:\Temp\olti-harness`.
+1. Verify the archive (optional): `certutil -hashfile appello-harness.zip SHA256` matches `appello-harness.zip.sha256`.
+2. Unzip it anywhere, e.g. `C:\Temp\appello-harness`.
 3. From the unzipped folder (the one that has `manifest.json`):
 
 ```powershell
@@ -41,7 +41,7 @@ Options: `--agent-dir` (default `%USERPROFILE%\.pi\agent`), `--force` (overwrite
 - `auth.json` content (shipped as `{}`), `pi-remote-token`, credentials files, keys, keystores, `.env*`.
 - Machine paths and the account name are replaced with placeholders and filled back in by
   `restore_harness.py`: `{{HOME_*}}`, `{{REMOTE_*}}`, `{{PI_ENV_*}}`, `{{USER}}`.
-- Skills other than `olti-harness` are left out unless the exporter was run with `--all-skills`.
+- Skills other than `appello-harness` are left out unless the exporter was run with `--all-skills`.
 - The build performs a secret scan (private keys, `sk-*`, `ghp_*`, `AIza*`, `xox*`, `AKIA*`, JWTs,
   known token literals) and refuses to write the zip on any hit.
 
@@ -50,7 +50,7 @@ Options: `--agent-dir` (default `%USERPROFILE%\.pi\agent`), `--force` (overwrite
 The exporter travels inside the bundle at `remote/portable/export_harness.py`:
 
 ```powershell
-python portable\export_harness.py              # full zip -> dist\olti-harness.zip
+python portable\export_harness.py              # full zip -> dist\appello-harness.zip
 python portable\export_harness.py --slim       # no npm\node_modules
 python portable\export_harness.py --encrypt    # AES-256 via 7-Zip (prompts for a passphrase)
 python portable\export_harness.py --dry-run    # report only
