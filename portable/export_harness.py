@@ -332,7 +332,7 @@ def collect_skills(c: Collector) -> None:
 
 
 REMOTE_FILES = ("README.md", "CHANGELOG.md", "run.bat", "server.mjs", ".gitignore")
-REMOTE_DIRS = ("web", "portable", "installer")
+REMOTE_DIRS = ("web", "portable", "installer", "examples")
 ANDROID_FILES = ("AndroidManifest.xml", "build.ps1", "setup-sdk.ps1")
 
 
@@ -340,7 +340,7 @@ def remote_keep(src: Path, root: Path) -> bool:
     rel = src.relative_to(root).as_posix()
     if src.suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".apk", ".idsig"):
         return False
-    if src.name.startswith("_") or src.name.startswith("start-"):
+    if src.name.startswith("_") or (src.name.startswith("start-") and root.name != "examples"):
         return False
     if rel.startswith("docs/") and not rel.endswith(".md"):
         return False

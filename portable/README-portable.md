@@ -8,6 +8,7 @@ This zip is a complete, sanitized snapshot of Appello's pi harness:
 | settings + extensions (`pi-remote.ts`, `auto-continue.ts`) + npm packages | `%USERPROFILE%\.pi\agent\` |
 | `appello-harness` skill | `%USERPROFILE%\.agents\skills\appello-harness\` |
 | pi-remote project (web UI, bridge scripts, android source) | the folder you pass to `--remote-dir` |
+| Qwen4 local setup example (`examples\qwen4-local`) | `<remote-dir>\examples\qwen4-local\` |
 
 ## Requirements
 
@@ -34,6 +35,16 @@ Options: `--agent-dir` (default `%USERPROFILE%\.pi\agent`), `--force` (overwrite
    provider needs a key - the archive carries an empty `auth.json` on purpose.
 6. Open the printed `pi-remote` URL. The bridge creates a fresh token in
    `%USERPROFILE%\.pi\agent\pi-remote-token` on first run.
+
+## Optional Qwen4 local model
+
+The restored remote folder includes `examples\qwen4-local`. Its `setup-qwen4.ps1` downloads
+the three OpenUncensored Qwen4-35B-A3B GGUF files from Hugging Face (about 38 GB), verifies
+their sizes and installs the tuned `start-llamacpp-qwen4-tuned.cmd` launcher plus `shim.js`
+into `%USERPROFILE%\.pi\agent\launchers`. Put a `llama.cpp` Windows build's
+`llama-server.exe` in `%USERPROFILE%\llamacpp` (or pass `-LlamaCppDir`), then start the
+launcher from **More -> Local Launchers**. See the README in that example folder for
+options and the tuned NCMOE/KV/MTP settings.
 
 ## What was stripped (safe to hand out)
 

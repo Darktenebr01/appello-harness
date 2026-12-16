@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- Added [`examples/qwen4-local`](examples/qwen4-local): a ready-made local setup for `OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF` with a resumable downloader for `Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`, `mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` and `mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`, the tuned `start-llamacpp-qwen4-tuned.cmd` launcher (NCMOE=8, q8_0 KV, 64K context, MTP drafts and vision) and the `shim.js` Ollama API bridge. `setup-qwen4.ps1` (or `setup-qwen4.cmd`) checks disk space, downloads with `hf` when available or resumable `curl.exe`, verifies the file sizes and installs the launcher and shim into `%USERPROFILE%\.pi\agent\launchers` for **More → Local Launchers**.
+- The portable archive now includes `remote/examples/qwen4-local`; README, the portable README and the website's Local models card point to the example.
+
 ## 1.3
 
 - Native **Appello Harness desktop app**: a self-contained WebView2 window that opens the pi-remote UI directly, or asks for a working folder, starts pi and waits for the bridge when it is not running. It reads the normal bridge token and sends external links to the default browser.

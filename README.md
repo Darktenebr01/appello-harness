@@ -1,13 +1,13 @@
 # Appello Harness — Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.3-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.1-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-14%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.3` now, `1.3.x` for small changes, `1.4` and above for major changes.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.3.1` now, `1.3.x` for small changes, `1.4` and above for major changes.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
@@ -78,7 +78,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.3.exe`** from the
+Download **`AppelloHarness-Setup-1.3.1.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. Then:
 
@@ -142,6 +142,26 @@ actually running. Pull or delete a model in Ollama and reopen the menu.
 
 Test: `node --experimental-strip-types tools/test_local_models.mjs` (offline, against a fake Ollama
 server; 14 checks).
+
+### Ready-made Qwen4-35B-A3B local setup
+
+[`examples/qwen4-local`](examples/qwen4-local) packages the local configuration used with
+[OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF](https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF):
+a one-command resumable downloader for the three GGUF files (`Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`,
+`mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` and `mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`), plus the
+tuned `start-llamacpp-qwen4-tuned.cmd` launcher and the `shim.js` Ollama API shim it needs.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File examples\qwen4-local\setup-qwen4.ps1
+```
+
+The script downloads about 38 GB with `hf` or `curl.exe` (resumable), verifies the file sizes and
+copies the launcher and shim into `%USERPROFILE%\.pi\agent\launchers` for **More → Local Launchers**.
+The portable restore also includes this folder at `<remote-dir>\examples\qwen4-local`.
+The launcher expects a Windows `llama.cpp` build with `llama-server.exe` in `%USERPROFILE%\llamacpp`
+(override with `-LlamaCppDir` or `LLAMACPP`). The defaults (NCMOE=8, q8_0 KV cache, 64K context,
+MTP drafts and vision) are tuned for a 24 GB NVIDIA card; see
+[`examples/qwen4-local/README.md`](examples/qwen4-local/README.md) for the knobs and manual commands.
 
 ## Agent teamwork
 
@@ -258,7 +278,8 @@ Yes. MIT licensed; the installer and portable zip are free downloads from the re
 
 **Does it work with local models and Ollama?**
 Yes. The `local-models` extension registers the Ollama provider and queries `OLLAMA_HOST` every
-refresh. No model ids are hardcoded.
+refresh. No model ids are hardcoded. A ready-made Qwen4-35B-A3B downloader and tuned `llama.cpp`
+launcher live in [`examples/qwen4-local`](examples/qwen4-local).
 
 **How do I turn Agent teamwork on or off?**
 Model menu → Agent teamwork → Off or On. Off removes `npm:pi-crew` and `npm:pi-dev-team` from
