@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3
+
+- Native **Appello Harness desktop app**: a self-contained WebView2 window that opens the pi-remote UI directly, or asks for a working folder, starts pi and waits for the bridge when it is not running. It reads the normal bridge token and sends external links to the default browser.
+- The Windows installer and portable archive now embed `desktop/AppelloHarness.exe`; Desktop and Start Menu shortcuts launch the desktop app, and the installer reports an error if the app is missing from the payload. The prebuilt single-file EXE is committed to the repository in compressed form.
+- **pi themes across the UI**: More → Theme applies any installed pi theme (system, light, dark and the crew palettes) to the whole desktop and web UI, while also switching the pi TUI theme and persisting the choice.
+- **Access modes and approval prompts**: the composer chip switches between **Read Only**, **Workspace Write** and **Full access**, with Allow/Deny prompts for commands and actions outside the current mode; the mode is saved with the session.
+- **To-dos panel** above the composer with collapse and close controls, plus collapsible sidebar workspace folders with persisted state.
+- **Local Launchers** for running custom `.cmd` and `.bat` files as background jobs.
+- The **Appello logo mark now forms the A** in the Appello wordmark in the sidebar and tools panel header.
+- Layout and polish: roomier, centered chat and tool output with aligned composer, queue, goal and To-dos bars; removed the Scoped models and Session tree entries from the More menu and slash commands; the Changelog dialog now loads the Appello Harness `CHANGELOG.md` from GitHub with a local fallback.
+- Website and docs refreshed: new screenshots for the desktop UI, updated logo and favicon, rebuilt Open Graph card, new feature sections, sanitized demo crew runs and updated README images.
+- Android WebView client attached as `AppelloHarness-1.3.apk` (debug-signed, Android 8.0+).
+
 ## 1.2
 
 - Settings dialog with **Account**, **General**, **Models** and **Agent presets** tabs. The Models tab lists configured providers, supports API keys and model management, and opens the local config files.
