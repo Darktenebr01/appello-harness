@@ -13,14 +13,17 @@
 
 ## What it does
 
-- Self-hosted desktop, web and phone UI for the pi coding agent (pi-remote extension): streaming chat, tool blocks, thinking, token usage, sessions drawer, collapsible workspace folders, resizable panels, tools panel, pi themes, Read Only / Workspace Write / Full access modes, a To-dos panel, Local Launchers, and a Settings dialog for API keys, custom model providers and model definitions.
-- Native desktop app included in the installer: a self-contained WebView2 window that opens the same UI, starts pi in a chosen folder when the bridge is not running, and receives the Desktop and Start Menu shortcuts.
+- Self-hosted desktop, web and phone UI for the pi coding agent (pi-remote extension): streaming chat, tool blocks, thinking, token usage, sessions drawer, collapsible workspace folders, resizable panels, pi themes, Read Only / Workspace Write / Full access modes, a To-dos panel, Local Launchers, and a Settings dialog for API keys, custom model providers and model definitions.
+- Embedded terminal and split workspace: cmd.exe, PowerShell and pi terminals with xterm.js, browser tabs, image tabs, side-by-side panes, draggable tabs, a resizable divider, a floating browser window and Quick Actions on the + button.
+- Native browser tabs in the desktop app: real WebView2 views for external sites with Back/Forward, reload, address/title sync, open-on-PC and a floating window; the browser/phone UI keeps a proxy fallback.
+- Native maximized desktop app included in the installer: starts the connected pi inside the harness in a hidden pseudo-console (no extra console window), automatically opens that same session as a pi terminal tab, and receives the Desktop and Start Menu shortcuts.
 - Live local model discovery: the local-models extension registers the Ollama provider with refreshModels and reads OLLAMA_HOST (default http://127.0.0.1:11434), so no model ids are hardcoded.
 - Agent teamwork: one switch in the model menu loads or unloads pi-crew and pi-dev-team from settings.json and reloads the extension runtime.
 - Background jobs: the Environment card lists detached commands with live output, status, age, expandable command/output, Copy/Stop, and survives extension reloads. The agent can start tracked jobs with the background_job tool.
 - Goal loop: the bridge queues follow-up turns until the goal is achieved, paused or the turn cap is reached.
 - Auto-continue: resumes a task interrupted by automatic context compaction or pi-crew's compaction guard.
-- Windows installer (AppelloHarness-Setup-1.3.5.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
+- GitHub update checks in Settings -> General (startup toggle and Check for updates now).
+- Windows installer (AppelloHarness-Setup-1.4.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
 - Qwen4-35B-A3B local setup example (examples/qwen4-local): a resumable downloader and tuned llama.cpp launcher and Ollama shim for OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, also included under remote/examples/qwen4-local in the portable archive.
 - Android WebView client and responsive 9:16 phone layout.
 

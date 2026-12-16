@@ -13,7 +13,7 @@
  * Env overrides: PI_REMOTE_PORT, PI_REMOTE_WEB
  */
 
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFile, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
@@ -21,12 +21,13 @@ import { readFile as readFileP, readdir as readdirP, rm as rmP, stat as statP, u
 import { basename, join, extname, dirname, isAbsolute, resolve, sep, relative } from "node:path";
 import { homedir, networkInterfaces, tmpdir } from "node:os";
 import { StringDecoder } from "node:string_decoder";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getMarkdownTheme, getShellConfig, SHELL_COMMAND_ENV_VAR } from "@earendil-works/pi-coding-agent";
 
 const PORT = Number(process.env.PI_REMOTE_PORT || 8420);
 const HOST = process.env.PI_REMOTE_HOST || "0.0.0.0";
+const HOST_TERMINAL_PORT = Number(process.env.APPELLO_HOST_TERMINAL_PORT || 0);
 // install-time placeholder: restore/install rewrites {{REMOTE_FWD}} to the
 // folder the pi-remote project was unpacked into.
 // In a source checkout or Pi package the extension sits under a package
@@ -36,6 +37,11 @@ const WEB_DIR = (() => {
   const packageWeb = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "web");
   if (existsSync(join(packageWeb, "index.html"))) return packageWeb;
   return "{{REMOTE_FWD}}/web";
+})();
+const TERMINAL_DIR = (() => {
+  const local = resolve(dirname(fileURLToPath(import.meta.url)), "..", "terminal");
+  if (existsSync(join(local, "terminal.mjs"))) return local;
+  return join(process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"), "terminal");
 })();
 const MODEL_REFRESH_TIMEOUT_MS = 4000;
 const REPLAY_BUFFER = 5000;
@@ -100,6 +106,12 @@ function readJsonObjectFile(path: string): { ok: boolean; data: any; error?: str
   }
 }
 
+function readHiddenProviderIds(): Set<string> {
+  const loaded = readJsonObjectFile(AGENT_MODELS);
+  if (!loaded.ok || !Array.isArray(loaded.data.appelloHiddenProviders)) return new Set<string>();
+  return new Set<string>(loaded.data.appelloHiddenProviders.map((id: any) => String(id)).filter(Boolean));
+}
+
 function writeJsonObjectFile(path: string, data: any): void {
   writeFileSync(path, JSON.stringify(data, null, 2) + "\n", "utf8");
 }
@@ -161,6 +173,7 @@ function modelRegistryFor(ctx: any): any {
 function modelSettingsSnapshot(ctx: any) {
   const modelsFile = readJsonObjectFile(AGENT_MODELS);
   const authFile = readJsonObjectFile(AGENT_AUTH);
+  const hiddenProviders = readHiddenProviderIds();
   const providersCfg = modelsFile.ok ? asRecord(modelsFile.data.providers) : {};
   const authData = authFile.ok ? asRecord(authFile.data) : {};
   const reg = modelRegistryFor(ctx);
@@ -202,6 +215,7 @@ function modelSettingsSnapshot(ctx: any) {
       baseUrl: cfg?.baseUrl ? String(cfg.baseUrl) : (models[0]?.baseUrl ? String(models[0].baseUrl) : ""),
       api: cfg?.api ? String(cfg.api) : (models[0]?.api ? String(models[0].api) : ""),
       hasConfigApiKey: !!cfg?.apiKey,
+      hidden: hiddenProviders.has(id),
       supportsApiKey: !!providerObj?.auth?.apiKey,
       supportsOAuth: !!providerObj?.auth?.oauth,
       modelCount: models.length,
@@ -1135,6 +1149,9 @@ export default function piRemote(pi: ExtensionAPI) {
     console.log(`pi-remote: http://localhost:${PORT}/  (phone: http://${addr}:${PORT}/)`);
   });
   pi.on("session_shutdown", (event: any) => {
+    // Embedded terminals are tied to this bridge instance; always release their
+    // pseudo-console processes, including across an extension reload.
+    killAllTerminals();
     // A reload swaps this extension instance in place: the background jobs
     // keep running and the next instance finds them in the shared registry.
     if (event && event.reason === "reload") return;
@@ -1857,7 +1874,8 @@ export default function piRemote(pi: ExtensionAPI) {
           }
           // Same rule as the TUI /model picker: only models whose provider has
           // working credentials ("Only showing models from configured providers").
-          const models = (ctx?.modelRegistry.getAvailable() ?? []).map((m) => {
+          const hiddenProviders = readHiddenProviderIds();
+          const models = (ctx?.modelRegistry.getAvailable() ?? []).filter((m: any) => !hiddenProviders.has(String(m?.provider ?? ""))).map((m) => {
             const provider = (m as any).provider;
             let providerName = provider;
             try { providerName = ctx?.modelRegistry.getProviderDisplayName(provider) || provider; } catch { /* older pi */ }
@@ -1988,6 +2006,11 @@ export default function piRemote(pi: ExtensionAPI) {
           if (Object.keys(nextCfg).length) modelsData.providers[providerId] = nextCfg;
           else delete modelsData.providers[providerId];
         }
+        if (Array.isArray(modelsData.appelloHiddenProviders)) {
+          const hidden = modelsData.appelloHiddenProviders.map((id: any) => String(id)).filter((id: string) => id && id !== providerId);
+          if (hidden.length) modelsData.appelloHiddenProviders = hidden;
+          else delete modelsData.appelloHiddenProviders;
+        }
         try {
           writeJsonObjectFile(AGENT_MODELS, modelsData);
           if (authChanged) writeJsonObjectFile(AGENT_AUTH, authData);
@@ -2006,17 +2029,27 @@ export default function piRemote(pi: ExtensionAPI) {
         if (!ctx) return respond(rec.type, { ok: false, error: "Bridge context is not ready yet." });
         const providerId = String(rec.providerId || "").trim();
         const modelsFile = readJsonObjectFile(AGENT_MODELS);
-        if (!modelsFile.ok) return respond(rec.type, { ok: false, error: "Cannot read models.json: " + modelsFile.error });
-        if (!modelsFile.data.providers || !modelsFile.data.providers[providerId]) {
-          return respond(rec.type, { ok: false, error: "Only a configured provider can be removed." });
-        }
-        delete modelsFile.data.providers[providerId];
-        try { writeJsonObjectFile(AGENT_MODELS, modelsFile.data); }
-        catch (e: any) { return respond(rec.type, { ok: false, error: String(e?.message ?? e) }); }
         const authFile = readJsonObjectFile(AGENT_AUTH);
-        if (authFile.ok && authFile.data[providerId]?.type === "api_key") {
-          delete authFile.data[providerId];
-          try { writeJsonObjectFile(AGENT_AUTH, authFile.data); } catch { /* best effort */ }
+        if (!modelsFile.ok) return respond(rec.type, { ok: false, error: "Cannot read models.json: " + modelsFile.error });
+        const hasModelsConfig = !!(modelsFile.data.providers && modelsFile.data.providers[providerId]);
+        const authEntry = authFile.ok ? authFile.data[providerId] : null;
+        const hasStoredApiKey = !!(authEntry && typeof authEntry === "object" && authEntry.type === "api_key");
+        const hidden = new Set<string>(
+          (Array.isArray(modelsFile.data.appelloHiddenProviders) ? modelsFile.data.appelloHiddenProviders : [])
+            .map((id: any) => String(id)).filter(Boolean),
+        );
+        hidden.add(providerId);
+        const nextModels = { ...modelsFile.data };
+        if (hasModelsConfig) delete nextModels.providers[providerId];
+        nextModels.appelloHiddenProviders = Array.from(hidden).sort();
+        try {
+          writeJsonObjectFile(AGENT_MODELS, nextModels);
+        } catch (e: any) { return respond(rec.type, { ok: false, error: String(e?.message ?? e) }); }
+        if (hasStoredApiKey) {
+          try {
+            delete authFile.data[providerId];
+            writeJsonObjectFile(AGENT_AUTH, authFile.data);
+          } catch { /* best effort */ }
         }
         void (async () => {
           await refreshModelRegistry(ctx);
@@ -2411,6 +2444,65 @@ export default function piRemote(pi: ExtensionAPI) {
     return process.cwd();
   }
 
+  let terminalService: any = null;
+  let terminalServicePromise: Promise<any> | null = null;
+  function getTerminalService(): Promise<any> {
+    if (terminalService) return Promise.resolve(terminalService);
+    if (!terminalServicePromise) {
+      terminalServicePromise = (async () => {
+        const file = join(TERMINAL_DIR, "terminal.mjs");
+        if (!existsSync(file)) throw new Error("Embedded terminal module missing: " + file);
+        const mod: any = await import(pathToFileURL(file).href);
+        terminalService = mod.createTerminalService({ webDir: WEB_DIR, getCwd: currentCwd });
+        return terminalService;
+      })();
+    }
+    return terminalServicePromise;
+  }
+  function killAllTerminals(): void {
+    if (!terminalService) return;
+    try { terminalService.killAll(); } catch { /* best effort */ }
+  }
+
+  // The desktop shell starts the connected pi inside host-pty.mjs, which
+  // serves that same TUI over a random loopback port. Proxy the stream through
+  // the authenticated bridge so the workspace terminal and left chat share one
+  // pi session.
+  function proxyHostTerminal(req: any, res: any, url: URL): Promise<void> {
+    return new Promise((resolve) => {
+      if (!HOST_TERMINAL_PORT) {
+        if (!res.headersSent) {
+          res.writeHead(404, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+          res.end(JSON.stringify({ ok: false, error: "host terminal is not running" }));
+        }
+        resolve();
+        return;
+      }
+      const upstreamPath = "/" + url.pathname.slice("/host-terminal/".length) + url.search;
+      const headers: Record<string, any> = { ...req.headers, authorization: "Bearer " + TOKEN };
+      delete headers.cookie;
+      const upstream = httpRequest(
+        { hostname: "127.0.0.1", port: HOST_TERMINAL_PORT, path: upstreamPath, method: req.method, headers },
+        (upRes) => {
+          if (!res.headersSent) res.writeHead(upRes.statusCode || 502, upRes.headers);
+          upRes.pipe(res);
+          upRes.on("end", () => resolve());
+          upRes.on("error", () => resolve());
+        },
+      );
+      upstream.on("error", () => {
+        if (!res.headersSent) {
+          res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+          res.end(JSON.stringify({ ok: false, error: "host terminal unavailable" }));
+        }
+        resolve();
+      });
+      req.on("aborted", () => { try { upstream.destroy(); } catch { /* ignore */ } });
+      res.on("close", () => { try { upstream.destroy(); } catch { /* ignore */ } resolve(); });
+      req.pipe(upstream);
+    });
+  }
+
   // ---------- pi-crew run state (the teamwork panel) ----------
   // pi-crew keeps every run under <cwd>/.pi/teams/state/runs/<runId>/:
   // manifest.json (run meta), tasks.json and agents.json. We only read them
@@ -2678,6 +2770,17 @@ export default function piRemote(pi: ExtensionAPI) {
           res.end(html);
         }
       });
+      return;
+    }
+
+    if (url.pathname.startsWith("/vendor/") || url.pathname.startsWith("/terminal/")) {
+      const terminals = await getTerminalService();
+      await terminals.handle(req, res, url);
+      return;
+    }
+
+    if (url.pathname.startsWith("/host-terminal/")) {
+      await proxyHostTerminal(req, res, url);
       return;
     }
 

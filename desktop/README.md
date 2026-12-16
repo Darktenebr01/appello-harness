@@ -6,11 +6,18 @@ Microsoft Edge WebView2, instead of opening a browser tab.
 ## Behavior
 
 - If the bridge is already running at `127.0.0.1:8420`, it opens the UI directly.
-- Otherwise it asks for a working folder, starts `pi` in a minimized console
-  window from that folder, waits for the bridge, then opens the UI.
+- Otherwise it asks for a working folder, starts `pi` inside a pseudo-console
+  owned by `host-pty.mjs` (no separate console window), waits for the bridge,
+  then opens the UI. The workspace automatically opens a **pi** tab showing
+  that same connected TUI, so the left chat and terminal share one session.
 - It reads the normal bridge token from `%USERPROFILE%\.pi\agent\pi-remote-token`.
 - Closing the window does not stop a pi process that is already running. A pi
-  started by this app stays in the minimized "Appello Harness Agent" console.
+  started by this app keeps running in the background without a console window.
+- Browser tabs use native WebView2 views overlaid on the workspace, so external
+  sites render normally; the browser/phone UI keeps a proxy fallback.
+- **Settings → General** shows "Check for updates when Appello opens" (on by
+  default) and "Check for updates now". The preference is stored in
+  `%LOCALAPPDATA%\AppelloHarness\settings.json`.
 - Only top-level links that open a new window are sent to the default browser.
 
 Environment overrides match the bridge: `PI_CODING_AGENT_DIR`, `PI_REMOTE_PORT`,

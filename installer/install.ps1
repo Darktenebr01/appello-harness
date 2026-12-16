@@ -282,6 +282,17 @@ if (Test-Path -LiteralPath $uninstallDst) {
 } else {
   Set-ItemProperty -Path $regPath -Name "UninstallString" -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$RemoteDir\installer\uninstall.ps1`""
 }
+$icon = if (Test-Path -LiteralPath $desktopExe) { "$desktopExe,0" } else { "" }
+if ($icon) { Set-ItemProperty -Path $regPath -Name "DisplayIcon" -Value $icon }
+
+$uninstallScript = if (Test-Path -LiteralPath $uninstallDst) { $uninstallDst } else { Join-Path $RemoteDir "installer\uninstall.ps1" }
+$uninstallArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$uninstallScript`""
+$powershellExe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+$startMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "Appello Harness"
+New-Item -ItemType Directory -Force -Path $startMenu | Out-Null
+New-Shortcut (Join-Path $startMenu "Uninstall Appello Harness.lnk") $powershellExe $uninstallArgs $RemoteDir $icon
+New-Shortcut (Join-Path $RemoteDir "Uninstall Appello Harness.lnk") $powershellExe $uninstallArgs $RemoteDir $icon
+Say "  uninstaller shortcuts created (Start Menu, main folder)"
 } else {
   Say "  skipping shortcuts and uninstaller entry (-SkipSystemChanges)"
 }

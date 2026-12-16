@@ -330,6 +330,12 @@ def collect_skills(c: Collector) -> None:
             continue
         c.add_tree(f"{PACKAGE_ROOT}/skills/{skill.name}", skill)
 
+def collect_terminal(c: Collector) -> None:
+    """Embedded terminal runtime: node-pty prebuilt binaries, terminal.mjs and host-pty.mjs."""
+    src = PRODUCT_DIR / "terminal"
+    if src.exists():
+        c.add_tree(f"{PACKAGE_ROOT}/pi/agent/terminal", src)
+
 
 REMOTE_FILES = ("README.md", "CHANGELOG.md", "run.bat", "server.mjs", ".gitignore")
 REMOTE_DIRS = ("web", "portable", "installer", "examples")
@@ -536,6 +542,7 @@ def main(argv: list[str] | None = None) -> int:
     collect_agent_config(collector)
     collect_agent_npm(collector)
     collect_skills(collector)
+    collect_terminal(collector)
     collect_remote(collector)
     collect_tooling(collector)
 

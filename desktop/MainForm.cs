@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -9,13 +10,27 @@ namespace AppelloHarness.Desktop;
 internal sealed class MainForm : Form
 {
     private readonly BridgeConfig _config;
+    private readonly DesktopSettings _settings;
     private readonly WebView2 _web = new();
     private readonly Label _status = new();
     private readonly string? _startingFolder;
+    private readonly Dictionary<string, NativeBrowserState> _nativeBrowsers = new();
+    private CoreWebView2Environment? _environment;
+
+    private sealed class NativeBrowserState
+    {
+        public WebView2 View { get; init; } = null!;
+        public Task InitTask { get; set; } = Task.CompletedTask;
+        public bool Ready;
+        public string? PendingUrl;
+        public bool WantsVisible;
+        public double Left, Top, Width, Height, ViewportWidth, ViewportHeight;
+    }
 
     public MainForm(BridgeConfig config, string? startingFolder)
     {
         _config = config;
+        _settings = DesktopSettings.Load();
         _startingFolder = startingFolder;
 
         Text = "Appello Harness";
@@ -32,6 +47,7 @@ internal sealed class MainForm : Form
         Height = 900;
         MinimumSize = new Size(900, 600);
         StartPosition = FormStartPosition.CenterScreen;
+        WindowState = FormWindowState.Maximized;
         BackColor = Color.FromArgb(18, 18, 20);
 
         _status.Dock = DockStyle.Fill;
@@ -50,9 +66,14 @@ internal sealed class MainForm : Form
         Controls.Add(_web);
         _status.BringToFront();
 
-        Shown += async (_, _) => await LoadBridgeAsync();
+        Shown += async (_, _) =>
+        {
+            if (_settings.CheckUpdatesOnStartup) _ = CheckForUpdatesAsync(false);
+            await LoadBridgeAsync();
+        };
         FormClosed += (_, _) =>
         {
+            CloseAllNativeBrowsers();
             try { _web.Dispose(); } catch { /* already disposed */ }
         };
     }
@@ -88,6 +109,256 @@ internal sealed class MainForm : Form
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
+    private async Task CheckForUpdatesAsync(bool manual)
+    {
+        var result = await UpdateChecker.CheckAsync();
+        if (IsDisposed) return;
+        if (result is null)
+        {
+            if (manual)
+            {
+                MessageBox.Show(
+                    this,
+                    "Could not check for updates from GitHub.\r\n\r\n" +
+                    "Check your internet connection and try again.",
+                    "Appello Harness",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            return;
+        }
+        if (result.IsNewer)
+        {
+            var answer = MessageBox.Show(
+                this,
+                "Appello Harness " + result.LatestVersion + " is available (you have " + AppInfo.Version + ").\r\n\r\n" +
+                "Open the GitHub release page to download it?",
+                "Update available",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Information);
+            if (answer == DialogResult.Yes) OpenInDefaultBrowser(result.ReleaseUrl);
+        }
+        else if (manual)
+        {
+            MessageBox.Show(
+                this,
+                "Appello Harness " + AppInfo.Version + " is up to date.",
+                "Appello Harness",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
+    }
+
+    private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return;
+            var type = JsonString(root, "type");
+            if (type == "host:hello")
+            {
+                PostToWeb(new
+                {
+                    type = "host:capabilities",
+                    desktop = true,
+                    nativeBrowser = true,
+                    version = AppInfo.Version,
+                    checkUpdatesOnStartup = _settings.CheckUpdatesOnStartup,
+                });
+                return;
+            }
+            if (type == "update:set-check-on-startup")
+            {
+                _settings.CheckUpdatesOnStartup = JsonBool(root, "enabled");
+                _settings.Save();
+                return;
+            }
+            if (type == "update:check-now")
+            {
+                _ = CheckForUpdatesAsync(true);
+                return;
+            }
+            if (type == "browser:layout")
+            {
+                ApplyNativeLayout(root);
+                return;
+            }
+            var id = JsonString(root, "id");
+            if (string.IsNullOrWhiteSpace(id)) return;
+            switch (type)
+            {
+                case "browser:navigate":
+                    _ = EnsureNativeBrowserAsync(id, JsonString(root, "url"));
+                    break;
+                case "browser:close":
+                    CloseNativeBrowser(id);
+                    break;
+                case "browser:back":
+                    if (_nativeBrowsers.TryGetValue(id, out var back) && back.Ready && back.View.CoreWebView2.CanGoBack)
+                    {
+                        back.View.CoreWebView2.GoBack();
+                    }
+                    break;
+                case "browser:forward":
+                    if (_nativeBrowsers.TryGetValue(id, out var forward) && forward.Ready && forward.View.CoreWebView2.CanGoForward)
+                    {
+                        forward.View.CoreWebView2.GoForward();
+                    }
+                    break;
+            }
+        }
+        catch
+        {
+            // Malformed or unexpected page messages must not break the shell.
+        }
+    }
+
+    private static string? JsonString(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static double JsonNumber(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number &&
+        value.TryGetDouble(out var number)
+            ? number
+            : 0;
+
+    private static bool JsonBool(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+
+    private void PostToWeb(object payload)
+    {
+        try
+        {
+            _web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(payload));
+        }
+        catch
+        {
+            // The main UI may be navigating or closing.
+        }
+    }
+
+    private async Task EnsureNativeBrowserAsync(string id, string? url)
+    {
+        if (_environment is null) return;
+        if (!_nativeBrowsers.TryGetValue(id, out var state))
+        {
+            var view = new WebView2 { Visible = false };
+            Controls.Add(view);
+            view.BringToFront();
+            state = new NativeBrowserState { View = view };
+            _nativeBrowsers[id] = state;
+            state.InitTask = InitializeNativeBrowserAsync(id, state);
+        }
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            if (state.Ready && state.View.CoreWebView2 is not null) state.View.CoreWebView2.Navigate(url);
+            else state.PendingUrl = url;
+        }
+        if (state.Ready) ApplyNativeBounds(state);
+        await state.InitTask;
+    }
+
+    private async Task InitializeNativeBrowserAsync(string id, NativeBrowserState state)
+    {
+        if (_environment is null) return;
+        try
+        {
+            await state.View.EnsureCoreWebView2Async(_environment);
+            var core = state.View.CoreWebView2;
+            state.Ready = true;
+            core.NewWindowRequested += (_, e) =>
+            {
+                e.Handled = true;
+                OpenInDefaultBrowser(e.Uri);
+            };
+            core.NavigationStarting += (_, e) =>
+            {
+                PostToWeb(new { type = "browser:navigated", id, url = e.Uri });
+            };
+            core.DocumentTitleChanged += (_, _) =>
+            {
+                PostToWeb(new { type = "browser:title", id, title = core.DocumentTitle ?? "" });
+            };
+            if (!string.IsNullOrWhiteSpace(state.PendingUrl))
+            {
+                var pending = state.PendingUrl!;
+                state.PendingUrl = null;
+                core.Navigate(pending);
+            }
+            ApplyNativeBounds(state);
+        }
+        catch
+        {
+            // Native browser startup failed (for example a missing WebView2
+            // runtime); the page-side proxy fallback still works.
+        }
+    }
+
+    private void ApplyNativeLayout(JsonElement root)
+    {
+        var vw = JsonNumber(root, "vw");
+        var vh = JsonNumber(root, "vh");
+        foreach (var state in _nativeBrowsers.Values) state.WantsVisible = false;
+        var seen = new HashSet<string>();
+        if (root.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in items.EnumerateArray())
+            {
+                var id = JsonString(item, "id");
+                if (string.IsNullOrWhiteSpace(id) || !_nativeBrowsers.TryGetValue(id, out var state)) continue;
+                seen.Add(id);
+                state.Left = JsonNumber(item, "x");
+                state.Top = JsonNumber(item, "y");
+                state.Width = JsonNumber(item, "width");
+                state.Height = JsonNumber(item, "height");
+                state.ViewportWidth = vw;
+                state.ViewportHeight = vh;
+                state.WantsVisible = JsonBool(item, "visible");
+                ApplyNativeBounds(state);
+            }
+        }
+        foreach (var pair in _nativeBrowsers)
+        {
+            if (!seen.Contains(pair.Key)) ApplyNativeBounds(pair.Value);
+        }
+    }
+
+    private void ApplyNativeBounds(NativeBrowserState state)
+    {
+        if (!state.Ready || !state.WantsVisible || !_web.Visible || _web.ClientSize.Width <= 0 || _web.ClientSize.Height <= 0 ||
+            state.Width <= 1 || state.Height <= 1 || state.ViewportWidth <= 0 || state.ViewportHeight <= 0)
+        {
+            state.View.Visible = false;
+            return;
+        }
+        var origin = PointToClient(_web.PointToScreen(Point.Empty));
+        var scaleX = _web.ClientSize.Width / state.ViewportWidth;
+        var scaleY = _web.ClientSize.Height / state.ViewportHeight;
+        state.View.Bounds = new Rectangle(
+            origin.X + (int)Math.Round(state.Left * scaleX),
+            origin.Y + (int)Math.Round(state.Top * scaleY),
+            Math.Max(1, (int)Math.Round(state.Width * scaleX)),
+            Math.Max(1, (int)Math.Round(state.Height * scaleY)));
+        state.View.Visible = true;
+        state.View.BringToFront();
+    }
+
+    private void CloseNativeBrowser(string id)
+    {
+        if (!_nativeBrowsers.Remove(id, out var state)) return;
+        try { Controls.Remove(state.View); } catch { /* ignore */ }
+        try { state.View.Dispose(); } catch { /* ignore */ }
+    }
+
+    private void CloseAllNativeBrowsers()
+    {
+        foreach (var id in _nativeBrowsers.Keys.ToArray()) CloseNativeBrowser(id);
+    }
+
     private async Task LoadBridgeAsync()
     {
         var deadline = DateTime.UtcNow.AddSeconds(75);
@@ -109,13 +380,20 @@ internal sealed class MainForm : Form
         _status.Text = "Loading interface...";
         try
         {
-            var userData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "AppelloHarness",
-                "WebView2");
+            var userData = Environment.GetEnvironmentVariable("APPELLO_WEBVIEW_DATA");
+            if (string.IsNullOrWhiteSpace(userData))
+            {
+                userData = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "AppelloHarness",
+                    "WebView2");
+            }
             Directory.CreateDirectory(userData);
             var environment = await CoreWebView2Environment.CreateAsync(null, userData);
             await _web.EnsureCoreWebView2Async(environment);
+            _environment = environment;
+            _web.CoreWebView2.WebMessageReceived += OnWebMessage;
+            _web.CoreWebView2.NavigationStarting += (_, _) => CloseAllNativeBrowsers();
 
             _web.CoreWebView2.NewWindowRequested += (_, e) =>
             {

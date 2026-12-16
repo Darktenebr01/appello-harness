@@ -1,19 +1,20 @@
 # Appello Harness — Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.3.5-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-14%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.3.5` now, `1.3.x` for small changes, `1.4` and above for major changes.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.4` now, `1.4.x` for small changes, `1.5` and above for major changes.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
-API and model-provider settings, local model discovery, pi themes, access modes, multi-agent teamwork, background jobs that survive reloads, To-dos, a goal loop
-that keeps the agent working, auto-continue after context compaction and a one-file Windows
-installer.
+API and model-provider settings, local model discovery, pi themes, access modes, multi-agent teamwork,
+background jobs that survive reloads, an embedded terminal and split workspace, native browser tabs,
+To-dos, a goal loop that keeps the agent working, auto-continue after context compaction and a
+one-file Windows installer.
 
 **Website:** [darktenebr01.github.io/appello-harness](https://darktenebr01.github.io/appello-harness/) ·
 **Live demo:** [Try the UI in your browser](https://darktenebr01.github.io/appello-harness/demo.html) ·
@@ -30,8 +31,14 @@ installer.
   appear in the pi TUI and tool calls stream back the other way. Replies sent while a turn is running
   can be queued above the composer and steered into the current run individually or all at once.
 - **Native desktop app included.** The installer ships the self-contained WebView2 desktop shell
-  (`desktop\AppelloHarness.exe`) and points the Desktop and Start Menu shortcuts at it. If the bridge
-  is not running it asks for a working folder, starts pi and waits for the UI.
+  (`desktop\AppelloHarness.exe`) and points the Desktop and Start Menu shortcuts at it. It opens
+  maximized, starts the connected pi inside the harness in a hidden pseudo-console when the bridge is
+  not running, and automatically opens that same session as a **pi** terminal tab. Browser tabs use
+  native WebView2 views so external sites render normally.
+- **Embedded terminal and split workspace.** Add cmd, PowerShell or pi terminals, browser tabs and image
+  tabs to the right-side workspace; split panes side by side, drag tabs between panes, resize the
+  divider, and open a browser in a floating window. The connected host pi TUI and the left chat share
+  one session.
 - **pi themes and access modes.** More → Theme applies any installed pi theme (light, dark and crew
   palettes) to the whole desktop and web UI. The composer chip switches between Read Only, Workspace
   Write and Full access, with Allow/Deny approval prompts for actions outside the current mode.
@@ -78,7 +85,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.3.5.exe`** from the
+Download **`AppelloHarness-Setup-1.4.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. The setup is a native Windows wizard with
 Next/Back pages, the Appello logo, a live progress log with download percentages and optional

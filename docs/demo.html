@@ -72,7 +72,7 @@
     font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis;
     box-shadow: 0 6px 20px var(--shadow-soft);
-    pointer-events: auto; cursor: grab; user-select: none; touch-action: none;
+    pointer-events: auto; cursor: default; user-select: none;
   }
   #usagePill:hover, #usagePill:focus-visible { border-color: var(--accent-dim); color: var(--t4); box-shadow: 0 6px 20px var(--shadow-soft), 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
   #usagePill.dragging { cursor: grabbing; border-color: var(--accent); box-shadow: 0 6px 20px var(--shadow-soft), 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent); }
@@ -183,6 +183,134 @@
   #bempty[hidden] { display: none; }
   @media (max-width: 900px) {
     #browserpane { position: fixed; inset: 0; z-index: 45; max-width: none; min-width: 0; border-left: 0; }
+  }
+  /* ---------- split workspace inside the tools panel ---------- */
+  #termworkspace { display: none; flex: 1; min-height: 0; flex-direction: column; padding: 0; }
+  #right.term-mode .rbody { display: none; }
+  #right.term-mode .rhead { display: none; }
+  #right.term-mode #termworkspace { display: flex; }
+  #wsplit { flex: 1; min-height: 0; display: flex; min-width: 0; }
+  .wspane { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--s0); }
+  .wsdivider { flex: none; width: 6px; cursor: col-resize; position: relative; background: var(--s0); }
+  .wsdivider::after {
+    content: ""; position: absolute; left: 2px; top: 10px; bottom: 10px; width: 2px;
+    border-radius: 2px; background: var(--s3);
+  }
+  .wsdivider:hover::after, .wsdivider.active::after { background: var(--accent-dim); }
+  .wstabbar { display: flex; align-items: center; gap: 6px; padding: 10px 10px 8px; flex: none; min-width: 0; }
+  .wstabs { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .wstabs::-webkit-scrollbar { display: none; }
+  .wstab {
+    display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; max-width: 200px;
+    border: 1px solid transparent; border-radius: 10px; padding: 6px 8px 6px 10px;
+    color: var(--t1); background: transparent; cursor: pointer; font-size: 12.5px; user-select: none;
+  }
+  .wstab:hover { background: var(--s3); color: var(--t3); }
+  .wstab.active { background: var(--s3); border-color: var(--s5); color: var(--t5); }
+  .wstab.dragging { opacity: .45; }
+  .wstab-icon { display: inline-flex; width: 14px; height: 14px; flex: none; color: var(--t1); }
+  .wstab-icon svg { width: 14px; height: 14px; }
+  .wstab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wstab-x {
+    width: 18px; height: 18px; border: 0; border-radius: 5px; background: none;
+    color: var(--t1); font-size: 12px; cursor: pointer; padding: 0; flex: none; line-height: 1;
+  }
+  .wstab-x:hover { background: var(--s5); color: var(--t6); filter: none; }
+  .wsplus {
+    width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--s5); background: var(--s2);
+    color: var(--t3); font-size: 17px; line-height: 1; cursor: pointer; flex: none;
+  }
+  .wsplus:hover { background: var(--s4); color: var(--t6); filter: none; }
+  .wscontent { flex: 1; min-height: 0; position: relative; background: var(--s0); border-top: 1px solid var(--s3); overflow: hidden; }
+  .wsview { position: absolute; inset: 0; display: none; }
+  .wsview.active { display: block; }
+  .wsview.term { padding: 8px 8px 6px; }
+  .wsview.term .xterm { height: 100%; }
+  .wsview.term .xterm-viewport { background-color: transparent !important; }
+  .wsview.browser { flex-direction: column; }
+  .wsview.browser.active { display: flex; }
+  .bsbar { display: flex; align-items: center; gap: 6px; padding: 8px 10px 6px; flex: none; }
+  .bsform { display: flex; flex: 1; min-width: 0; gap: 6px; }
+  .bsinput {
+    flex: 1; min-width: 0; background: var(--s2); border: 1px solid var(--s5); border-radius: 8px;
+    color: var(--t5); padding: 6px 10px; font-size: 12.5px; outline: none;
+  }
+  .bsinput:focus { border-color: var(--s7); }
+  .bsbtn { padding: 6px 12px; border-radius: 8px; font-size: 12.5px; flex: none; }
+  .bsicon {
+    width: 28px; height: 28px; padding: 0; border-radius: 7px; border: 0; background: none;
+    color: var(--t2); font-size: 15px; cursor: pointer; flex: none;
+  }
+  .bsicon:hover { background: var(--s3); color: var(--t5); filter: none; }
+  .bspage { flex: 1; min-height: 0; position: relative; background: #fff; }
+  .bspage iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+  .bspage iframe[hidden] { display: none; }
+  .bnative { position: absolute; inset: 0; }
+  .bsempty {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 24px; color: var(--t1); background: var(--s0); font-size: 13px; text-align: center;
+  }
+  .bsempty[hidden] { display: none; }
+  .wsview.image { align-items: center; justify-content: center; overflow: auto; padding: 10px; }
+  .wsview.image.active { display: flex; }
+  .wsview.image img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .quickoverlay {
+    position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; gap: 14px;
+    padding: 16px; background: var(--s0); overflow: auto;
+  }
+  .quickoverlay[hidden] { display: none; }
+  .quickhead { display: flex; align-items: center; gap: 8px; flex: none; }
+  .quickhead h3 { flex: 1; margin: 0; font-size: 16px; color: var(--t5); font-weight: 600; }
+  .quickclose {
+    width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: none;
+    color: var(--t2); font-size: 14px; cursor: pointer; flex: none;
+  }
+  .quickclose:hover { background: var(--s4); color: var(--t6); filter: none; }
+  .quickgrid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .wsempty {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 24px; color: var(--t1); font-size: 13px; text-align: center; line-height: 1.6;
+  }
+  .wsempty[hidden] { display: none; }
+  .wsdropzones {
+    position: absolute; inset: 0; display: none; z-index: 4; gap: 8px; padding: 10px;
+    box-sizing: border-box; background: rgba(19, 19, 20, .62);
+  }
+  .wspane.dragging-tab .wsdropzones { display: flex; }
+  .wsdropzones .wsdz {
+    flex: 1; min-width: 0; border: 1px dashed var(--s7); border-radius: 12px; background: var(--s1);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    color: var(--t1); font-size: 12.5px; cursor: pointer; text-align: center;
+  }
+  .wsdropzones .wsdz:hover, .wsdropzones .wsdz.over {
+    border-color: var(--accent); color: var(--t4); background: var(--accent-bg);
+  }
+  .wsdropzones .wsdz svg { width: 18px; height: 18px; opacity: .8; }
+  .browserfloat {
+    position: fixed; z-index: 70; width: min(760px, 86vw); height: min(540px, 74vh);
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    display: flex; flex-direction: column; background: var(--panel);
+    border: 1px solid var(--s5); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden;
+  }
+  .bfhead {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    border-bottom: 1px solid var(--s3); cursor: move; user-select: none; flex: none;
+  }
+  .bfhead b { flex: 1; font-size: 12.5px; font-weight: 600; color: var(--t4); }
+  .bfclose {
+    width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px;
+    background: none; color: var(--t2); font-size: 13px; cursor: pointer; flex: none;
+  }
+  .bfclose:hover { background: var(--s5); color: var(--t6); filter: none; }
+  .browserfloat .bspage { flex: 1; min-height: 0; }
+  body.file-dragging .wsview.browser iframe { pointer-events: none; }
+  .wspane.filedrag .wscontent { outline: 1px dashed var(--accent); outline-offset: -4px; }
+  @media (max-width: 1080px) {
+    body.term-open #right {
+      display: flex; position: fixed; inset: 0; z-index: 50; width: auto; max-width: none; min-width: 0;
+      border-left: 0; border-radius: 0;
+    }
+    body.term-open #rzright { display: none; }
   }
   #delsessbtn {
     display: inline-flex; align-items: center; gap: 8px; flex: none;
@@ -842,7 +970,7 @@
   #updbtn svg { width: 13px; height: 13px; }
   /* ---------- right: quick tools panel ---------- */
   #right {
-    flex: 1.42 1 0; min-width: 0; display: flex; flex-direction: column;
+    flex: 0 0 auto; width: clamp(300px, 26vw, 440px); min-width: 0; display: flex; flex-direction: column;
     background: var(--panel);
     border-left: 1px solid var(--s3); padding: 0 0 10px;
   }
@@ -1044,6 +1172,14 @@
   .st-btn:disabled { opacity: .55; cursor: default; }
   .st-error { color: var(--red-pale); background: var(--red-bg); border: 1px solid var(--red-border); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; }
   .st-info { color: var(--t2); font-size: 12.5px; line-height: 1.55; background: var(--s2); border: 1px solid var(--s4); border-radius: 10px; padding: 12px 14px; }
+  .st-update { display: flex; flex-direction: column; gap: 10px; }
+  .st-update-row { display: flex; align-items: center; gap: 9px; color: var(--t4); font-size: 13px; cursor: pointer; }
+  #dialog .st-update input[type="checkbox"] {
+    width: 16px !important; height: 16px !important; min-width: 16px; margin: 0; padding: 0 !important;
+    border: 0; flex: none; accent-color: var(--accent);
+  }
+  .st-update-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .st-update-foot .st-btn { padding: 6px 12px; font-size: 12px; }
   .st-adv { border: 1px solid var(--s5); border-radius: 10px; padding: 10px 12px; background: var(--s1); }
   .st-adv summary { cursor: pointer; color: var(--t3); font-size: 12.5px; }
   .st-advbody { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
@@ -1643,6 +1779,7 @@
       <div class="rfootnote">Shortcuts work anywhere outside the composer.</div>
     </div>
   </div>
+  <div id="termworkspace"><div id="wsplit"></div></div>
 </aside>
 <aside id="browserpane" hidden>
   <div id="rzbrowser" class="rz" title="Drag to resize"></div>
@@ -1670,8 +1807,9 @@
  * simulation, so the page runs on static GitHub Pages with no server. */
 (function () {
   "use strict";
+  window.__APPELLO_DEMO__ = true;
 
-  const VERSION = "appello-demo-1.3.5";
+  const VERSION = "appello-demo-1.4";
   const NOW = Date.now();
   const AGENT_DIR = "C:\\Users\\demo\\.pi\\agent";
   const WORKSPACE_PATH = "C:\\Users\\demo\\projects\\health-api";
@@ -2089,6 +2227,7 @@
       baseUrl: p.baseUrl || "",
       api: p.api || "",
       hasConfigApiKey: p.storedAuth === "api_key",
+      hidden: !!p.hidden,
       supportsApiKey: p.supportsApiKey !== false,
       supportsOAuth: !!p.supportsOAuth,
       modelCount: effectiveModels(p).length,
@@ -2114,6 +2253,7 @@
   function availableModels() {
     const out = [];
     for (const p of providers) {
+      if (p.hidden) continue;
       if (!providerConfigured(p)) continue;
       for (const m of effectiveModels(p)) {
         out.push({
@@ -2187,6 +2327,7 @@
       };
       providers.push(p);
     }
+    p.hidden = false;
     if (custom) {
       p.custom = true;
       p.name = String(rec.name || "").trim() || p.name || id;
@@ -2223,9 +2364,12 @@
   }
   function deleteProvider(rec) {
     const id = String(rec.providerId || "").trim();
-    const i = providers.findIndex((p) => p.id === id && p.custom);
-    if (i < 0) { respondLater("delete_provider", { ok: false, error: "Only a custom provider can be removed." }); return; }
-    providers.splice(i, 1);
+    const p = providerById(id);
+    if (!p) { respondLater("delete_provider", { ok: false, error: "Unknown provider." }); return; }
+    p.storedAuth = "";
+    p.configModels = [];
+    p.custom = false;
+    p.hidden = true;
     respondLater("delete_provider", { ok: true, providerId: id }, 220);
     setTimeout(() => broadcast({ type: "model_settings_changed" }), 220);
   }
@@ -2485,7 +2629,7 @@
       case "get_commands": return respond("get_commands", { commands: demoCommands });
       case "get_skills": return respond("get_skills", { skills: [], roots: [], at: Date.now(), cwd: WORKSPACE_PATH });
       case "get_memory": return respond("get_memory", { files: [], searched: [], at: Date.now(), cwd: WORKSPACE_PATH });
-      case "get_changelog": return respond("get_changelog", { text: "# Changelog\n\n## 1.3.5\n\n- Fixed the installer crash that showed `Split-Path : Cannot bind argument to parameter 'Path' because it is null` and exited with code 1 before copying any files. The stale `$MyInvocation.MyCommand.Path` call was removed from `installer\\install.ps1`.\n- Added a live download percentage beside the installer progress bar. Optional Qwen4/llama.cpp downloads now stream percentage updates and show `0%` / progress / `100%` while they run; the setup script uses `-ReportProgress` for a direct HTTP downloader with resume support.\n- Added `-SkipSystemChanges` to `install.ps1` for safe temporary-directory testing without touching PATH, shortcuts or the Windows uninstall entry.\n- Kept the 1.3.4 Windows setup wizard, logo, optional-download picker and fixed `install.ps1` behavior.\n\n## 1.3.4\n\n- Replaced the console bootstrap with a native Windows setup wizard (WinForms, no console window). It has the Appello logo and icon, Welcome -> Options -> Optional downloads -> Progress -> Finish pages, Next/Back/Cancel buttons, a live install log, and a Launch Appello Harness checkbox.\n- The optional downloads page offers tick boxes for the Qwen4-35B-A3B GGUF files (about 38 GB), the llama.cpp Windows x64 runtime, and the tuned launcher plus Ollama shim. The chosen items run through `examples\\qwen4-local\\setup-qwen4.ps1` after the core install, and a failure leaves the core installation intact and shows the log.\n- Installer options include a custom pi-remote folder and an automatic Node.js install check. The setup manifest requests `asInvoker` and uses the bundled Appello icon/logo; the compiler stamps the file/product version.\n- `setup-qwen4.ps1` accepts `-NoProgress` so installer-driven downloads keep the log readable.\n\n## 1.3.3\n\n- The Qwen4 setup script now acquires `llama.cpp` automatically when `llama-server.exe` is missing. It selects a Windows x64 build from `ggml-org/llama.cpp` releases: CUDA 12.4 when an NVIDIA GPU is detected, Vulkan for other GPUs and CPU otherwise, extracting the matching CUDA runtime DLL archive for CUDA builds.\n- Added `-LlamaCppBackend` (`auto`, `cuda12`, `cuda13`, `vulkan`, `cpu`), `-LlamaCppTag` (pin a release such as `b13360`), `-SkipLlamaCpp` and `-ForceLlamaCpp` options. Existing `llama-server.exe` builds are reused by default.\n- Updated the main README, example README, portable README and website Local models card with the automatic llama.cpp setup and its options.\n\n## 1.3.2\n\n- Fixed the Qwen4 example packaging: `start-llamacpp-qwen4-tuned.cmd` was covered by the repository's `start-*.cmd` ignore rule, so it was missing from the v1.3.1 tag and portable archive. The launcher is now unignored for `examples/qwen4-local` and is included in the repo, npm package and portable archive.\n\n## 1.3.1\n\n- Added [`examples/qwen4-local`](examples/qwen4-local): a ready-made local setup for `OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF` with a resumable downloader for `Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`, `mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` and `mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`, the tuned `start-llamacpp-qwen4-tuned.cmd` launcher (NCMOE=8, q8_0 KV, 64K context, MTP drafts and vision) and the `shim.js` Ollama API bridge. `setup-qwen4.ps1` (or `setup-qwen4.cmd`) checks disk space, downloads with `hf` when available or resumable `curl.exe`, verifies the file sizes and installs the launcher and shim into `%USERPROFILE%\\.pi\\agent\\launchers` for **More → Local Launchers**.\n- The portable archive now includes `remote/examples/qwen4-local`; README, the portable README and the website's Local models card point to the example.\n\n## 1.3\n\n- Native **Appello Harness desktop app**: a self-contained WebView2 window that opens the pi-remote UI directly, or asks for a working folder, starts pi and waits for the bridge when it is not running. It reads the normal bridge token and sends external links to the default browser.\n- The Windows installer and portable archive now embed `desktop/AppelloHarness.exe`; Desktop and Start Menu shortcuts launch the desktop app, and the installer reports an error if the app is missing from the payload. The prebuilt single-file EXE is committed to the repository in compressed form.\n- **pi themes across the UI**: More → Theme applies any installed pi theme (system, light, dark and the crew palettes) to the whole desktop and web UI, while also switching the pi TUI theme and persisting the choice.\n- **Access modes and approval prompts**: the composer chip switches between **Read Only**, **Workspace Write** and **Full access**, with Allow/Deny prompts for commands and actions outside the current mode; the mode is saved with the session.\n- **To-dos panel** above the composer with collapse and close controls, plus collapsible sidebar workspace folders with persisted state.\n- **Local Launchers** for running custom `.cmd` and `.bat` files as background jobs.\n- The **Appello logo mark now forms the A** in the Appello wordmark in the sidebar and tools panel header.\n- Layout and polish: roomier, centered chat and tool output with aligned composer, queue, goal and To-dos bars; removed the Scoped models and Session tree entries from the More menu and slash commands; the Changelog dialog now loads the Appello Harness `CHANGELOG.md` from GitHub with a local fallback.\n- Website and docs refreshed: new screenshots for the desktop UI, updated logo and favicon, rebuilt Open Graph card, new feature sections, sanitized demo crew runs and updated README images.\n- Android WebView client attached as `AppelloHarness-1.3.apk` (debug-signed, Android 8.0+).\n\n## 1.2\n\n- Settings dialog with **Account**, **General**, **Models** and **Agent presets** tabs. The Models tab lists configured providers, supports API keys and model management, and opens the local config files.\n- Add model provider wizard: third-party providers from the pi catalog, or a **Custom model API** with provider ID, display name, OpenAI Chat Completions / OpenAI Responses / Anthropic Messages / Gemini API protocol, base URL, API key, and model definitions (context window, max output tokens, Text/Image inputs, reasoning levels).\n- Model-provider actions: add/edit providers, set or clear API keys, fetch available models from the endpoint, and delete custom providers. Provider changes refresh the live model registry without restarting pi, and `models.json`/`auth.json` preserve unrelated fields and handle UTF-8 BOMs.\n- Redesigned background jobs as the **Environment** card: workspace name/path, collapsible Background jobs count, single status-sorted list with running/success/failed icons, relative ages, and expandable command/output panels with Copy and Stop. The right tools panel and the jobs popover share the same card, and the card stays in sync with the current workspace.\n- New **`background_job`** tool so the agent can start long-running shell commands that appear in the Environment card and keep running after the turn. Agent-started jobs run with pi's configured Bash shell (including Git Bash on Windows); the UI's New background command remains available.\n- Added a `get_tools` bridge diagnostic command for active/registered tool names.\n- The Android WebView client is now attached to the v1.2 release as `AppelloHarness-1.2.apk` (debug-signed, Android 8.0+), with a SHA-256 sidecar.\n\n## 1.1\n\n- Long sessions stay responsive: the newest 60 messages render initially with a **Load earlier messages** button, repeated history broadcasts from other tabs are ignored, history rendering is batched, and embedded images lazy-load. The 4.3 MB test session dropped from 38,370 DOM nodes with a 9 s stall to about 1,100 nodes with a max 80 ms long task.\n- Conversation timeline: small ticks down the left edge of the chat mark user turns. Hovering or focusing a tick shows a preview card with the prompt and assistant reply excerpt; clicking jumps to that turn, and the active tick is highlighted.\n- Queue panel upgrades: multiple queued messages now live in one collapsible **N queued messages** panel with image thumbnails, inline edit (Enter saves, Esc cancels), delete and steer/send actions. Auto-send continues through the queue in order, and the usage pill sits above the queue instead of overlapping it.\n\n## 1.0\n\n- Web composer queue: replies sent while a turn is running are queued above the composer; steer one (↑), steer all (Ctrl/Cmd+Enter), delete one, or let them run automatically after the current turn. Resizing panels is also throttled to animation frames and GPU-heavy blur/shadow/gradient effects were removed. The usage pill now always shows the full set of counters, using zeros until a session records usage, so its layout no longer collapses in fresh sessions.\n- Rebranded to Appello Harness: new Appello logo mark, refreshed wordmark and badge, redesigned quick-tools panel, Appello Android launcher icon and APK label. Tagline is now \"Remote Harness for Pi Coding Agent\"; the brain emoji was removed from thinking blocks.\n- Dynamic local model discovery: `product/extensions/local-models.ts` registers\n  the Ollama provider with `refreshModels`; `models.json` ships empty and the\n  bridge refreshes catalogs before listing models in the web UI.\n- Sanitized portable export (`portable/export_harness.py`) with secret scanning,\n  path/username placeholders, manifest + SHA-256 sidecar, optional AES-256 zip.\n- Windows installer: PowerShell installer/uninstaller + single-file\n  `AppelloHarness-Setup-<version>.exe` with embedded payload.\n- Git repository layout (README, LICENSE, VERSION, `.gitignore`, release workflow).\n- Release workflow bootstraps a pinned pi runtime (1.8.0) and the pinned\n  extension packages (`tools/ci-bootstrap-pi.ps1`), so tags build the installer\n  on GitHub Actions. Sanitized config templates (settings, pi-crew, compactor)\n  live in `product/config/`.\n- GitHub Pages landing page in `docs/` (SEO meta tags, Open Graph card,\n  SoftwareApplication + FAQPage JSON-LD, robots.txt, sitemap.xml, llms.txt)\n  and sanitized product screenshots rendered from a demo bridge with sample data.\n- Earlier work included in 1.0: pi-remote bridge with SSE, background jobs\n  that survive reloads, crew panel with clear, Agent teamwork on/off switch,\n  auto-continue extension, 9:16 Android WebView client.\n\n## 0.1.0\n\n- Initial pi-remote bridge, web UI and Android client.\n", source: "https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md" });
+      case "get_changelog": return respond("get_changelog", { text: "# Changelog\n\n## 1.4\n\n- Embedded terminal and split workspace: cmd.exe, PowerShell, pi terminals, browser tabs and image tabs with xterm.js, node-pty, side-by-side panes, draggable tabs, a resizable divider and a floating browser window.\n- Native WebView2 browser tabs in the desktop app, with Back/Forward, reload, address/title sync and open-on-PC; browser/phone UI keeps a proxy fallback.\n- The desktop app opens maximized and starts the connected pi in a hidden pseudo-console; the workspace auto-opens a pi tab sharing the same session as the chat.\n- Cleaner Settings with GitHub update checks in Settings -> General, a centered usage pill with one-second hold-to-move, and updated uninstaller shortcuts.\n\n## 1.3.5\n\n- Fixed the installer crash that showed `Split-Path : Cannot bind argument to parameter 'Path' because it is null` and exited with code 1 before copying any files. The stale `$MyInvocation.MyCommand.Path` call was removed from `installer\\install.ps1`.\n- Added a live download percentage beside the installer progress bar. Optional Qwen4/llama.cpp downloads now stream percentage updates and show `0%` / progress / `100%` while they run; the setup script uses `-ReportProgress` for a direct HTTP downloader with resume support.\n- Added `-SkipSystemChanges` to `install.ps1` for safe temporary-directory testing without touching PATH, shortcuts or the Windows uninstall entry.\n- Kept the 1.3.4 Windows setup wizard, logo, optional-download picker and fixed `install.ps1` behavior.\n\n## 1.3.4\n\n- Replaced the console bootstrap with a native Windows setup wizard (WinForms, no console window). It has the Appello logo and icon, Welcome -> Options -> Optional downloads -> Progress -> Finish pages, Next/Back/Cancel buttons, a live install log, and a Launch Appello Harness checkbox.\n- The optional downloads page offers tick boxes for the Qwen4-35B-A3B GGUF files (about 38 GB), the llama.cpp Windows x64 runtime, and the tuned launcher plus Ollama shim. The chosen items run through `examples\\qwen4-local\\setup-qwen4.ps1` after the core install, and a failure leaves the core installation intact and shows the log.\n- Installer options include a custom pi-remote folder and an automatic Node.js install check. The setup manifest requests `asInvoker` and uses the bundled Appello icon/logo; the compiler stamps the file/product version.\n- `setup-qwen4.ps1` accepts `-NoProgress` so installer-driven downloads keep the log readable.\n\n## 1.3.3\n\n- The Qwen4 setup script now acquires `llama.cpp` automatically when `llama-server.exe` is missing. It selects a Windows x64 build from `ggml-org/llama.cpp` releases: CUDA 12.4 when an NVIDIA GPU is detected, Vulkan for other GPUs and CPU otherwise, extracting the matching CUDA runtime DLL archive for CUDA builds.\n- Added `-LlamaCppBackend` (`auto`, `cuda12`, `cuda13`, `vulkan`, `cpu`), `-LlamaCppTag` (pin a release such as `b13360`), `-SkipLlamaCpp` and `-ForceLlamaCpp` options. Existing `llama-server.exe` builds are reused by default.\n- Updated the main README, example README, portable README and website Local models card with the automatic llama.cpp setup and its options.\n\n## 1.3.2\n\n- Fixed the Qwen4 example packaging: `start-llamacpp-qwen4-tuned.cmd` was covered by the repository's `start-*.cmd` ignore rule, so it was missing from the v1.3.1 tag and portable archive. The launcher is now unignored for `examples/qwen4-local` and is included in the repo, npm package and portable archive.\n\n## 1.3.1\n\n- Added [`examples/qwen4-local`](examples/qwen4-local): a ready-made local setup for `OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF` with a resumable downloader for `Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`, `mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` and `mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`, the tuned `start-llamacpp-qwen4-tuned.cmd` launcher (NCMOE=8, q8_0 KV, 64K context, MTP drafts and vision) and the `shim.js` Ollama API bridge. `setup-qwen4.ps1` (or `setup-qwen4.cmd`) checks disk space, downloads with `hf` when available or resumable `curl.exe`, verifies the file sizes and installs the launcher and shim into `%USERPROFILE%\\.pi\\agent\\launchers` for **More → Local Launchers**.\n- The portable archive now includes `remote/examples/qwen4-local`; README, the portable README and the website's Local models card point to the example.\n\n## 1.3\n\n- Native **Appello Harness desktop app**: a self-contained WebView2 window that opens the pi-remote UI directly, or asks for a working folder, starts pi and waits for the bridge when it is not running. It reads the normal bridge token and sends external links to the default browser.\n- The Windows installer and portable archive now embed `desktop/AppelloHarness.exe`; Desktop and Start Menu shortcuts launch the desktop app, and the installer reports an error if the app is missing from the payload. The prebuilt single-file EXE is committed to the repository in compressed form.\n- **pi themes across the UI**: More → Theme applies any installed pi theme (system, light, dark and the crew palettes) to the whole desktop and web UI, while also switching the pi TUI theme and persisting the choice.\n- **Access modes and approval prompts**: the composer chip switches between **Read Only**, **Workspace Write** and **Full access**, with Allow/Deny prompts for commands and actions outside the current mode; the mode is saved with the session.\n- **To-dos panel** above the composer with collapse and close controls, plus collapsible sidebar workspace folders with persisted state.\n- **Local Launchers** for running custom `.cmd` and `.bat` files as background jobs.\n- The **Appello logo mark now forms the A** in the Appello wordmark in the sidebar and tools panel header.\n- Layout and polish: roomier, centered chat and tool output with aligned composer, queue, goal and To-dos bars; removed the Scoped models and Session tree entries from the More menu and slash commands; the Changelog dialog now loads the Appello Harness `CHANGELOG.md` from GitHub with a local fallback.\n- Website and docs refreshed: new screenshots for the desktop UI, updated logo and favicon, rebuilt Open Graph card, new feature sections, sanitized demo crew runs and updated README images.\n- Android WebView client attached as `AppelloHarness-1.3.apk` (debug-signed, Android 8.0+).\n\n## 1.2\n\n- Settings dialog with **Account**, **General**, **Models** and **Agent presets** tabs. The Models tab lists configured providers, supports API keys and model management, and opens the local config files.\n- Add model provider wizard: third-party providers from the pi catalog, or a **Custom model API** with provider ID, display name, OpenAI Chat Completions / OpenAI Responses / Anthropic Messages / Gemini API protocol, base URL, API key, and model definitions (context window, max output tokens, Text/Image inputs, reasoning levels).\n- Model-provider actions: add/edit providers, set or clear API keys, fetch available models from the endpoint, and delete custom providers. Provider changes refresh the live model registry without restarting pi, and `models.json`/`auth.json` preserve unrelated fields and handle UTF-8 BOMs.\n- Redesigned background jobs as the **Environment** card: workspace name/path, collapsible Background jobs count, single status-sorted list with running/success/failed icons, relative ages, and expandable command/output panels with Copy and Stop. The right tools panel and the jobs popover share the same card, and the card stays in sync with the current workspace.\n- New **`background_job`** tool so the agent can start long-running shell commands that appear in the Environment card and keep running after the turn. Agent-started jobs run with pi's configured Bash shell (including Git Bash on Windows); the UI's New background command remains available.\n- Added a `get_tools` bridge diagnostic command for active/registered tool names.\n- The Android WebView client is now attached to the v1.2 release as `AppelloHarness-1.2.apk` (debug-signed, Android 8.0+), with a SHA-256 sidecar.\n\n## 1.1\n\n- Long sessions stay responsive: the newest 60 messages render initially with a **Load earlier messages** button, repeated history broadcasts from other tabs are ignored, history rendering is batched, and embedded images lazy-load. The 4.3 MB test session dropped from 38,370 DOM nodes with a 9 s stall to about 1,100 nodes with a max 80 ms long task.\n- Conversation timeline: small ticks down the left edge of the chat mark user turns. Hovering or focusing a tick shows a preview card with the prompt and assistant reply excerpt; clicking jumps to that turn, and the active tick is highlighted.\n- Queue panel upgrades: multiple queued messages now live in one collapsible **N queued messages** panel with image thumbnails, inline edit (Enter saves, Esc cancels), delete and steer/send actions. Auto-send continues through the queue in order, and the usage pill sits above the queue instead of overlapping it.\n\n## 1.0\n\n- Web composer queue: replies sent while a turn is running are queued above the composer; steer one (↑), steer all (Ctrl/Cmd+Enter), delete one, or let them run automatically after the current turn. Resizing panels is also throttled to animation frames and GPU-heavy blur/shadow/gradient effects were removed. The usage pill now always shows the full set of counters, using zeros until a session records usage, so its layout no longer collapses in fresh sessions.\n- Rebranded to Appello Harness: new Appello logo mark, refreshed wordmark and badge, redesigned quick-tools panel, Appello Android launcher icon and APK label. Tagline is now \"Remote Harness for Pi Coding Agent\"; the brain emoji was removed from thinking blocks.\n- Dynamic local model discovery: `product/extensions/local-models.ts` registers\n  the Ollama provider with `refreshModels`; `models.json` ships empty and the\n  bridge refreshes catalogs before listing models in the web UI.\n- Sanitized portable export (`portable/export_harness.py`) with secret scanning,\n  path/username placeholders, manifest + SHA-256 sidecar, optional AES-256 zip.\n- Windows installer: PowerShell installer/uninstaller + single-file\n  `AppelloHarness-Setup-<version>.exe` with embedded payload.\n- Git repository layout (README, LICENSE, VERSION, `.gitignore`, release workflow).\n- Release workflow bootstraps a pinned pi runtime (1.8.0) and the pinned\n  extension packages (`tools/ci-bootstrap-pi.ps1`), so tags build the installer\n  on GitHub Actions. Sanitized config templates (settings, pi-crew, compactor)\n  live in `product/config/`.\n- GitHub Pages landing page in `docs/` (SEO meta tags, Open Graph card,\n  SoftwareApplication + FAQPage JSON-LD, robots.txt, sitemap.xml, llms.txt)\n  and sanitized product screenshots rendered from a demo bridge with sample data.\n- Earlier work included in 1.0: pi-remote bridge with SSE, background jobs\n  that survive reloads, crew panel with clear, Agent teamwork on/off switch,\n  auto-continue extension, 9:16 Android WebView client.\n\n## 0.1.0\n\n- Initial pi-remote bridge, web UI and Android client.\n", source: "https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md" });
       case "get_theme": return respond("get_theme", demoTheme());
       case "get_themes": return respond("get_themes", { themes: DEMO_THEMES, current: demoTheme() });
       case "get_scoped_models": return respond("get_scoped_models", { scoped: [] });
@@ -4772,7 +4916,40 @@ function openSettingsModal(initialState, initialTab) {
       pre.style.cssText = "margin-top:10px;max-height:300px;overflow:auto;font-size:12px";
       pre.textContent = JSON.stringify(state.settings || {}, null, 2);
       det.append(sum, pre);
-      main.append(h, desc, files, det);
+      const upd = document.createElement("div");
+      upd.className = "st-info st-update";
+      upd.style.cssText = "margin-bottom:14px;display:none";
+      if (hostCaps.desktop) {
+        upd.style.display = "";
+        const row = document.createElement("label");
+        row.className = "st-update-row";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = hostCaps.checkUpdatesOnStartup;
+        cb.onchange = () => {
+          hostCaps.checkUpdatesOnStartup = cb.checked;
+          wsPostHost({ type: "update:set-check-on-startup", enabled: cb.checked });
+        };
+        const rowText = document.createElement("span");
+        rowText.textContent = "Check for updates when Appello opens";
+        row.append(cb, rowText);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "st-btn";
+        btn.textContent = "Check for updates now";
+        btn.onclick = () => {
+          toast("Checking GitHub for updates\u2026");
+          wsPostHost({ type: "update:check-now" });
+        };
+        const ver = document.createElement("div");
+        ver.className = "st-meta";
+        ver.textContent = "Appello Harness " + (hostCaps.version || "");
+        const foot = document.createElement("div");
+        foot.className = "st-update-foot";
+        foot.append(ver, btn);
+        upd.append(row, foot);
+      }
+      main.append(h, desc, files, upd, det);
     }
     function paintAgents() {
       const h = document.createElement("h2");
@@ -4822,7 +4999,7 @@ function openSettingsModal(initialState, initialTab) {
         main.appendChild(err);
       }
       const modelProvider = state.currentModel ? state.currentModel.provider : "";
-      const shown = state.providers.filter((p) => p.custom || p.configured || p.id === modelProvider || p.id === "ollama");
+      const shown = state.providers.filter((p) => !p.hidden && (p.custom || p.configured || p.id === modelProvider || p.id === "ollama"));
       if (!shown.length) {
         const info = document.createElement("div");
         info.className = "st-info";
@@ -5091,6 +5268,35 @@ function openSettingsModal(initialState, initialTab) {
       save.disabled = f.busy;
       save.textContent = f.busy ? "Saving\u2026" : (f.kind === "custom" ? (editing ? "Save changes" : "Create provider") : "Apply");
       save.onclick = () => doSaveProvider();
+      const canDelete = editing && p;
+      if (canDelete) {
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "st-btn danger";
+        del.textContent = "Delete provider";
+        del.title = "Remove this provider from Models and delete its stored API key and custom model definitions";
+        del.disabled = f.busy;
+        del.style.marginRight = "auto";
+        del.onclick = async () => {
+          if (!window.confirm("Delete the " + (p.name || p.id) + " provider? This removes its stored API key and custom model definitions. A provider configured by an environment variable is hidden from this list.")) return;
+          f.busy = true;
+          f.error = "";
+          paintModels();
+          const res = await askCmdRec({ type: "delete_provider", providerId: p.id }, 15000);
+          f.busy = false;
+          if (!res || !res.ok) {
+            f.error = (res && res.error) || "Could not delete the provider.";
+            paintModels();
+            return;
+          }
+          toast("Provider deleted");
+          await refreshState();
+          modelsView = { mode: "list" };
+          modelForm = null;
+          paintModels();
+        };
+        actions.appendChild(del);
+      }
       actions.append(cancel, save);
       formEl.appendChild(actions);
       main.appendChild(formEl);
@@ -6969,14 +7175,276 @@ document.addEventListener("mousedown", (e) => {
   if ($("wspop").contains(e.target) || $("wsChip").contains(e.target)) return;
   setWsPop(false);
 });
-// "New terminal" (Start card + Ctrl+`) opens a real terminal window at the
-// workspace folder. Running a one-off command stays available via the
-// Workspace menu's "Run a command" and the background-jobs popover.
-function openWorkspaceTerminal() {
-  cmd({ type: "open_terminal" });
-  toast("Opening a terminal in the workspace\u2026");
+// "New terminal" (Start card + Ctrl+`) opens an embedded terminal tab in the
+// tools panel. The Start card and the tab-bar plus button offer cmd.exe,
+// powershell.exe and pi (a PowerShell that launches pi). A terminal tab's
+// process is owned by the bridge, so closing the tab or the app cleans it up.
+const TERM_KINDS = [
+  { kind: "cmd", label: "cmd.exe" },
+  { kind: "powershell", label: "powershell.exe" },
+  { kind: "pi", label: "pi (PowerShell with pi)" },
+];
+const terminalState = { tabs: [], activeId: null, lastKind: "cmd" };
+let terminalAssets = null;
+function loadTerminalAssets() {
+  if (window.Terminal && window.FitAddon) return Promise.resolve();
+  if (terminalAssets) return terminalAssets;
+  terminalAssets = new Promise((resolve, reject) => {
+    if (!document.querySelector("link[data-terminal-css]")) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "/vendor/xterm.css";
+      link.dataset.terminalCss = "1";
+      document.head.appendChild(link);
+    }
+    const load = (src) => new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = false;
+      s.onload = () => res();
+      s.onerror = () => rej(new Error("Could not load " + src));
+      document.head.appendChild(s);
+    });
+    load("/vendor/xterm.js")
+      .then(() => load("/vendor/addon-fit.js"))
+      .then(() => {
+        if (!window.Terminal || !window.FitAddon) throw new Error("Terminal components did not initialise.");
+        resolve();
+      })
+      .catch((err) => { terminalAssets = null; reject(err); });
+  });
+  return terminalAssets;
 }
-$("cardTerm").onclick = () => openWorkspaceTerminal();
+async function termPost(path, body) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  if (res.status === 204) return null;
+  let data = null;
+  try { data = await res.json(); } catch { /* non-json */ }
+  if (!res.ok || (data && data.ok === false)) throw new Error((data && data.error) || ("HTTP " + res.status));
+  return data;
+}
+function terminalTheme() {
+  const cs = getComputedStyle(document.documentElement);
+  const pick = (name, fallback) => (cs.getPropertyValue(name) || "").trim() || fallback;
+  return {
+    background: pick("--s0", "#131314"),
+    foreground: pick("--t5", "#e9e9ec"),
+    cursor: pick("--accent-soft", "#9db0ef"),
+    cursorAccent: pick("--s0", "#131314"),
+    selectionBackground: pick("--accent-dim", "#4f66c9"),
+    black: pick("--s1", "#1a1a1c"),
+    red: pick("--err", "#e5737c"),
+    green: pick("--ok", "#6fc79a"),
+    yellow: pick("--yellow", "#d9b45a"),
+    blue: pick("--blue", "#7ba4f7"),
+    magenta: pick("--violet", "#a79ae0"),
+    cyan: pick("--cyan", "#6fd3da"),
+    white: pick("--t5", "#e9e9ec"),
+    brightBlack: pick("--t1", "#8e8f96"),
+    brightRed: "#ff9aab",
+    brightGreen: "#8fe3ad",
+    brightYellow: "#e3c06a",
+    brightBlue: "#a3b8ff",
+    brightMagenta: "#c7b3ff",
+    brightCyan: "#a3e6ea",
+    brightWhite: "#ffffff",
+  };
+}
+function activeTermTab() {
+  return terminalState.tabs.find((t) => t.id === terminalState.activeId) || null;
+}
+function renderTermTabs() {
+  const list = $("termtabs");
+  if (!list) return;
+  list.innerHTML = "";
+  for (const tab of terminalState.tabs) {
+    const el = document.createElement("div");
+    el.className = "termtab" + (tab.id === terminalState.activeId ? " active" : "");
+    el.title = tab.title;
+    el.onclick = () => activateTermTab(tab.id);
+    const label = document.createElement("span");
+    label.className = "termtab-label";
+    label.textContent = tab.title;
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "termtab-x";
+    x.title = "Close terminal";
+    x.textContent = "\u00d7";
+    x.onclick = (ev) => { ev.stopPropagation(); closeTermTab(tab.id); };
+    el.append(label, x);
+    list.appendChild(el);
+  }
+}
+function activateTermTab(id) {
+  terminalState.activeId = id;
+  $("right").classList.add("term-mode");
+  document.body.classList.add("term-open");
+  document.body.classList.remove("right-hidden");
+  for (const tab of terminalState.tabs) tab.host.classList.toggle("active", tab.id === id);
+  renderTermTabs();
+  const tab = activeTermTab();
+  if (tab) {
+    setTimeout(() => { try { tab.fit.fit(); tab.term.focus(); } catch { /* not visible yet */ } }, 0);
+  }
+}
+function closeTermTab(id) {
+  const idx = terminalState.tabs.findIndex((t) => t.id === id);
+  if (idx < 0) return;
+  const tab = terminalState.tabs[idx];
+  terminalState.tabs.splice(idx, 1);
+  try { if (tab.es) tab.es.close(); } catch { /* ignore */ }
+  try { if (tab.observer) tab.observer.disconnect(); } catch { /* ignore */ }
+  try { if (tab.term) tab.term.dispose(); } catch { /* ignore */ }
+  try { tab.host.remove(); } catch { /* ignore */ }
+  termPost("/terminal/close", { id }).catch(() => {});
+  if (!terminalState.tabs.length) {
+    terminalState.activeId = null;
+    $("right").classList.remove("term-mode");
+    document.body.classList.remove("term-open");
+    renderTermTabs();
+    return;
+  }
+  if (terminalState.activeId === id) activateTermTab(terminalState.tabs[Math.min(idx, terminalState.tabs.length - 1)].id);
+  else renderTermTabs();
+}
+function createTerminalTab(meta) {
+  const host = document.createElement("div");
+  host.className = "termview";
+  host.dataset.termId = meta.id;
+  $("termviews").appendChild(host);
+
+  const term = new window.Terminal({
+    cursorBlink: true,
+    fontSize: 13,
+    lineHeight: 1.15,
+    fontFamily: 'Cascadia Mono, Consolas, "Courier New", monospace',
+    scrollback: 5000,
+    theme: terminalTheme(),
+  });
+  const fit = new window.FitAddon.FitAddon();
+  term.loadAddon(fit);
+  const tab = {
+    id: meta.id, kind: meta.kind, title: meta.title || meta.kind || "terminal",
+    host, term, fit, es: null, exited: false, observer: null,
+  };
+  const firstTab = terminalState.tabs.length === 0;
+  terminalState.tabs.push(tab);
+  activateTermTab(tab.id);
+  term.open(host);
+  try { fit.fit(); } catch { /* zero-size until painted */ }
+  term.onData((data) => { termPost("/terminal/input", { id: tab.id, data }).catch(() => {}); });
+  term.onResize((size) => { termPost("/terminal/resize", { id: tab.id, cols: size.cols, rows: size.rows }).catch(() => {}); });
+  const es = new EventSource("/terminal/stream?id=" + encodeURIComponent(tab.id));
+  tab.es = es;
+  es.onmessage = (ev) => {
+    let msg = null;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "data") {
+      term.write(String(msg.data == null ? "" : msg.data));
+    } else if (msg.type === "exit") {
+      tab.exited = true;
+      const code = msg.code != null ? " (code " + msg.code + ")" : "";
+      term.write("\r\n\x1b[2m[process exited" + code + "]\x1b[0m\r\n");
+      try { es.close(); } catch { /* ignore */ }
+      tab.es = null;
+    }
+  };
+  es.onerror = () => {
+    // EventSource reconnects automatically on a temporary drop (readyState
+    // CONNECTING). A CLOSED stream means the bridge no longer owns the tab.
+    if (es.readyState === EventSource.CLOSED) {
+      try { es.close(); } catch { /* ignore */ }
+      if (tab.es === es) tab.es = null;
+      if (!tab.exited) {
+        tab.exited = true;
+        term.write("\r\n\x1b[2m[terminal disconnected]\x1b[0m\r\n");
+      }
+    }
+  };
+  if (typeof ResizeObserver !== "undefined") {
+    tab.observer = new ResizeObserver(() => {
+      if (activeTermTab() === tab && tab.host.offsetWidth > 0) {
+        try { tab.fit.fit(); } catch { /* ignore */ }
+      }
+    });
+    tab.observer.observe(tab.host);
+  }
+  setTimeout(() => { try { tab.fit.fit(); tab.term.focus(); } catch { /* ignore */ } }, 60);
+  return tab;
+}
+async function openTerminal(kind) {
+  kind = kind === "powershell" || kind === "pi" ? kind : "cmd";
+  closeAllPopovers();
+  if (window.__APPELLO_DEMO__) {
+    toast("The embedded terminal is available in the installed app; this is a static demo.");
+    return null;
+  }
+  try {
+    await loadTerminalAssets();
+    const meta = await termPost("/terminal/create", { kind, cols: 100, rows: 30 });
+    if (!meta || !meta.id) throw new Error("Could not create terminal.");
+    terminalState.lastKind = kind;
+    createTerminalTab(meta);
+    return meta;
+  } catch (err) {
+    const msg = err && err.message ? err.message : String(err);
+    toast("Terminal unavailable: " + msg);
+    return null;
+  }
+}
+function openTermMenu(anchor) {
+  const pop = $("menupop");
+  if (!pop || !anchor) return;
+  if (menuPopOpen && menuPopAnchor === anchor) { closeMenuPop(); return; }
+  closeAllPopovers();
+  menuPopAnchor = anchor;
+  menuPopOpen = true;
+  pop.hidden = false;
+  pop.innerHTML = "";
+  pop.appendChild(popCloseBtn(() => closeMenuPop()));
+  const icon = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.4 5.4L6 8l-2.6 2.6M8.4 11h4.2"/></svg>';
+  for (const item of TERM_KINDS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "mnitem";
+    const ic = document.createElement("span");
+    ic.innerHTML = icon;
+    ic.style.cssText = "display:inline-flex;width:16px;height:16px;flex:none";
+    const tx = document.createElement("span");
+    tx.textContent = item.label;
+    if (item.kind === "pi") {
+      wsEnsureHostTerminal().then((ok) => { if (ok) tx.textContent = "pi (connected session)"; });
+    }
+    b.append(ic, tx);
+    b.onclick = (ev) => { ev.stopPropagation(); closeMenuPop(); wsOpenTerminal(item.kind); };
+    pop.appendChild(b);
+  }
+  positionMenuPop(anchor);
+}
+function openWorkspaceTerminal(kind) {
+  return wsOpenTerminal(kind || wsState.lastKind || "cmd");
+}
+$("cardTerm").onclick = (ev) => {
+  ev.stopPropagation();
+  openTermMenu($("cardTerm"));
+};
+addEventListener("beforeunload", () => {
+  for (const tab of terminalState.tabs) {
+    try {
+      fetch("/terminal/close", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: tab.id }),
+        keepalive: true,
+      });
+    } catch { /* best effort */ }
+  }
+});
 let browserOpen = false;
 function browserGo(url) {
   let raw = String(url || "").trim();
@@ -7014,11 +7482,1080 @@ $("bopenpc").onclick = () => {
   cmd({ type: "open_url", url: /^https?:\/\//i.test(v) ? v : "https://" + v });
   toast("Opening on the PC\u2026");
 };
-// links clicked inside the proxied page ask us to navigate
+// links clicked inside a proxied page ask us to navigate
 addEventListener("message", (e) => {
   const d = e.data;
-  if (d && typeof d === "object" && d.piBrowserNav) browserGo(d.piBrowserNav);
+  if (d && typeof d === "object" && d.piBrowserNav) wsBrowserNav(e.source, d.piBrowserNav);
 });
+// ---------- split right-side workspace: terminal, browser and image tabs ----------
+// Tabs live in one or two side-by-side panes. The + button opens Quick Actions
+// (right-click keeps a compact menu). Terminals use the bridge PTY; desktop
+// browsers use native WebView2 views with a /web proxy fallback; images are
+// local object URLs.
+const wsState = {
+  panes: [],
+  tabs: new Map(),
+  nextTabId: 0,
+  nextPaneId: 0,
+  activePaneId: null,
+  dragTabId: null,
+  splitRatio: 0.5,
+  lastKind: "cmd",
+};
+let nativeBrowserHost = false;
+const nativeBrowserTabs = new Map();
+let nativeLastLayout = "";
+const hostCaps = { desktop: false, nativeBrowser: false, version: "", checkUpdatesOnStartup: true };
+const hostTerminal = { available: false, checked: false, opening: null, tabId: null, autoTried: false };
+async function wsEnsureHostTerminal(force) {
+  if (hostTerminal.checked && !force) return hostTerminal.available;
+  if (hostTerminal.opening) return hostTerminal.opening;
+  hostTerminal.opening = (async () => {
+    try {
+      const res = await fetch("/host-terminal/info", { cache: "no-store" });
+      let data = null;
+      try { data = await res.json(); } catch { /* non-json */ }
+      hostTerminal.available = !!(res.ok && data && data.ok);
+    } catch {
+      hostTerminal.available = false;
+    } finally {
+      hostTerminal.checked = true;
+      hostTerminal.opening = null;
+    }
+    return hostTerminal.available;
+  })();
+  return hostTerminal.opening;
+}
+async function wsMaybeOpenHostTerminal() {
+  if (hostTerminal.autoTried || window.__APPELLO_DEMO__) return;
+  hostTerminal.autoTried = true;
+  try {
+    if (!(await wsEnsureHostTerminal())) return;
+    if (hostTerminal.tabId && wsState.tabs.has(hostTerminal.tabId)) return;
+    await loadTerminalAssets();
+    const pane = wsTargetPane();
+    const tab = wsMakeHostTerminalTab();
+    wsAddTab(pane, tab);
+    hostTerminal.tabId = tab.id;
+  } catch { /* the host terminal is optional */ }
+}
+function wsPostHost(msg) {
+  try {
+    if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === "function") {
+      window.chrome.webview.postMessage(msg);
+    }
+  } catch { /* not in the desktop shell */ }
+}
+function wsBrowserTitleFor(url) {
+  let raw = String(url || "").trim();
+  let name = raw;
+  try { const u = new URL(raw); name = u.host + (u.pathname && u.pathname !== "/" ? u.pathname : ""); } catch { /* keep raw */ }
+  return name;
+}
+function wsBrowserSetLocation(tab, url, title) {
+  if (!tab) return;
+  const raw = String(url || "").trim();
+  if (raw) {
+    tab.url = raw;
+    if (tab.input) tab.input.value = raw;
+    try { localStorage.setItem("piRemote.browserUrl", raw); } catch { /* ignore */ }
+    if (!title) tab.title = wsBrowserTitleFor(raw);
+  }
+  if (title) tab.title = title;
+  if (tab.pane) wsRenderPaneTabs(tab.pane);
+  else if (tab.titleEl) tab.titleEl.textContent = tab.title;
+}
+function wsNativeCovered() {
+  if (document.body.classList.contains("file-dragging")) return true;
+  if (document.querySelector(".wspane.dragging-tab, .wspane.filedrag")) return true;
+  if (document.querySelector(".quickoverlay:not([hidden])")) return true;
+  const dialog = $("dialog");
+  if (dialog && dialog.classList.contains("on")) return true;
+  const lightbox = $("lightbox");
+  if (lightbox && lightbox.classList.contains("on")) return true;
+  for (const id of ["menupop", "modelpop", "wspop", "morepop", "pluspop", "jobspop", "cmdmenu", "flist"]) {
+    const el = $(id);
+    if (el && !el.hidden && el.getClientRects().length > 0) return true;
+  }
+  return false;
+}
+function wsSyncNativeBrowsers(force) {
+  if (!nativeBrowserHost || !nativeBrowserTabs.size) return;
+  const covered = wsNativeCovered();
+  const items = [];
+  const tabs = Array.from(nativeBrowserTabs.values()).sort((a, b) => Number(!!a.floating) - Number(!!b.floating));
+  for (const tab of tabs) {
+    let visible = false;
+    let rect = null;
+    const placeholder = tab.nativeHost;
+    if (placeholder && placeholder.isConnected && !covered && tab.url) {
+      const active = tab.floating
+        ? !!(tab.win && tab.win.isConnected)
+        : !!(tab.pane && tab.pane.activeId === tab.id && tab.host.classList.contains("active"));
+      if (active) {
+        const r = placeholder.getBoundingClientRect();
+        if (r.width > 1 && r.height > 1) { rect = r; visible = true; }
+      }
+    }
+    items.push({
+      id: tab.id,
+      visible,
+      x: rect ? rect.left : 0,
+      y: rect ? rect.top : 0,
+      width: rect ? rect.width : 0,
+      height: rect ? rect.height : 0,
+    });
+  }
+  const payload = { type: "browser:layout", items, vw: innerWidth, vh: innerHeight };
+  const key = JSON.stringify(payload);
+  if (!force && key === nativeLastLayout) return;
+  nativeLastLayout = key;
+  wsPostHost(payload);
+}
+if (window.chrome && window.chrome.webview && typeof window.chrome.webview.addEventListener === "function") {
+  window.chrome.webview.addEventListener("message", (ev) => {
+    let d = ev.data;
+    if (typeof d === "string") {
+      try { d = JSON.parse(d); } catch { return; }
+    }
+    if (!d || typeof d !== "object") return;
+    if (d.type === "host:capabilities") {
+      hostCaps.desktop = !!d.desktop;
+      hostCaps.nativeBrowser = !!d.nativeBrowser;
+      hostCaps.version = String(d.version || "");
+      hostCaps.checkUpdatesOnStartup = d.checkUpdatesOnStartup !== false;
+      if (d.nativeBrowser) {
+        nativeBrowserHost = true;
+        wsSyncNativeBrowsers(true);
+      }
+      if (hostCaps.desktop) setTimeout(wsMaybeOpenHostTerminal, 350);
+      return;
+    }
+    const tab = nativeBrowserTabs.get(String(d.id || ""));
+    if (!tab) return;
+    if (d.type === "browser:navigated") wsBrowserSetLocation(tab, d.url || "", "");
+    else if (d.type === "browser:title") wsBrowserSetLocation(tab, "", d.title || "");
+  });
+  wsPostHost({ type: "host:hello" });
+}
+setInterval(() => {
+  if (nativeBrowserHost) wsSyncNativeBrowsers(true);
+}, 120);
+function wsNewTabId() { return "wst" + (++wsState.nextTabId); }
+function wsHasFiles(e) {
+  try { return Array.from(e.dataTransfer?.types || []).includes("Files"); } catch { return false; }
+}
+function wsTargetPane() {
+  let pane = wsState.panes.find((p) => p.id === wsState.activePaneId);
+  if (!pane) pane = wsState.panes[0];
+  if (!pane) pane = wsCreatePane();
+  return pane;
+}
+function wsSyncPane(pane) {
+  if (pane && pane.empty) pane.empty.hidden = pane.tabs.length > 0;
+}
+function wsCleanupTabDrag() {
+  wsState.dragTabId = null;
+  for (const pane of wsState.panes) {
+    pane.el.classList.remove("dragging-tab");
+    pane.el.classList.remove("filedrag");
+  }
+  for (const el of document.querySelectorAll(".wstab.dragging, .wsdz.over")) el.classList.remove("dragging", "over");
+}
+function wsCreatePane() {
+  const id = "wsp" + (++wsState.nextPaneId);
+  const el = document.createElement("div");
+  el.className = "wspane";
+  el.dataset.paneId = id;
+  const bar = document.createElement("div");
+  bar.className = "wstabbar";
+  const tabsEl = document.createElement("div");
+  tabsEl.className = "wstabs";
+  const plus = document.createElement("button");
+  plus.type = "button";
+  plus.className = "wsplus";
+  plus.textContent = "+";
+  plus.title = "Quick actions";
+  plus.setAttribute("aria-label", "Quick actions");
+  const content = document.createElement("div");
+  content.className = "wscontent";
+  const empty = document.createElement("div");
+  empty.className = "wsempty";
+  empty.textContent = "This pane is empty. Click + for Quick actions, or use Ctrl+` for a terminal and Ctrl+T for a browser.";
+  const dropzones = document.createElement("div");
+  dropzones.className = "wsdropzones";
+  const splitIcon = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2.2" y="3" width="11.6" height="10" rx="1.6"/><path d="M8 3v10"/></svg>';
+  const pane = { id, el, tabsEl, content, empty, plus, tabs: [], activeId: null, quickEl: null };
+  for (const side of ["left", "right"]) {
+    const z = document.createElement("button");
+    z.type = "button";
+    z.className = "wsdz";
+    z.dataset.side = side;
+    z.innerHTML = splitIcon + "<span>Add " + side + " split</span>";
+    z.addEventListener("click", () => {
+      const tab = pane.tabs.find((t) => t.id === pane.activeId) || pane.tabs[0];
+      if (tab) wsSplitWithTab(tab, side);
+    });
+    z.addEventListener("dragover", (ev) => {
+      if (!ev.dataTransfer || !Array.from(ev.dataTransfer.types || []).includes("application/x-appello-tab")) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = "move";
+      z.classList.add("over");
+    });
+    z.addEventListener("dragleave", () => z.classList.remove("over"));
+    z.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      z.classList.remove("over");
+      const tabId = ev.dataTransfer.getData("application/x-appello-tab") || wsState.dragTabId;
+      const tab = wsState.tabs.get(tabId);
+      if (tab) wsSplitWithTab(tab, side);
+    });
+    dropzones.appendChild(z);
+  }
+  content.append(empty, dropzones);
+  bar.append(tabsEl, plus);
+  el.append(bar, content);
+  plus.addEventListener("click", (ev) => { ev.stopPropagation(); wsToggleQuickActions(pane); });
+  plus.addEventListener("contextmenu", (ev) => { ev.preventDefault(); openPanePlusMenu(pane, plus); });
+  el.addEventListener("pointerdown", () => { wsState.activePaneId = pane.id; });
+  el.addEventListener("dragover", (ev) => {
+    if (wsHasFiles(ev)) {
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = "copy";
+      el.classList.add("filedrag");
+      return;
+    }
+    if (wsState.dragTabId) {
+      const dragging = wsState.tabs.get(wsState.dragTabId);
+      if (dragging && dragging.pane !== pane) {
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = "move";
+      }
+    }
+  });
+  el.addEventListener("dragleave", (ev) => {
+    if (!el.contains(ev.relatedTarget)) el.classList.remove("filedrag");
+  });
+  el.addEventListener("drop", (ev) => {
+    el.classList.remove("filedrag");
+    if (wsHasFiles(ev)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      wsAddImages(pane, Array.from(ev.dataTransfer.files || []));
+      return;
+    }
+    const tabId = ev.dataTransfer ? ev.dataTransfer.getData("application/x-appello-tab") : "";
+    if (tabId) {
+      ev.preventDefault();
+      const tab = wsState.tabs.get(tabId);
+      if (tab && tab.pane !== pane) wsMoveTabToPane(tab, pane);
+    }
+  });
+  $("wsplit").appendChild(el);
+  wsState.panes.push(pane);
+  return pane;
+}
+function wsCloseQuick(pane) {
+  if (pane && pane.quickEl) {
+    pane.quickEl.hidden = true;
+    if (nativeBrowserHost) wsSyncNativeBrowsers(true);
+  }
+}
+function wsToggleQuickActions(pane) {
+  if (!pane) return;
+  if (pane.quickEl && !pane.quickEl.hidden) { wsCloseQuick(pane); return; }
+  for (const p of wsState.panes) if (p !== pane) wsCloseQuick(p);
+  let overlay = pane.quickEl;
+  if (!overlay) {
+    overlay = document.createElement("div");
+    overlay.className = "quickoverlay";
+    pane.quickEl = overlay;
+    pane.content.appendChild(overlay);
+  }
+  overlay.innerHTML = "";
+  const head = document.createElement("div");
+  head.className = "quickhead";
+  const title = document.createElement("h3");
+  title.textContent = "Quick actions";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "quickclose";
+  close.title = "Close quick actions";
+  close.textContent = "\u00d7";
+  close.onclick = (ev) => { ev.stopPropagation(); wsCloseQuick(pane); };
+  head.append(title, close);
+  const grid = document.createElement("div");
+  grid.className = "rgrid quickgrid";
+  const items = [
+    {
+      title: "Workspace files",
+      desc: "Browse files in this session's workspace",
+      kbd: "Ctrl + P",
+      icon: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v5.2c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg>',
+      run: () => { wsCloseQuick(pane); openWorkspaceFiles(); },
+    },
+    {
+      title: "New terminal",
+      desc: "Run commands in the Session workspace",
+      kbd: "Ctrl + `",
+      icon: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 5.4L6 8l-2.6 2.6M8.4 11h4.2"/></svg>',
+      run: () => { wsCloseQuick(pane); openTermMenu(pane.plus); },
+    },
+    {
+      title: "Browser",
+      desc: "Open a web page in this pane",
+      kbd: "Ctrl + T",
+      icon: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 2 1.8 10 0 12M8 2c-1.8 2-1.8 10 0 12"/></svg>',
+      run: () => { wsCloseQuick(pane); openBrowserTab(); },
+    },
+    {
+      title: "Images",
+      desc: "Open image files in this pane",
+      kbd: "",
+      icon: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.6" width="12" height="10.8" rx="1.8"/><circle cx="5.6" cy="6" r="1.1"/><path d="M3 11.5l3.2-3.1 2.4 2.2 2-1.9 2.4 2.3"/></svg>',
+      run: () => { wsCloseQuick(pane); wsPickImages(pane); },
+    },
+    {
+      title: "More tools",
+      desc: "Settings, help and session utilities",
+      kbd: "",
+      icon: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2.5" y="2.5" width="4.4" height="4.4" rx="1"/><rect x="9.1" y="2.5" width="4.4" height="4.4" rx="1"/><rect x="2.5" y="9.1" width="4.4" height="4.4" rx="1"/><path d="M11.3 9.1v4.4M9.1 11.3h4.4" stroke-linecap="round"/></svg>',
+      run: () => { wsCloseQuick(pane); moreDialog(pane.plus); },
+    },
+  ];
+  for (const item of items) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "rcard";
+    const ic = document.createElement("span");
+    ic.className = "rcicon";
+    ic.innerHTML = item.icon;
+    const tx = document.createElement("span");
+    tx.className = "rctext";
+    const nm = document.createElement("b");
+    nm.textContent = item.title;
+    const ds = document.createElement("i");
+    ds.textContent = item.desc;
+    tx.append(nm, ds);
+    b.append(ic, tx);
+    if (item.kbd) {
+      const k = document.createElement("span");
+      k.className = "rckbd";
+      k.textContent = item.kbd;
+      b.appendChild(k);
+    }
+    b.onclick = (ev) => { ev.stopPropagation(); item.run(); };
+    grid.appendChild(b);
+  }
+  overlay.append(head, grid);
+  overlay.hidden = false;
+  if (nativeBrowserHost) wsSyncNativeBrowsers(true);
+}
+function wsRenderPaneTabs(pane) {
+  if (!pane || !pane.tabsEl) return;
+  pane.tabsEl.innerHTML = "";
+  const icons = {
+    terminal: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 5.4L6 8l-2.6 2.6M8.4 11h4.2"/></svg>',
+    browser: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 2 1.8 10 0 12M8 2c-1.8 2-1.8 10 0 12"/></svg>',
+    image: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.6" width="12" height="10.8" rx="1.8"/><circle cx="5.6" cy="6" r="1.1"/><path d="M3 11.5l3.2-3.1 2.4 2.2 2-1.9 2.4 2.3"/></svg>',
+  };
+  for (const tab of pane.tabs) {
+    const el = document.createElement("div");
+    el.className = "wstab" + (tab.id === pane.activeId ? " active" : "");
+    el.title = tab.title;
+    el.draggable = true;
+    const icon = document.createElement("span");
+    icon.className = "wstab-icon";
+    icon.innerHTML = icons[tab.kind] || "";
+    const label = document.createElement("span");
+    label.className = "wstab-label";
+    label.textContent = tab.title;
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "wstab-x";
+    x.title = "Close tab";
+    x.setAttribute("aria-label", "Close " + tab.title);
+    x.textContent = "\u00d7";
+    x.draggable = false;
+    x.onclick = (ev) => { ev.stopPropagation(); wsRemoveTab(tab); };
+    el.append(icon, label, x);
+    el.onclick = () => wsActivateTab(tab);
+    el.addEventListener("dragstart", (ev) => {
+      if (!ev.dataTransfer) return;
+      ev.dataTransfer.setData("application/x-appello-tab", tab.id);
+      ev.dataTransfer.effectAllowed = "move";
+      wsState.dragTabId = tab.id;
+      if (wsState.panes.length === 1) {
+        for (const p of wsState.panes) p.el.classList.add("dragging-tab");
+      }
+      requestAnimationFrame(() => el.classList.add("dragging"));
+    });
+    el.addEventListener("dragend", () => wsCleanupTabDrag());
+    pane.tabsEl.appendChild(el);
+  }
+  wsSyncPane(pane);
+}
+function wsOpenTerminalTab(tab) {
+  if (!tab || tab.kind !== "terminal" || tab.opened) return;
+  tab.opened = true;
+  try { tab.term.open(tab.host); } catch { /* ignore */ }
+  try { tab.fit.fit(); } catch { /* ignore */ }
+  wsStartTerminalStream(tab);
+}
+function wsActivateTab(tab) {
+  if (!tab || !tab.pane) return;
+  const pane = tab.pane;
+  pane.activeId = tab.id;
+  wsState.activePaneId = pane.id;
+  wsCloseQuick(pane);
+  for (const t of pane.tabs) t.host.classList.toggle("active", t.id === tab.id);
+  wsRenderPaneTabs(pane);
+  wsSyncMode();
+  if (nativeBrowserHost) wsSyncNativeBrowsers(true);
+  if (tab.kind === "terminal") {
+    wsOpenTerminalTab(tab);
+    setTimeout(() => {
+      if (tab.pane === pane && pane.activeId === tab.id) {
+        try { tab.fit.fit(); tab.term.focus(); } catch { /* ignore */ }
+      }
+    }, 0);
+  }
+}
+function wsAddTab(pane, tab) {
+  const first = wsState.tabs.size === 0;
+  wsState.tabs.set(tab.id, tab);
+  tab.pane = pane;
+  pane.tabs.push(tab);
+  pane.activeId = tab.id;
+  pane.content.appendChild(tab.host);
+  wsActivateTab(tab);
+  wsLayoutPanes();
+  return tab;
+}
+function wsLayoutPanes() {
+  const split = $("wsplit");
+  if (!split) return;
+  for (const child of Array.from(split.children)) {
+    if (child.classList && child.classList.contains("wsdivider")) child.remove();
+  }
+  if (!wsState.panes.length) return;
+  if (wsState.panes.length === 1) {
+    wsState.panes[0].el.style.flex = "1 1 0";
+    return;
+  }
+  const left = wsState.panes[0];
+  const right = wsState.panes[1];
+  const div = document.createElement("div");
+  div.className = "wsdivider";
+  div.title = "Drag to resize panes";
+  div.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    try { div.setPointerCapture(ev.pointerId); } catch { /* synthetic event */ }
+    div.classList.add("active");
+    document.body.classList.add("resizing");
+    const rect = split.getBoundingClientRect();
+    const move = (e2) => {
+      const ratio = Math.max(0.2, Math.min(0.8, (e2.clientX - rect.left) / Math.max(1, rect.width)));
+      wsState.splitRatio = ratio;
+      if (wsState.panes.length === 2) {
+        wsState.panes[0].el.style.flex = ratio + " 1 0";
+        wsState.panes[1].el.style.flex = (1 - ratio) + " 1 0";
+      }
+    };
+    const up = () => {
+      div.classList.remove("active");
+      document.body.classList.remove("resizing");
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      document.removeEventListener("pointercancel", up);
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+    document.addEventListener("pointercancel", up);
+  });
+  left.el.style.flex = wsState.splitRatio + " 1 0";
+  right.el.style.flex = (1 - wsState.splitRatio) + " 1 0";
+  left.el.after(div);
+}
+function wsRemovePane(pane) {
+  const idx = wsState.panes.indexOf(pane);
+  if (idx < 0) return;
+  wsState.panes.splice(idx, 1);
+  try { pane.el.remove(); } catch { /* ignore */ }
+  if (wsState.activePaneId === pane.id) wsState.activePaneId = wsState.panes[0]?.id || null;
+  wsLayoutPanes();
+  wsSyncMode();
+}
+function wsSyncMode() {
+  const hasTabs = wsState.tabs.size > 0;
+  const right = $("right");
+  right.classList.toggle("term-mode", hasTabs);
+  document.body.classList.toggle("term-open", hasTabs);
+  if (!hasTabs) {
+    for (const pane of wsState.panes) pane.el.remove();
+    wsState.panes = [];
+    wsState.activePaneId = null;
+    const split = $("wsplit");
+    if (split) split.innerHTML = "";
+    return;
+  }
+  document.body.classList.remove("right-hidden");
+}
+function wsMoveTabToPane(tab, target) {
+  if (!tab || !tab.pane || tab.pane === target || !target) return;
+  const src = tab.pane;
+  const idx = src.tabs.indexOf(tab);
+  if (idx < 0) return;
+  src.tabs.splice(idx, 1);
+  if (src.activeId === tab.id) src.activeId = null;
+  target.tabs.push(tab);
+  tab.pane = target;
+  target.activeId = tab.id;
+  target.content.appendChild(tab.host);
+  if (!src.tabs.length) {
+    wsRemovePane(src);
+  } else {
+    if (!src.activeId) src.activeId = src.tabs[Math.min(idx, src.tabs.length - 1)].id;
+    const active = src.tabs.find((t) => t.id === src.activeId);
+    if (active) wsActivateTab(active);
+    else wsRenderPaneTabs(src);
+  }
+  wsActivateTab(tab);
+  wsLayoutPanes();
+}
+function wsSplitWithTab(tab, side) {
+  if (!tab || !tab.pane || wsState.panes.length >= 2) return;
+  const src = tab.pane;
+  const newPane = wsCreatePane();
+  const srcIdx = wsState.panes.indexOf(src);
+  const newIdx = wsState.panes.indexOf(newPane);
+  wsState.panes.splice(newIdx, 1);
+  wsState.panes.splice(side === "left" ? srcIdx : srcIdx + 1, 0, newPane);
+  if (side === "left") $("wsplit").insertBefore(newPane.el, src.el);
+  else $("wsplit").insertBefore(newPane.el, src.el.nextSibling);
+  wsCleanupTabDrag();
+  if (src.tabs.length > 1) {
+    wsMoveTabToPane(tab, newPane);
+  } else {
+    wsSyncPane(newPane);
+    wsLayoutPanes();
+    wsSyncMode();
+    wsActivateTab(tab);
+    wsState.activePaneId = newPane.id;
+  }
+}
+function makeImageTab(file) {
+  const id = wsNewTabId();
+  const url = URL.createObjectURL(file);
+  const host = document.createElement("div");
+  host.className = "wsview image";
+  const img = document.createElement("img");
+  img.src = url;
+  img.alt = file.name || "image";
+  img.title = file.name || "image";
+  host.appendChild(img);
+  return { id, kind: "image", title: file.name || "image", host, objectUrl: url };
+}
+function wsAddImages(pane, files) {
+  const images = (files || []).filter((f) => f && (String(f.type || "").startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(f.name || "")));
+  if (!images.length) {
+    toast("Choose image files to open in the workspace.");
+    return;
+  }
+  for (const file of images) wsAddTab(pane, makeImageTab(file));
+}
+function wsPickImages(pane) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.multiple = true;
+  input.style.display = "none";
+  input.addEventListener("change", () => {
+    const files = Array.from(input.files || []);
+    input.remove();
+    wsAddImages(pane, files);
+  });
+  document.body.appendChild(input);
+  input.click();
+}
+function wsMakeTerminalTab(meta) {
+  const id = wsNewTabId();
+  const host = document.createElement("div");
+  host.className = "wsview term";
+  host.dataset.termId = meta.id;
+  const term = new window.Terminal({
+    cursorBlink: true,
+    fontSize: 13,
+    lineHeight: 1.15,
+    fontFamily: 'Cascadia Mono, Consolas, "Courier New", monospace',
+    scrollback: 5000,
+    theme: terminalTheme(),
+  });
+  const fit = new window.FitAddon.FitAddon();
+  term.loadAddon(fit);
+  const tab = {
+    id, kind: "terminal", termId: meta.id, title: meta.title || meta.kind || "terminal",
+    host, term, fit, es: null, exited: false, observer: null, opened: false, pane: null,
+  };
+  term.onData((data) => { termPost("/terminal/input", { id: tab.termId, data }).catch(() => {}); });
+  term.onResize((size) => { termPost("/terminal/resize", { id: tab.termId, cols: size.cols, rows: size.rows }).catch(() => {}); });
+  if (typeof ResizeObserver !== "undefined") {
+    tab.observer = new ResizeObserver(() => {
+      if (tab.pane && tab.pane.activeId === tab.id && tab.host.offsetWidth > 0) {
+        try { tab.fit.fit(); } catch { /* ignore */ }
+      }
+    });
+    tab.observer.observe(host);
+  }
+  return tab;
+}
+function wsMakeHostTerminalTab() {
+  const id = wsNewTabId();
+  const host = document.createElement("div");
+  host.className = "wsview term";
+  const term = new window.Terminal({
+    cursorBlink: true,
+    fontSize: 13,
+    lineHeight: 1.15,
+    fontFamily: 'Cascadia Mono, Consolas, "Courier New", monospace',
+    scrollback: 5000,
+    theme: terminalTheme(),
+  });
+  const fit = new window.FitAddon.FitAddon();
+  term.loadAddon(fit);
+  const tab = {
+    id, kind: "terminal", hostTerminal: true, termId: "host", title: "pi",
+    host, term, fit, es: null, exited: false, observer: null, opened: false, pane: null,
+  };
+  term.onData((data) => { termPost("/host-terminal/input", { data }).catch(() => {}); });
+  term.onResize((size) => { termPost("/host-terminal/resize", { cols: size.cols, rows: size.rows }).catch(() => {}); });
+  if (typeof ResizeObserver !== "undefined") {
+    tab.observer = new ResizeObserver(() => {
+      if (tab.pane && tab.pane.activeId === tab.id && tab.host.offsetWidth > 0) {
+        try { tab.fit.fit(); } catch { /* ignore */ }
+      }
+    });
+    tab.observer.observe(host);
+  }
+  return tab;
+}
+function wsStartTerminalStream(tab) {
+  if (tab.es) return;
+  const streamUrl = tab.hostTerminal
+    ? "/host-terminal/stream"
+    : "/terminal/stream?id=" + encodeURIComponent(tab.termId);
+  const es = new EventSource(streamUrl);
+  tab.es = es;
+  es.onmessage = (ev) => {
+    let msg = null;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "data") {
+      tab.term.write(String(msg.data == null ? "" : msg.data));
+    } else if (msg.type === "exit") {
+      tab.exited = true;
+      const code = msg.code != null ? " (code " + msg.code + ")" : "";
+      tab.term.write("\r\n\x1b[2m[process exited" + code + "]\x1b[0m\r\n");
+      try { es.close(); } catch { /* ignore */ }
+      tab.es = null;
+    }
+  };
+  es.onerror = () => {
+    if (es.readyState === EventSource.CLOSED) {
+      try { es.close(); } catch { /* ignore */ }
+      if (tab.es === es) tab.es = null;
+      if (!tab.exited) {
+        tab.exited = true;
+        tab.term.write("\r\n\x1b[2m[terminal disconnected]\x1b[0m\r\n");
+      }
+    }
+  };
+}
+function wsRemoveTab(tab) {
+  if (!tab || !tab.pane) return;
+  const pane = tab.pane;
+  const idx = pane.tabs.indexOf(tab);
+  if (idx < 0) return;
+  pane.tabs.splice(idx, 1);
+  wsState.tabs.delete(tab.id);
+  if (tab.kind === "terminal") {
+    try { if (tab.es) tab.es.close(); } catch { /* ignore */ }
+    try { if (tab.observer) tab.observer.disconnect(); } catch { /* ignore */ }
+    try { if (tab.term) tab.term.dispose(); } catch { /* ignore */ }
+    if (tab.hostTerminal) {
+      if (hostTerminal.tabId === tab.id) hostTerminal.tabId = null;
+    } else {
+      termPost("/terminal/close", { id: tab.termId }).catch(() => {});
+    }
+  } else if (tab.kind === "image" && tab.objectUrl) {
+    try { URL.revokeObjectURL(tab.objectUrl); } catch { /* ignore */ }
+  } else if (tab.kind === "browser") {
+    if (tab.native) {
+      nativeBrowserTabs.delete(tab.id);
+      wsPostHost({ type: "browser:close", id: tab.id });
+      wsSyncNativeBrowsers(true);
+    } else if (tab.frame) {
+      try { tab.frame.src = "about:blank"; } catch { /* ignore */ }
+    }
+  }
+  try { tab.host.remove(); } catch { /* ignore */ }
+  if (pane.activeId === tab.id) pane.activeId = pane.tabs.length ? pane.tabs[Math.min(idx, pane.tabs.length - 1)].id : null;
+  if (!pane.tabs.length) {
+    wsRemovePane(pane);
+    return;
+  }
+  wsSyncPane(pane);
+  const active = pane.tabs.find((t) => t.id === pane.activeId);
+  if (active) wsActivateTab(active);
+  else wsRenderPaneTabs(pane);
+  wsSyncMode();
+}
+async function wsOpenTerminal(kind) {
+  kind = kind === "powershell" || kind === "pi" ? kind : "cmd";
+  closeAllPopovers();
+  if (window.__APPELLO_DEMO__) {
+    toast("The embedded terminal is available in the installed app; this is a static demo.");
+    return null;
+  }
+  try {
+    if (kind === "pi") {
+      await wsEnsureHostTerminal();
+      if (hostTerminal.available) {
+        if (hostTerminal.tabId && wsState.tabs.has(hostTerminal.tabId)) {
+          const existing = wsState.tabs.get(hostTerminal.tabId);
+          if (existing && existing.pane) wsActivateTab(existing);
+          return { id: "host", kind: "host", title: "pi" };
+        }
+        await loadTerminalAssets();
+        const pane = wsTargetPane();
+        wsState.lastKind = kind;
+        const tab = wsMakeHostTerminalTab();
+        wsAddTab(pane, tab);
+        hostTerminal.tabId = tab.id;
+        return { id: "host", kind: "host", title: "pi" };
+      }
+    }
+    await loadTerminalAssets();
+    const meta = await termPost("/terminal/create", { kind, cols: 100, rows: 30 });
+    if (!meta || !meta.id) throw new Error("Could not create terminal.");
+    const pane = wsTargetPane();
+    wsState.lastKind = kind;
+    wsAddTab(pane, wsMakeTerminalTab(meta));
+    return meta;
+  } catch (err) {
+    const msg = err && err.message ? err.message : String(err);
+    toast("Terminal unavailable: " + msg);
+    return null;
+  }
+}
+function makeBrowserTabTemplate() {
+  const id = wsNewTabId();
+  const host = document.createElement("div");
+  host.className = "wsview browser";
+  const bar = document.createElement("div");
+  bar.className = "bsbar";
+  const form = document.createElement("form");
+  form.className = "bsform";
+  const input = document.createElement("input");
+  input.className = "bsinput";
+  input.type = "text";
+  input.placeholder = "http://localhost:5173";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  const go = document.createElement("button");
+  go.type = "submit";
+  go.className = "bsbtn";
+  go.textContent = "Go";
+  form.append(input, go);
+  const reload = document.createElement("button");
+  reload.type = "button";
+  reload.className = "bsicon";
+  reload.title = "Reload";
+  reload.textContent = "\u21bb";
+  const popout = document.createElement("button");
+  popout.type = "button";
+  popout.className = "bsicon";
+  popout.title = "Open floating Browser window";
+  popout.textContent = "\u29c9";
+  const openpc = document.createElement("button");
+  openpc.type = "button";
+  openpc.className = "bsicon";
+  openpc.title = "Open this URL in the PC's browser";
+  openpc.textContent = "\u2197";
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "bsicon";
+  back.title = "Back";
+  back.textContent = "\u2190";
+  const forward = document.createElement("button");
+  forward.type = "button";
+  forward.className = "bsicon";
+  forward.title = "Forward";
+  forward.textContent = "\u2192";
+  bar.append(back, forward, form, reload, popout, openpc);
+  const page = document.createElement("div");
+  page.className = "bspage";
+  const empty = document.createElement("div");
+  empty.className = "bsempty";
+  empty.textContent = "Enter an HTTP(S) address to start browsing.";
+  let frame = null;
+  let nativeHost = null;
+  if (nativeBrowserHost) {
+    nativeHost = document.createElement("div");
+    nativeHost.className = "bnative";
+    page.append(empty, nativeHost);
+  } else {
+    frame = document.createElement("iframe");
+    frame.title = "Browser";
+    frame.hidden = true;
+    frame.setAttribute("sandbox", "allow-same-origin allow-scripts allow-forms allow-popups allow-modals");
+    page.append(empty, frame);
+  }
+  host.append(bar, page);
+  const tab = {
+    id, kind: "browser", title: "Browser", host, input, frame, empty, nativeHost,
+    native: nativeBrowserHost, floating: false, url: "", pane: null,
+  };
+  if (nativeBrowserHost) nativeBrowserTabs.set(id, tab);
+  back.addEventListener("click", () => {
+    if (tab.native) wsPostHost({ type: "browser:back", id });
+    else if (frame && frame.contentWindow) { try { frame.contentWindow.history.back(); } catch { /* ignore */ } }
+  });
+  forward.addEventListener("click", () => {
+    if (tab.native) wsPostHost({ type: "browser:forward", id });
+    else if (frame && frame.contentWindow) { try { frame.contentWindow.history.forward(); } catch { /* ignore */ } }
+  });
+  form.addEventListener("submit", (ev) => { ev.preventDefault(); wsBrowserGo(tab, input.value); });
+  reload.addEventListener("click", () => { if (tab.url) wsBrowserGo(tab, tab.url); });
+  popout.addEventListener("click", () => openFloatingBrowser(tab.url || input.value));
+  openpc.addEventListener("click", () => {
+    const v = String(tab.url || input.value || "").trim();
+    if (!v) { toast("Enter a URL first"); return; }
+    cmd({ type: "open_url", url: /^https?:\/\//i.test(v) ? v : "https://" + v });
+    toast("Opening on the PC\u2026");
+  });
+  return tab;
+}
+const wsFloatingBrowsers = new Set();
+function wsBrowserGo(tab, url) {
+  let raw = String(url || "").trim();
+  if (!raw) return;
+  if (!/^https?:\/\//i.test(raw)) raw = "http://" + raw;
+  tab.input.value = raw;
+  tab.url = raw;
+  try { localStorage.setItem("piRemote.browserUrl", raw); } catch { /* ignore */ }
+  tab.empty.hidden = true;
+  if (tab.native) {
+    if (!nativeBrowserTabs.has(tab.id)) nativeBrowserTabs.set(tab.id, tab);
+    wsPostHost({ type: "browser:navigate", id: tab.id, url: raw });
+    wsSyncNativeBrowsers(true);
+  } else if (tab.frame) {
+    tab.frame.hidden = false;
+    tab.frame.src = "/web?url=" + encodeURIComponent(raw);
+  }
+  tab.title = wsBrowserTitleFor(raw);
+  if (tab.pane) wsRenderPaneTabs(tab.pane);
+  else if (tab.titleEl) tab.titleEl.textContent = tab.title;
+}
+function wsBrowserNav(source, url) {
+  for (const tab of wsState.tabs.values()) {
+    if (tab.kind === "browser" && tab.frame && source === tab.frame.contentWindow) {
+      wsBrowserGo(tab, url);
+      return;
+    }
+  }
+  for (const tab of wsFloatingBrowsers) {
+    if (tab.frame && source === tab.frame.contentWindow) {
+      wsBrowserGo(tab, url);
+      return;
+    }
+  }
+}
+function openFloatingBrowser(url) {
+  const id = wsNewTabId();
+  const win = document.createElement("div");
+  win.className = "browserfloat";
+  const head = document.createElement("div");
+  head.className = "bfhead";
+  const title = document.createElement("b");
+  title.textContent = "Browser";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "bfclose";
+  close.title = "Close browser window";
+  close.textContent = "\u00d7";
+  head.append(title, close);
+  const bar = document.createElement("div");
+  bar.className = "bsbar";
+  const form = document.createElement("form");
+  form.className = "bsform";
+  const input = document.createElement("input");
+  input.className = "bsinput";
+  input.type = "text";
+  input.placeholder = "http://localhost:5173";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  const go = document.createElement("button");
+  go.type = "submit";
+  go.className = "bsbtn";
+  go.textContent = "Go";
+  form.append(input, go);
+  const reload = document.createElement("button");
+  reload.type = "button";
+  reload.className = "bsicon";
+  reload.title = "Reload";
+  reload.textContent = "\u21bb";
+  const openpc = document.createElement("button");
+  openpc.type = "button";
+  openpc.className = "bsicon";
+  openpc.title = "Open this URL in the PC's browser";
+  openpc.textContent = "\u2197";
+  bar.append(form, reload, openpc);
+  const page = document.createElement("div");
+  page.className = "bspage";
+  const empty = document.createElement("div");
+  empty.className = "bsempty";
+  empty.textContent = "Enter an HTTP(S) address to start browsing.";
+  let frame = null;
+  let nativeHost = null;
+  if (nativeBrowserHost) {
+    nativeHost = document.createElement("div");
+    nativeHost.className = "bnative";
+    page.append(empty, nativeHost);
+  } else {
+    frame = document.createElement("iframe");
+    frame.title = "Browser";
+    frame.hidden = true;
+    frame.setAttribute("sandbox", "allow-same-origin allow-scripts allow-forms allow-popups allow-modals");
+    page.append(empty, frame);
+  }
+  win.append(head, bar, page);
+  document.body.appendChild(win);
+  const tab = {
+    id, kind: "browser", floating: true, title: "Browser", win, titleEl: title, input, frame, empty, nativeHost,
+    native: nativeBrowserHost, url: "", pane: null,
+  };
+  if (nativeBrowserHost) nativeBrowserTabs.set(id, tab);
+  wsFloatingBrowsers.add(tab);
+  form.addEventListener("submit", (ev) => { ev.preventDefault(); wsBrowserGo(tab, input.value); });
+  reload.addEventListener("click", () => { if (tab.url) wsBrowserGo(tab, tab.url); });
+  openpc.addEventListener("click", () => {
+    const v = String(tab.url || input.value || "").trim();
+    if (!v) { toast("Enter a URL first"); return; }
+    cmd({ type: "open_url", url: /^https?:\/\//i.test(v) ? v : "https://" + v });
+    toast("Opening on the PC\u2026");
+  });
+  close.addEventListener("click", () => {
+    wsFloatingBrowsers.delete(tab);
+    if (tab.native) {
+      nativeBrowserTabs.delete(tab.id);
+      wsPostHost({ type: "browser:close", id: tab.id });
+      wsSyncNativeBrowsers(true);
+    } else if (frame) {
+      try { frame.src = "about:blank"; } catch { /* ignore */ }
+    }
+    win.remove();
+  });
+  head.addEventListener("pointerdown", (ev) => {
+    if (ev.target && ev.target.closest && ev.target.closest("button")) return;
+    ev.preventDefault();
+    const rect = win.getBoundingClientRect();
+    const offX = ev.clientX - rect.left;
+    const offY = ev.clientY - rect.top;
+    win.style.transform = "none";
+    win.style.left = rect.left + "px";
+    win.style.top = rect.top + "px";
+    const move = (e2) => {
+      win.style.left = Math.max(0, Math.min(innerWidth - 80, e2.clientX - offX)) + "px";
+      win.style.top = Math.max(0, Math.min(innerHeight - 40, e2.clientY - offY)) + "px";
+    };
+    const up = () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+  });
+  if (url) wsBrowserGo(tab, url);
+  else setTimeout(() => { try { input.focus(); } catch { /* ignore */ } }, 30);
+  return tab;
+}
+function openBrowserTab(url) {
+  closeAllPopovers();
+  if (window.__APPELLO_DEMO__) {
+    toast("The docked browser is available in the installed app; this is a static demo.");
+    return null;
+  }
+  const pane = wsTargetPane();
+  const tab = makeBrowserTabTemplate();
+  wsAddTab(pane, tab);
+  let target = String(url || "").trim();
+  if (!target) {
+    try { target = localStorage.getItem("piRemote.browserUrl") || ""; } catch { /* ignore */ }
+  }
+  if (target) wsBrowserGo(tab, target);
+  else setTimeout(() => { try { tab.input.focus(); } catch { /* ignore */ } }, 30);
+  return tab;
+}
+function openPanePlusMenu(pane, anchor) {
+  const pop = $("menupop");
+  if (!pop || !anchor) return;
+  if (menuPopOpen && menuPopAnchor === anchor) { closeMenuPop(); return; }
+  closeAllPopovers();
+  menuPopAnchor = anchor;
+  menuPopOpen = true;
+  pop.hidden = false;
+  pop.innerHTML = "";
+  pop.appendChild(popCloseBtn(() => closeMenuPop()));
+  const items = [
+    { label: "New terminal", run: () => { wsState.activePaneId = pane.id; wsOpenTerminal(wsState.lastKind || "cmd"); } },
+    { label: "New browser tab", run: () => { wsState.activePaneId = pane.id; openBrowserTab(); } },
+    { label: "Choose images\u2026", run: () => { wsState.activePaneId = pane.id; wsPickImages(pane); } },
+  ];
+  for (const item of items) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "mnitem";
+    b.textContent = item.label;
+    b.onclick = (ev) => { ev.stopPropagation(); closeMenuPop(); item.run(); };
+    pop.appendChild(b);
+  }
+  positionMenuPop(anchor);
+}
+let wsFileDragDepth = 0;
+document.addEventListener("dragenter", (ev) => {
+  if (!wsHasFiles(ev)) return;
+  wsFileDragDepth++;
+  document.body.classList.add("file-dragging");
+});
+document.addEventListener("dragleave", (ev) => {
+  if (!wsHasFiles(ev)) return;
+  wsFileDragDepth = Math.max(0, wsFileDragDepth - 1);
+  if (!wsFileDragDepth) document.body.classList.remove("file-dragging");
+});
+document.addEventListener("dragover", (ev) => {
+  if (wsHasFiles(ev)) ev.preventDefault();
+});
+document.addEventListener("drop", () => {
+  wsFileDragDepth = 0;
+  document.body.classList.remove("file-dragging");
+});
+addEventListener("beforeunload", () => {
+  for (const tab of wsState.tabs.values()) {
+    if (tab.kind !== "terminal" || tab.hostTerminal) continue;
+    try {
+      fetch("/terminal/close", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: tab.termId }),
+        keepalive: true,
+      });
+    } catch { /* best effort */ }
+  }
+});
+
 $("skillsbtn").onclick = () => skillsDialog();
 $("membtn").onclick = () => memoryDialog();
 let skillsCache = null; // { skills, at, cwd } cached while the page lives
@@ -7150,13 +8687,14 @@ function memoryDialog() {
   }).catch(() => build({ files: [], error: "bridge did not answer" }));
 }
 
-$("cardBrowser").onclick = () => setBrowser(!browserOpen);
+$("cardBrowser").onclick = () => openBrowserTab();
 $("cardMore").onclick = () => moreDialog($("cardMore"));
 $("chipWsBtn").onclick = () => openDrawer();
 // ---------- drag-resize the sidebar and the tools panel (desktop, remembered) ----------
 (function panelResize() {
   const drawer = $("drawer"), right = $("right"), browser = $("browserpane");
   const isDesktop = () => matchMedia("(min-width: 768px)").matches;
+  const maxRightWidth = () => Math.max(360, innerWidth - (drawer.getBoundingClientRect().width || 0) - 320);
   const store = {
     get: (k) => { try { return parseInt(localStorage.getItem(k) || "", 10) || 0; } catch { return 0; } },
     set: (k, v) => { try { localStorage.setItem(k, String(Math.round(v))); } catch { /* private mode */ } },
@@ -7170,7 +8708,11 @@ $("chipWsBtn").onclick = () => openDrawer();
     }
     const sb = store.get("piRemote.sidebarW"), rp = store.get("piRemote.rightW"), bw = store.get("piRemote.browserW");
     if (sb) { drawer.style.width = sb + "px"; drawer.style.flex = "none"; }
-    if (rp) { right.style.width = rp + "px"; right.style.flex = "none"; }
+    if (rp) {
+      const w = Math.min(rp, maxRightWidth());
+      right.style.width = w + "px";
+      right.style.flex = "none";
+    }
     if (bw) {
       // keep the chat usable: browser pane never wider than the window allows
       const maxW = Math.max(300, innerWidth - (sb || 278) - 320);
@@ -7189,11 +8731,12 @@ $("chipWsBtn").onclick = () => openDrawer();
       document.body.classList.add("resizing");
       const startX = e.clientX;
       const startW = target.getBoundingClientRect().width;
+      const limit = typeof max === "function" ? max() : max;
       let pendingX = null, raf = 0;
       const apply = () => {
         raf = 0;
         if (pendingX === null) return;
-        const w = Math.max(min, Math.min(max, startW + sign * (pendingX - startX)));
+        const w = Math.max(min, Math.min(limit, startW + sign * (pendingX - startX)));
         target.style.width = w + "px";
         target.style.flex = "none";
       };
@@ -7218,7 +8761,7 @@ $("chipWsBtn").onclick = () => openDrawer();
     });
   };
   drag($("sbresize"), drawer, 1, 210, 600, "piRemote.sidebarW");
-  drag($("rzright"), right, -1, 240, 820, "piRemote.rightW");
+  drag($("rzright"), right, -1, 240, () => Math.max(360, innerWidth - (drawer.getBoundingClientRect().width || 0) - 320), "piRemote.rightW");
   drag($("rzbrowser"), browser, -1, 300, 1100, "piRemote.browserW");
   restore();
   // when the browser pane opens, re-apply its remembered width
@@ -7232,11 +8775,11 @@ $("chipWsBtn").onclick = () => openDrawer();
 window.addEventListener("keydown", (e) => {
   if (!e.ctrlKey || e.altKey || e.metaKey) return;
   const k = e.key.toLowerCase();
-  if (k === "p") { e.preventDefault(); openWorkspaceFiles(); }
-  else if (k === "`") { e.preventDefault(); openWorkspaceTerminal(); }
-  else if (k === "t") { e.preventDefault(); $("cardBrowser").onclick(); }
-  else if (k === "b") { e.preventDefault(); toggleSidebar(); }
-});
+  if (k === "p") { e.preventDefault(); e.stopPropagation(); openWorkspaceFiles(); }
+  else if (k === "`") { e.preventDefault(); e.stopPropagation(); openWorkspaceTerminal(); }
+  else if (k === "t") { e.preventDefault(); e.stopPropagation(); $("cardBrowser").onclick(); }
+  else if (k === "b") { e.preventDefault(); e.stopPropagation(); toggleSidebar(); }
+}, true);
 
 // paste images straight into the textarea
 input.addEventListener("paste", (e) => {
@@ -8094,13 +9637,11 @@ function renderStats(u) {
 }
 // The pill rides directly above the composer block (chips + input), centred,
 // floating over the chat and staying put while the chat scrolls.
-// Where the user dragged the pill to (within #main), remembered across reloads.
+// It starts centred on every load; hold it for a second to move it for the
+// current session. Double-click snaps it back above the composer.
 let usagePillPos = null;
 let usagePillClosed = false; // hidden with its ✕ until the page is refreshed
-try {
-  const saved = localStorage.getItem("piRemote.usagePillPos");
-  if (saved) usagePillPos = JSON.parse(saved);
-} catch { /* ignore */ }
+try { localStorage.removeItem("piRemote.usagePillPos"); } catch { /* ignore */ }
 
 function clampUsagePill(left, top) {
   const pill = $("usagePill"), main = $("main");
@@ -8171,40 +9712,73 @@ function positionScrollFab() {
   fab.style.bottom = Math.max(6, Math.round(mainRect.height - blockTop + 12)) + "px";
 }
 
-// Drag the pill anywhere inside the chat panel; double-click snaps it back
-// above the composer.
-(function usagePillDrag() {
+// Drag only after a deliberate one-second press, so ordinary clicks and the
+// close button never move the pill. Position is session-only: reloads start
+// centered again.
+(function usagePillHoldDrag() {
   const pill = $("usagePill");
   if (!pill) return;
+  const HOLD_MS = 1000;
   pill.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.target && e.target.closest && e.target.closest(".upx")) return;
     e.preventDefault();
     e.stopPropagation();
-    const mainRect = $("main").getBoundingClientRect();
-    const r = pill.getBoundingClientRect();
-    const dx = e.clientX - r.left, dy = e.clientY - r.top;
-    pill.classList.add("dragging");
-    try { pill.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const rect0 = pill.getBoundingClientRect();
+    const mainRect0 = $("main").getBoundingClientRect();
+    const offsetX = e.clientX - rect0.left;
+    const offsetY = e.clientY - rect0.top;
+    let mainRect = mainRect0;
+    let armed = false;
+    let timer = 0;
+    let finished = false;
+    try { pill.setPointerCapture(pointerId); } catch { /* synthetic event */ }
+    const finish = (keepPosition) => {
+      if (finished) return;
+      finished = true;
+      if (timer) clearTimeout(timer);
+      timer = 0;
+      armed = false;
+      pill.classList.remove("dragging");
+      pill.removeEventListener("pointermove", move);
+      pill.removeEventListener("pointerup", up);
+      pill.removeEventListener("pointercancel", up);
+      try { pill.releasePointerCapture(pointerId); } catch { /* already released */ }
+      if (!keepPosition) { usagePillPos = null; positionUsagePill(); }
+    };
     const move = (ev) => {
-      usagePillPos = clampUsagePill(ev.clientX - mainRect.left - dx, ev.clientY - mainRect.top - dy);
+      if (ev.pointerId !== pointerId) return;
+      if (!armed) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 8) finish(false);
+        return;
+      }
+      ev.preventDefault();
+      usagePillPos = clampUsagePill(ev.clientX - mainRect.left - offsetX, ev.clientY - mainRect.top - offsetY);
       pill.style.left = usagePillPos.left + "px";
       pill.style.top = usagePillPos.top + "px";
       pill.style.transform = "none";
     };
-    const up = () => {
-      pill.removeEventListener("pointermove", move);
-      pill.removeEventListener("pointerup", up);
-      pill.removeEventListener("pointercancel", up);
-      pill.classList.remove("dragging");
-      if (usagePillPos) { try { localStorage.setItem("piRemote.usagePillPos", JSON.stringify(usagePillPos)); } catch { /* private */ } }
+    const up = (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      finish(true);
     };
     pill.addEventListener("pointermove", move);
     pill.addEventListener("pointerup", up);
     pill.addEventListener("pointercancel", up);
+    timer = setTimeout(() => {
+      timer = 0;
+      armed = true;
+      mainRect = $("main").getBoundingClientRect();
+      const r = pill.getBoundingClientRect();
+      usagePillPos = clampUsagePill(r.left - mainRect.left, r.top - mainRect.top);
+      pill.classList.add("dragging");
+    }, HOLD_MS);
   });
   pill.addEventListener("dblclick", () => {
     usagePillPos = null;
-    try { localStorage.removeItem("piRemote.usagePillPos"); } catch { /* ignore */ }
     positionUsagePill();
   });
 })();

@@ -116,13 +116,41 @@ internal sealed class BridgeConfig
 
     public void StartPi(string folder)
     {
+        // Run pi inside a pseudo-console owned by the host-terminal helper.
+        // The pi TUI is streamed into the harness workspace (same connected
+        // session as the left chat), with no external console window.
+        var helper = Path.Combine(AgentDir, "terminal", "host-pty.mjs");
+        var nodePty = Path.Combine(AgentDir, "terminal", "node_modules", "node-pty");
+        if (File.Exists(helper) && Directory.Exists(nodePty))
+        {
+            try
+            {
+                var helperPsi = new ProcessStartInfo
+                {
+                    FileName = "node",
+                    Arguments = "\"" + helper + "\"",
+                    WorkingDirectory = folder,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                };
+                helperPsi.Environment["APPELLO_HOST_TERMINAL_PORT"] = (Port + 1).ToString();
+                Process.Start(helperPsi);
+                return;
+            }
+            catch
+            {
+                // Fall through to the plain hidden launch when node or the
+                // helper is unavailable.
+            }
+        }
         var psi = new ProcessStartInfo
         {
             FileName = "cmd.exe",
-            Arguments = "/k title Appello Harness Agent && pi",
+            Arguments = "/c title Appello Harness Agent && pi",
             WorkingDirectory = folder,
             UseShellExecute = true,
-            WindowStyle = ProcessWindowStyle.Minimized,
+            WindowStyle = ProcessWindowStyle.Hidden,
         };
         Process.Start(psi);
     }

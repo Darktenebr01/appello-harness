@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4
+
+- **Embedded terminal and split workspace:** the right-side workspace now hosts cmd.exe, PowerShell, pi terminals, browser tabs and image tabs. Terminals use xterm.js with a vendored node-pty runtime; tabs can be dragged between side-by-side panes, the divider resizes, panes can be split left or right, and closing all tabs returns to the workspace Start panel. The **+** button opens Quick Actions (Workspace files, New terminal, Browser, Images, More tools); images can be opened or dropped as tabs, and Browser has a draggable floating-window mode.
+- **Native browser tabs in the desktop app:** browser tabs render through real child WebView2 views instead of the server-side proxied iframe, so Google, YouTube and other modern sites load properly. Address/title sync, Back/Forward, reload, open-on-PC and floating browser are supported; the web/phone UI keeps the proxy fallback.
+- **Connected pi starts inside the harness:** the desktop shell launches the connected pi inside a hidden pseudo-console through `product/terminal/host-pty.mjs`, with no separate console window. The workspace automatically opens a **pi** tab showing that same connected TUI, so the left chat and terminal share one session; the terminal’s pi option reuses that tab. The window now opens maximized, and the workspace keeps a narrow default width so the chat stays wide.
+- **Desktop updates and polish:** the top Application menu was removed; GitHub update checking now lives in **Settings → General** with a startup checkbox and “Check for updates now”. The update card was cleaned up, the floating usage/status pill is centered with a deliberate 1-second hold-to-move gesture (double-click recenters), and the uninstaller now gets Start Menu and folder shortcuts plus the Appello icon.
+- **Provider cleanup:** deleting a provider now removes its config/key and hides it from the model menus while preserving unrelated `models.json` fields.
+- Kept the 1.3.5 Windows setup wizard, optional Qwen4/llama.cpp downloads, download percentages and the sanitized portable archive.
+
 ## 1.3.5
 
 - Fixed the installer crash that showed `Split-Path : Cannot bind argument to parameter 'Path' because it is null` and exited with code 1 before copying any files. The stale `$MyInvocation.MyCommand.Path` call was removed from `installer\install.ps1`.
