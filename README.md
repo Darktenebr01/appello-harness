@@ -78,10 +78,11 @@ Download **`AppelloHarness-Setup-1.2.exe`** from the
    - the pi runtime, settings, extensions, npm packages and themes into `%USERPROFILE%\.pi\agent`,
    - skills into `%USERPROFILE%\.agents\skills`,
    - the remote project into `%USERPROFILE%\pi-remote`.
+   - the desktop app (`desktop\AppelloHarness.exe`) into `%USERPROFILE%\pi-remote\desktop`.
 2. The installer checks Node.js >= 22.19 and can offer `winget install OpenJS.NodeJS.LTS` if it is
    missing. Node is the only external runtime requirement.
-3. It adds `%USERPROFILE%\.pi\agent\bin` to your user PATH, creates Desktop and Start Menu shortcuts,
-   runs a pi runtime smoke test and registers `installer/uninstall.ps1`.
+3. It adds `%USERPROFILE%\.pi\agent\bin` to your user PATH, creates Desktop and Start Menu shortcuts
+   for the desktop app, runs a pi runtime smoke test and registers `installer/uninstall.ps1`.
 4. Launch `pi` (or `run.bat` inside your pi-remote folder), sign in with `/login` if your provider
    needs a key, and open the URL the bridge prints. Open **Settings → Models** in the web UI to add
    API keys or custom providers. The bridge creates a fresh token in
@@ -195,7 +196,9 @@ Outputs:
 - `dist/appello-harness.zip` (+ `.sha256`): sanitized portable archive with `manifest.json`,
   `restore_harness.py`, `pi/agent`, `skills` and `remote`
 - `dist/AppelloHarness-Setup-<version>.exe` (+ `.sha256`): single-file Windows installer with the
-  archive embedded
+  archive and the desktop app embedded
+- `dist/desktop/AppelloHarness.exe`: prebuilt single-file desktop shell, committed to the repo and
+  included in the installer payload (Windows Desktop and WebView2)
 
 On GitHub, pushing a `v*` tag (or running the workflow manually) runs
 [`.github/workflows/release.yml`](.github/workflows/release.yml): it runs the tests, bootstraps the

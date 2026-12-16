@@ -1,5 +1,8 @@
 # build output
-dist/
+dist/*
+!dist/desktop/
+dist/desktop/*
+!dist/desktop/AppelloHarness.exe
 desktop/bin/
 desktop/obj/
 *.pyc

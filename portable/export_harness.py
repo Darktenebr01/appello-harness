@@ -360,6 +360,10 @@ def collect_remote(c: Collector) -> None:
     docs = REMOTE_DIR / "docs"
     if docs.exists():
         c.add_tree(f"{PACKAGE_ROOT}/remote/docs", docs, keep=remote_keep)
+    desktop_exe = REMOTE_DIR / "dist" / "desktop" / "AppelloHarness.exe"
+    if not desktop_exe.exists():
+        raise SystemExit(f"desktop app missing: {desktop_exe} (publish desktop/AppelloHarness.Desktop.csproj first)")
+    c.add_file(f"{PACKAGE_ROOT}/remote/desktop/AppelloHarness.exe", desktop_exe)
     android = REMOTE_DIR / "android"
     if android.exists():
         for rel in ANDROID_FILES:

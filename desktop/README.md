@@ -25,8 +25,11 @@ Requires the .NET SDK and the WebView2 Runtime (included with current Windows
 ```powershell
 dotnet publish desktop\AppelloHarness.Desktop.csproj -c Release -r win-x64 `
   --self-contained true -p:PublishSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true -o dist\desktop
+  -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None `
+  -p:DebugSymbols=false -o dist\desktop
 ```
 
 The single-file `dist\desktop\AppelloHarness.exe` is self-contained and does
-not require a separate .NET install.
+not require a separate .NET install. It is committed to the repository and
+embedded in the Windows installer, which also creates the Desktop and Start
+Menu shortcuts pointing at it.

@@ -158,6 +158,11 @@ Say "  remote: $($r3.copied) copied, $($r3.kept) kept"
 $rewritten = (Rewrite-Placeholders $AgentDir) + (Rewrite-Placeholders $SkillsDir) + (Rewrite-Placeholders $RemoteDir)
 Say "  placeholders filled in: $rewritten files"
 
+$desktopExe = Join-Path $RemoteDir "desktop\AppelloHarness.exe"
+if (-not (Test-Path -LiteralPath $desktopExe)) {
+  throw "desktop app missing from payload: desktop\AppelloHarness.exe"
+}
+
 $authFile = Join-Path $AgentDir "auth.json"
 if (-not (Test-Path -LiteralPath $authFile)) {
   [IO.File]::WriteAllText($authFile, "{}\n", (New-Object Text.UTF8Encoding($false)))
@@ -220,6 +225,7 @@ if (-not (($env:Path -split ';') | Where-Object { $_.TrimEnd('\').ToLowerInvaria
 
 # ---- 6. shortcuts + uninstaller entry -------------------------------------------
 $runBat = Join-Path $RemoteDir "run.bat"
+$desktopExe = Join-Path $RemoteDir "desktop\AppelloHarness.exe"
 $shell = New-Object -ComObject WScript.Shell
 function New-Shortcut([string]$lnk, [string]$target, [string]$args_, [string]$workdir, [string]$icon) {
   $s = $shell.CreateShortcut($lnk)
@@ -229,7 +235,14 @@ function New-Shortcut([string]$lnk, [string]$target, [string]$args_, [string]$wo
   if ($icon) { $s.IconLocation = $icon }
   $s.Save()
 }
-if (Test-Path -LiteralPath $runBat) {
+if (Test-Path -LiteralPath $desktopExe) {
+  $desktop = [Environment]::GetFolderPath("Desktop")
+  $startMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "Appello Harness"
+  New-Item -ItemType Directory -Force -Path $startMenu | Out-Null
+  New-Shortcut (Join-Path $desktop "Appello Harness.lnk") $desktopExe "" $RemoteDir "$desktopExe,0"
+  New-Shortcut (Join-Path $startMenu "Appello Harness.lnk") $desktopExe "" $RemoteDir "$desktopExe,0"
+  Say "  shortcuts created for the desktop app (Desktop, Start Menu)"
+} elseif (Test-Path -LiteralPath $runBat) {
   $cmdExe = Join-Path $env:SystemRoot "System32\cmd.exe"
   $args_ = "/c ""$runBat"""
   $desktop = [Environment]::GetFolderPath("Desktop")
@@ -277,7 +290,7 @@ if ((Test-Path -LiteralPath $launcher) -and (Get-Command node -ErrorAction Silen
 Say ""
 Say "Appello Harness installed."
 Say "  1. open a NEW terminal (PATH changed) and run:  pi"
-Say "  2. or double-click the 'Appello Harness' shortcut (runs $runBat)"
+Say "  2. or double-click the 'Appello Harness' shortcut (desktop app: $desktopExe)"
 Say "  3. login with /login when your provider needs a key"
 Say "  4. local models are discovered automatically from a running Ollama server (OLLAMA_HOST, default 127.0.0.1:11434)"
 exit 0
