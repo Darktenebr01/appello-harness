@@ -111,15 +111,18 @@ foreach ($pair in @(@("HOME", $home_), @("REMOTE", $remote), @("PI_ENV", $piEnv)
 
 $textExt = @('.json', '.ts', '.js', '.mjs', '.cjs', '.html', '.md', '.bat', '.cmd', '.ps1', '.xml', '.java', '.txt', '.yaml', '.yml', '.css', '.svg', '.properties')
 
-function Copy-Section([string]$srcRoot, [string]$dstRoot, [string[]]$protectedNames) {
+function Copy-Section([string]$srcRoot, [string]$dstRoot, [string[]]$preserveRel) {
   $copied = 0; $kept = 0
   if (-not (Test-Path -LiteralPath $srcRoot)) { return @{ copied = 0; kept = 0 } }
   $srcFull = (Resolve-Path $srcRoot).Path
   foreach ($file in [IO.Directory]::EnumerateFiles($srcFull, "*", [IO.SearchOption]::AllDirectories)) {
     $rel = $file.Substring($srcFull.Length).TrimStart('\')
+    $relKey = $rel.Replace('/', '\')
     $dst = Join-Path $dstRoot $rel
-    $name = [IO.Path]::GetFileName($dst)
-    if ((Test-Path -LiteralPath (LongPath $dst)) -and (-not $Force -or ($protectedNames -contains $name))) { $kept++; continue }
+    # A reinstall must refresh the app's runtime files (extension, terminal,
+    # web UI, desktop exe), otherwise the old extension keeps serving a new
+    # web index and asset routes such as /vendor/xterm.js 404.
+    if ((Test-Path -LiteralPath (LongPath $dst)) -and ($preserveRel -contains $relKey)) { $kept++; continue }
     $dir = Split-Path $dst -Parent
     [IO.Directory]::CreateDirectory((LongPath $dir)) | Out-Null
     [IO.File]::Copy((LongPath $file), (LongPath $dst), $true)
@@ -148,7 +151,11 @@ function Rewrite-Placeholders([string]$root) {
 }
 
 Say "copying files..."
-$r1 = Copy-Section (Join-Path $Payload "pi\agent") $AgentDir @("auth.json", "pi-remote-token")
+$agentPreserve = @(
+  "auth.json", "pi-remote-token", "settings.json", "models.json", "keybindings.json",
+  "pi-crew.json", "pi-auto-compact.json", "pi-vcc-config.json", "web-search.json"
+)
+$r1 = Copy-Section (Join-Path $Payload "pi\agent") $AgentDir $agentPreserve
 Say "  agent: $($r1.copied) copied, $($r1.kept) kept"
 $r2 = Copy-Section (Join-Path $Payload "skills") $SkillsDir @()
 Say "  skills: $($r2.copied) copied, $($r2.kept) kept"

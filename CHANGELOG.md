@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- **Fixed reinstalls keeping stale runtime files:** `install.ps1` now refreshes app-owned files on every install instead of keeping existing copies. A fresh 1.4 install over an older installation kept the old `pi-remote.ts` extension, which served the new web index without the new `/vendor` and `/terminal` routes and caused `Terminal unavailable: Could not load /vendor/xterm.js`. Runtime files (extensions, terminal helper/node-pty, `bin`, `install`, `npm`, remote web/desktop and the bundled skill) now update in place while user configs (`settings.json`, `models.json`, `keybindings.json`, `pi-crew.json`, `pi-auto-compact.json`, `pi-vcc-config.json`, `web-search.json`), credentials and the bridge token are preserved.
+- **Older running bridges restarted automatically:** the desktop app now probes the running bridge for the terminal asset route before attaching. If an older pre-1.4 pi bridge is still running after an update, it is stopped and a fresh host-terminal bridge is started so the workspace terminal works instead of 404ing.
+- The bridge `/version` response now advertises its terminal/host-terminal/native-browser features for future compatibility checks.
+
 ## 1.4
 
 - **Embedded terminal and split workspace:** the right-side workspace now hosts cmd.exe, PowerShell, pi terminals, browser tabs and image tabs. Terminals use xterm.js with a vendored node-pty runtime; tabs can be dragged between side-by-side panes, the divider resizes, panes can be split left or right, and closing all tabs returns to the workspace Start panel. The **+** button opens Quick Actions (Workspace files, New terminal, Browser, Images, More tools); images can be opened or dropped as tabs, and Browser has a draggable floating-window mode.

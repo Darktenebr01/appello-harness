@@ -23,7 +23,8 @@
 - Goal loop: the bridge queues follow-up turns until the goal is achieved, paused or the turn cap is reached.
 - Auto-continue: resumes a task interrupted by automatic context compaction or pi-crew's compaction guard.
 - GitHub update checks in Settings -> General (startup toggle and Check for updates now).
-- Windows installer (AppelloHarness-Setup-1.4.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
+- Reinstalling refreshes the bridge extension, terminal runtime, web UI and desktop app while preserving user settings, credentials and the bridge token; a running pre-1.4 bridge is restarted automatically so the terminal asset routes load.
+- Windows installer (AppelloHarness-Setup-1.4.1.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
 - Qwen4-35B-A3B local setup example (examples/qwen4-local): a resumable downloader and tuned llama.cpp launcher and Ollama shim for OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, also included under remote/examples/qwen4-local in the portable archive.
 - Android WebView client and responsive 9:16 phone layout.
 

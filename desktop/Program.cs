@@ -14,6 +14,23 @@ internal static class Program
 
         var forcedFolder = FindFolderArgument(args);
         var bridgeUp = config.IsBridgeUpAsync().GetAwaiter().GetResult();
+        if (bridgeUp && !config.IsBridgeCompatibleAsync().GetAwaiter().GetResult())
+        {
+            // An older Appello Harness bridge (pre-1.4) may still be running after
+            // an in-place reinstall. It serves the new web index but lacks
+            // /vendor and /terminal routes, so restart it before opening.
+            if (!config.StopBridgeProcessAsync().GetAwaiter().GetResult())
+            {
+                MessageBox.Show(
+                    "An older pi bridge is still running and could not be restarted automatically.\r\n\r\n" +
+                    "Close the old pi window or end its pi/node process, then open Appello Harness again.",
+                    "Appello Harness",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
+            }
+            bridgeUp = false;
+        }
 
         if (!bridgeUp)
         {

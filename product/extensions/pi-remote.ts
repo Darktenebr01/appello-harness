@@ -2844,7 +2844,7 @@ export default function piRemote(pi: ExtensionAPI) {
       let v = String(startedAt);
       try { v += "-" + statSync(join(WEB_DIR, "index.html")).mtimeMs; } catch { /* ignore */ }
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      res.end(JSON.stringify({ version: v }));
+      res.end(JSON.stringify({ version: v, features: ["terminal", "host-terminal", "native-browser"] }));
       return;
     }
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Http;
+using System.Text.Json;
 
 namespace AppelloHarness.Desktop;
 
@@ -78,6 +79,102 @@ internal sealed class BridgeConfig
         {
             return false;
         }
+    }
+
+    public async Task<bool> IsBridgeCompatibleAsync()
+    {
+        var token = Token;
+        if (string.IsNullOrWhiteSpace(token)) return false;
+        try
+        {
+            using var res = await _http.GetAsync(
+                $"http://127.0.0.1:{Port}/version?token={Uri.EscapeDataString(token)}");
+            if (res.IsSuccessStatusCode)
+            {
+                var text = await res.Content.ReadAsStringAsync();
+                using var doc = JsonDocument.Parse(text);
+                if (doc.RootElement.TryGetProperty("features", out var features) &&
+                    features.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var feature in features.EnumerateArray())
+                    {
+                        if (feature.ValueKind == JsonValueKind.String &&
+                            feature.GetString() == "terminal") return true;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Fall back to probing the terminal asset below.
+        }
+        try
+        {
+            // 1.4.0 bridges lack the feature list but already serve the
+            // terminal asset route; only pre-1.4 bridges return 404 here.
+            using var probe = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+            using var res = await probe.GetAsync(
+                $"http://127.0.0.1:{Port}/vendor/xterm.js?token={Uri.EscapeDataString(token)}",
+                HttpCompletionOption.ResponseHeadersRead);
+            return res.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> StopBridgeProcessAsync()
+    {
+        var pid = FindListeningPid(Port);
+        if (pid <= 0) return false;
+        try
+        {
+            using var proc = Process.GetProcessById(pid);
+            if (!proc.ProcessName.StartsWith("node", StringComparison.OrdinalIgnoreCase)) return false;
+            proc.Kill();
+            for (var i = 0; i < 50 && !proc.HasExited; i++) await Task.Delay(100);
+        }
+        catch
+        {
+            return false;
+        }
+        for (var i = 0; i < 50; i++)
+        {
+            if (!await IsBridgeUpAsync()) return true;
+            await Task.Delay(200);
+        }
+        return false;
+    }
+
+    private static int FindListeningPid(int port)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("netstat.exe", "-ano -p tcp")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using var proc = Process.Start(psi);
+            if (proc is null) return 0;
+            var output = proc.StandardOutput.ReadToEnd();
+            proc.WaitForExit(5000);
+            foreach (var raw in output.Split('\n'))
+            {
+                var parts = raw.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 5 || !parts[0].Equals("TCP", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!parts[1].EndsWith(":" + port, StringComparison.Ordinal)) continue;
+                if (int.TryParse(parts[^1], out var pid) && pid > 0) return pid;
+            }
+        }
+        catch
+        {
+            // Fall through to the caller's retry message.
+        }
+        return 0;
     }
 
     public string? LoadLastFolder()
