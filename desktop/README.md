@@ -17,7 +17,9 @@ Microsoft Edge WebView2, instead of opening a browser tab.
   sites render normally; the browser/phone UI keeps a proxy fallback.
 - **Settings → General** shows "Check for updates when Appello opens" (on by
   default) and "Check for updates now". The preference is stored in
-  `%LOCALAPPDATA%\AppelloHarness\settings.json`.
+  `%LOCALAPPDATA%\AppelloHarness\settings.json`. Updates are downloaded by the
+  app, SHA-256 verified against the release checksum, installed silently and
+  followed by an automatic restart.
 - Only top-level links that open a new window are sent to the default browser.
 
 Environment overrides match the bridge: `PI_CODING_AGENT_DIR`, `PI_REMOTE_PORT`,

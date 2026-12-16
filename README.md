@@ -1,13 +1,13 @@
 # Appello Harness — Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.4.1-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.5-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-14%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.4.1` now, `1.4.x` for small changes, `1.5` and above for major changes.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.5` now, `1.5.x` for small changes, `1.6` and above for major changes.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
@@ -35,6 +35,10 @@ one-file Windows installer.
   maximized, starts the connected pi inside the harness in a hidden pseudo-console when the bridge is
   not running, and automatically opens that same session as a **pi** terminal tab. Browser tabs use
   native WebView2 views so external sites render normally.
+- **In-app updates.** **Settings → General** can check GitHub for a new release, show download
+  progress, verify the installer's SHA-256 checksum, install it silently and restart Appello
+  Harness automatically. The app and its pi bridge restart; saved sessions and settings are kept.
+  Updating from 1.4.1 or earlier still needs the 1.5 installer once; later updates use the in-app flow.
 - **Embedded terminal and split workspace.** Add cmd, PowerShell or pi terminals, browser tabs and image
   tabs to the right-side workspace; split panes side by side, drag tabs between panes, resize the
   divider, and open a browser in a floating window. The connected host pi TUI and the left chat share
@@ -85,7 +89,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.4.1.exe`** from the
+Download **`AppelloHarness-Setup-1.5.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. The setup is a native Windows wizard with
 Next/Back pages, the Appello logo, a live progress log with download percentages and optional

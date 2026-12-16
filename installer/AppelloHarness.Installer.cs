@@ -6,6 +6,7 @@
 //
 // Build with installer\build-installer.ps1 (uses .NET Framework csc.exe).
 // Flags: --silent  --remote-dir <path>  --no-node-install  --uninstall  --help
+//        --wait-pid <pid>  --launch-app (used by the in-app updater)
 
 using System;
 using System.ComponentModel;
@@ -29,7 +30,8 @@ static class AppelloHarnessInstaller
     [STAThread]
     static int Main(string[] args)
     {
-        bool silent = false, uninstall = false, noNode = false;
+        bool silent = false, uninstall = false, noNode = false, launchApp = false;
+        int waitPid = 0;
         string remoteDir = null;
 
         for (int i = 0; i < args.Length; i++)
@@ -38,6 +40,11 @@ static class AppelloHarnessInstaller
             if (a == "--silent" || a == "/s") silent = true;
             else if (a == "--uninstall") uninstall = true;
             else if (a == "--no-node-install") noNode = true;
+            else if (a == "--launch-app") launchApp = true;
+            else if (a == "--wait-pid" && i + 1 < args.Length)
+            {
+                if (!int.TryParse(args[++i], out waitPid)) waitPid = 0;
+            }
             else if (a == "--remote-dir" && i + 1 < args.Length) remoteDir = args[++i];
             else if (a == "--help" || a == "/?") { AttachConsole(-1); PrintHelp(); return 0; }
             else
@@ -49,18 +56,47 @@ static class AppelloHarnessInstaller
             }
         }
 
+        if (waitPid > 0)
+        {
+            try
+            {
+                using (Process waiting = Process.GetProcessById(waitPid))
+                {
+                    if (!waiting.WaitForExit(60000)) return 5;
+                }
+            }
+            catch (ArgumentException)
+            {
+                // The desktop app already exited.
+            }
+            catch
+            {
+                // Best effort: continue only if the process is already gone.
+            }
+            System.Threading.Thread.Sleep(500);
+        }
+
+        if (silent && launchApp && !uninstall)
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            return RunUpdate(noNode, remoteDir);
+        }
+
         if (silent || uninstall)
         {
             AttachConsole(-1);
+            int code;
             try
             {
-                return InstallerEngine.RunHeadless(silent, uninstall, noNode, remoteDir);
+                code = InstallerEngine.RunHeadless(silent, uninstall, noNode, remoteDir);
             }
             catch (Exception ex)
             {
                 Console.Error.WriteLine("installer failed: " + ex.Message);
-                return 4;
+                code = 4;
             }
+            return code;
         }
 
         Application.EnableVisualStyles();
@@ -70,12 +106,159 @@ static class AppelloHarnessInstaller
         return form.ExitCode;
     }
 
+    static int RunUpdate(bool noNode, string remoteDir)
+    {
+        UpdateProgressForm form = new UpdateProgressForm();
+        form.Shown += delegate
+        {
+            System.Threading.Thread worker = new System.Threading.Thread(delegate()
+            {
+                int code = 4;
+                try
+                {
+                    string payloadDir = InstallerEngine.PayloadDir;
+                    InstallerEngine.ExtractPayload(payloadDir, delegate(string line) { form.Report(line); });
+                    string root = InstallerEngine.FindPayloadRoot(payloadDir);
+                    code = InstallerEngine.RunInstallScript(
+                        root,
+                        remoteDir,
+                        noNode,
+                        true,
+                        delegate(string line) { form.Report(line); });
+                }
+                catch (Exception ex)
+                {
+                    form.Report("Update failed: " + ex.Message);
+                    code = 4;
+                }
+                try
+                {
+                    form.BeginInvoke((Action)delegate { form.Complete(code); });
+                }
+                catch { }
+            });
+            worker.IsBackground = true;
+            worker.Start();
+        };
+        Application.Run(form);
+        if (form.ExitCode != 0)
+        {
+            try
+            {
+                MessageBox.Show(
+                    "The Appello Harness update did not finish (exit code " + form.ExitCode + ").\r\n\r\n" +
+                    "The current app will be reopened. You can try again or download the release from GitHub.",
+                    "Appello Harness Setup",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch { }
+        }
+        TryLaunchApp(remoteDir);
+        return form.ExitCode;
+    }
+
     static void PrintHelp()
     {
         Console.WriteLine("Appello Harness Setup");
         Console.WriteLine("  AppelloHarness-Setup.exe [--silent] [--remote-dir <path>] [--no-node-install] [--uninstall]");
+        Console.WriteLine("                            [--wait-pid <pid>] [--launch-app]");
         Console.WriteLine("  Installs the desktop app, pi runtime, pi-remote web UI and shortcuts.");
         Console.WriteLine("  --silent runs without the wizard; --remote-dir changes the pi-remote folder.");
+        Console.WriteLine("  --wait-pid waits for an app to exit; --launch-app reopens it after silent setup.");
+    }
+
+    static void TryLaunchApp(string remoteDir)
+    {
+        try
+        {
+            string root = remoteDir;
+            if (string.IsNullOrEmpty(root))
+            {
+                root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "pi-remote");
+            }
+            string exe = Path.Combine(root, "desktop", "AppelloHarness.exe");
+            if (!File.Exists(exe)) return;
+            ProcessStartInfo psi = new ProcessStartInfo();
+            psi.FileName = exe;
+            psi.WorkingDirectory = Path.GetDirectoryName(exe);
+            psi.UseShellExecute = true;
+            Process.Start(psi);
+        }
+        catch { }
+    }
+}
+
+class UpdateProgressForm : Form
+{
+    readonly Label _status = new Label();
+    readonly ProgressBar _bar = new ProgressBar();
+    bool _done;
+    public int ExitCode = 4;
+
+    public UpdateProgressForm()
+    {
+        Text = "Appello Harness Update";
+        ClientSize = new Size(460, 136);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        StartPosition = FormStartPosition.CenterScreen;
+        ControlBox = false;
+        BackColor = Color.FromArgb(24, 24, 26);
+        ForeColor = Color.FromArgb(232, 232, 237);
+        Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+
+        Label heading = new Label();
+        heading.AutoSize = true;
+        heading.Text = "Installing the Appello Harness update";
+        heading.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+        heading.Location = new Point(24, 22);
+
+        _status.AutoSize = false;
+        _status.AutoEllipsis = true;
+        _status.Text = "Preparing...";
+        _status.ForeColor = Color.FromArgb(178, 180, 190);
+        _status.Location = new Point(24, 66);
+        _status.Size = new Size(412, 22);
+
+        _bar.Location = new Point(24, 98);
+        _bar.Size = new Size(412, 16);
+        _bar.Style = ProgressBarStyle.Marquee;
+
+        Controls.Add(heading);
+        Controls.Add(_status);
+        Controls.Add(_bar);
+    }
+
+    public void Report(string line)
+    {
+        if (IsDisposed) return;
+        if (InvokeRequired)
+        {
+            try { BeginInvoke((Action<string>)Report, line); } catch { }
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(line)) return;
+        string text = line.Trim();
+        if (text.Length > 90) text = text.Substring(0, 90) + "...";
+        _status.Text = text;
+    }
+
+    public void Complete(int code)
+    {
+        if (IsDisposed) return;
+        _done = true;
+        ExitCode = code;
+        Close();
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (!_done)
+        {
+            e.Cancel = true;
+            return;
+        }
+        base.OnFormClosing(e);
     }
 }
 

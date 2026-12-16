@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5
+
+- **In-app updates:** when a new release is available, Appello Harness can now download the Windows installer, show download progress, verify the installer against the release's SHA-256 checksum, run it silently, and reopen itself when the update finishes. No manual GitHub download is needed. The app and its pi bridge are restarted so the updated files are not locked; saved sessions and settings are kept. The download is staged in `%LOCALAPPDATA%\AppelloHarness\updates` and a failed/unavailable installer falls back to the release page.
+- **Installer update helpers:** the setup exe accepts `--wait-pid <pid>` and `--launch-app` for the updater. Silent setup waits for the desktop process to exit (so the single-file EXE is not locked), installs, then relaunches it. Failures show a message box and reopen the current app.
+- **Settings update note:** Settings -> General now explains that updates are downloaded, checksum-verified and installed by the client.
+- Kept the 1.4.1 reinstall fixes: app runtime files refresh on every install while user settings, credentials, token and sessions are preserved, and incompatible pre-1.4 running bridges are restarted automatically.
+
 ## 1.4.1
 
 - **Fixed reinstalls keeping stale runtime files:** `install.ps1` now refreshes app-owned files on every install instead of keeping existing copies. A fresh 1.4 install over an older installation kept the old `pi-remote.ts` extension, which served the new web index without the new `/vendor` and `/terminal` routes and caused `Terminal unavailable: Could not load /vendor/xterm.js`. Runtime files (extensions, terminal helper/node-pty, `bin`, `install`, `npm`, remote web/desktop and the bundled skill) now update in place while user configs (`settings.json`, `models.json`, `keybindings.json`, `pi-crew.json`, `pi-auto-compact.json`, `pi-vcc-config.json`, `web-search.json`), credentials and the bridge token are preserved.

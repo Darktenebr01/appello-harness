@@ -16,6 +16,7 @@ internal sealed class MainForm : Form
     private readonly string? _startingFolder;
     private readonly Dictionary<string, NativeBrowserState> _nativeBrowsers = new();
     private CoreWebView2Environment? _environment;
+    private bool _updating;
 
     private sealed class NativeBrowserState
     {
@@ -111,6 +112,7 @@ internal sealed class MainForm : Form
 
     private async Task CheckForUpdatesAsync(bool manual)
     {
+        if (_updating) return;
         var result = await UpdateChecker.CheckAsync();
         if (IsDisposed) return;
         if (result is null)
@@ -129,14 +131,61 @@ internal sealed class MainForm : Form
         }
         if (result.IsNewer)
         {
+            var canSelfUpdate = UpdateInstaller.TryGetInstallRoot(out var installRoot) &&
+                                !string.IsNullOrWhiteSpace(result.InstallerName) &&
+                                !string.IsNullOrWhiteSpace(result.InstallerUrl) &&
+                                !string.IsNullOrWhiteSpace(result.InstallerSha256Url);
+            if (!canSelfUpdate)
+            {
+                var fallback = MessageBox.Show(
+                    this,
+                    "Appello Harness " + result.LatestVersion + " is available (you have " + AppInfo.Version + ").\r\n\r\n" +
+                    "This copy cannot install updates automatically. Open the GitHub release page to download it?",
+                    "Update available",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Information);
+                if (fallback == DialogResult.Yes) OpenInDefaultBrowser(result.ReleaseUrl);
+                return;
+            }
+
             var answer = MessageBox.Show(
                 this,
                 "Appello Harness " + result.LatestVersion + " is available (you have " + AppInfo.Version + ").\r\n\r\n" +
-                "Open the GitHub release page to download it?",
+                "Download and install it now?\r\n\r\n" +
+                "The app and its pi bridge will restart when the update finishes. Saved sessions and settings are kept.",
                 "Update available",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Information);
-            if (answer == DialogResult.Yes) OpenInDefaultBrowser(result.ReleaseUrl);
+            if (answer != DialogResult.Yes) return;
+
+            _updating = true;
+            try
+            {
+                using var download = new UpdateDownloadForm(result);
+                if (download.ShowDialog(this) != DialogResult.OK ||
+                    string.IsNullOrWhiteSpace(download.InstallerPath))
+                {
+                    return;
+                }
+                if (!UpdateInstaller.LaunchInstaller(download.InstallerPath, installRoot))
+                {
+                    MessageBox.Show(
+                        this,
+                        "The update downloaded, but the installer could not be started.\r\n\r\n" +
+                        "You can run it manually from:\r\n" + download.InstallerPath,
+                        "Appello Harness",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+                await _config.StopBridgeProcessAsync();
+                await Task.Delay(2500);
+                Close();
+            }
+            finally
+            {
+                _updating = false;
+            }
         }
         else if (manual)
         {

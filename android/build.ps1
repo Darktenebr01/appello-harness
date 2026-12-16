@@ -24,9 +24,9 @@ if (!(Test-Path "$build/apk")) { New-Item -ItemType Directory -Force -Path "$bui
 if (Test-Path "$root/res") {
     & $aapt2 compile --dir "$root/res" -o "$build/res.zip" 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
-    & $aapt2 link "$build/res.zip" --manifest "$root/AndroidManifest.xml" -o "$build/apk/base.apk" -I $platform --min-sdk-version $minSdk --target-sdk-version $targetSdk --version-code 10 --version-name 1.4.1 --auto-add-overlay 2>&1 | Out-Null
+    & $aapt2 link "$build/res.zip" --manifest "$root/AndroidManifest.xml" -o "$build/apk/base.apk" -I $platform --min-sdk-version $minSdk --target-sdk-version $targetSdk --version-code 11 --version-name 1.5 --auto-add-overlay 2>&1 | Out-Null
 } else {
-    & $aapt2 link --manifest "$root/AndroidManifest.xml" -o "$build/apk/base.apk" -I $platform --min-sdk-version $minSdk --target-sdk-version $targetSdk --version-code 10 --version-name 1.4.1 --auto-add-overlay 2>&1 | Out-Null
+    & $aapt2 link --manifest "$root/AndroidManifest.xml" -o "$build/apk/base.apk" -I $platform --min-sdk-version $minSdk --target-sdk-version $targetSdk --version-code 11 --version-name 1.5 --auto-add-overlay 2>&1 | Out-Null
 }
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
 
