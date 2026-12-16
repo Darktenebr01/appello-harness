@@ -20,7 +20,7 @@
 - Background jobs: the Environment card lists detached commands with live output, status, age, expandable command/output, Copy/Stop, and survives extension reloads. The agent can start tracked jobs with the background_job tool.
 - Goal loop: the bridge queues follow-up turns until the goal is achieved, paused or the turn cap is reached.
 - Auto-continue: resumes a task interrupted by automatic context compaction or pi-crew's compaction guard.
-- Windows installer (AppelloHarness-Setup-1.3.1.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
+- Windows installer (AppelloHarness-Setup-1.3.2.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
 - Qwen4-35B-A3B local setup example (examples/qwen4-local): a resumable downloader and tuned llama.cpp launcher and Ollama shim for OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, also included under remote/examples/qwen4-local in the portable archive.
 - Android WebView client and responsive 9:16 phone layout.
 

@@ -310,11 +310,11 @@
     <h2 id="install-title">Install on Windows</h2>
     <p class="section-lead">Download the setup exe or the portable archive from the latest release. Both are built by the repository's GitHub Actions workflow from tagged commits.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Get AppelloHarness-Setup-1.3.1.exe</a>
+      <a class="btn primary" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Get AppelloHarness-Setup-1.3.2.exe</a>
       <a class="btn" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Portable zip + checksums</a>
     </div>
     <ol class="steps">
-      <li><b>Run the installer.</b> <code>AppelloHarness-Setup-1.3.1.exe</code> embeds the sanitized payload and desktop shell, verifies every file against <code>manifest.json</code>, then copies the pi runtime, settings, extensions, npm packages and themes into <code>%USERPROFILE%\.pi\agent</code>, the skill into <code>%USERPROFILE%\.agents\skills</code>, and the remote project with <code>desktop\AppelloHarness.exe</code> into <code>%USERPROFILE%\pi-remote</code>.</li>
+      <li><b>Run the installer.</b> <code>AppelloHarness-Setup-1.3.2.exe</code> embeds the sanitized payload and desktop shell, verifies every file against <code>manifest.json</code>, then copies the pi runtime, settings, extensions, npm packages and themes into <code>%USERPROFILE%\.pi\agent</code>, the skill into <code>%USERPROFILE%\.agents\skills</code>, and the remote project with <code>desktop\AppelloHarness.exe</code> into <code>%USERPROFILE%\pi-remote</code>.</li>
       <li><b>Node.js 22.19 or newer.</b> The installer checks for it and can offer <code>winget install OpenJS.NodeJS.LTS</code> if it is missing. Node is the only external requirement.</li>
       <li><b>Start the agent.</b> The installer creates Desktop and Start Menu shortcuts for the <b>Appello Harness</b> desktop app. On first launch pick a working folder; it starts pi, waits for the bridge and opens the UI. You can also launch <code>pi</code> from the Start Menu or run <code>run.bat</code> in your pi-remote folder. If your provider needs a key, sign in once with <code>/login</code>. The bridge prints its URL; the token is created on first run in <code>%USERPROFILE%\.pi\agent\pi-remote-token</code>.</li>
       <li><b>Open the web UI.</b> Browse to the printed URL, open the <b>Model</b> menu and pick a model. With Ollama running, the models you have pulled appear automatically. Toggle <b>Agent teamwork</b> to move between a single agent and the pi-crew team.</li>
@@ -363,7 +363,7 @@
       "description": "Portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, dynamic Ollama local model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and an installer.",
       "url": "https://darktenebr01.github.io/appello-harness/",
       "downloadUrl": "https://github.com/Darktenebr01/appello-harness/releases/latest",
-      "softwareVersion": "1.3.1",
+      "softwareVersion": "1.3.2",
       "dateModified": "2026-12-15",
       "license": "https://github.com/Darktenebr01/appello-harness/blob/main/LICENSE",
       "softwareRequirements": "Windows 10/11 x64; Node.js 22.19 or newer; optional Ollama for local models",

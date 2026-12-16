@@ -25,6 +25,7 @@ ol_*.xml
 r*.png
 *.tmp
 start-*.cmd
+!examples/qwen4-local/start-llamacpp-qwen4-tuned.cmd
 teamwork-test.md
 
 # personal machine notes
