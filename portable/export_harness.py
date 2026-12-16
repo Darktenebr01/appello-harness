@@ -331,7 +331,7 @@ def collect_skills(c: Collector) -> None:
         c.add_tree(f"{PACKAGE_ROOT}/skills/{skill.name}", skill)
 
 
-REMOTE_FILES = ("README.md", "run.bat", "server.mjs", ".gitignore")
+REMOTE_FILES = ("README.md", "CHANGELOG.md", "run.bat", "server.mjs", ".gitignore")
 REMOTE_DIRS = ("web", "portable", "installer")
 ANDROID_FILES = ("AndroidManifest.xml", "build.ps1", "setup-sdk.ps1")
 

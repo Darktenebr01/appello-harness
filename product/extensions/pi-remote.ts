@@ -23,7 +23,7 @@ import { homedir, networkInterfaces, tmpdir } from "node:os";
 import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { getMarkdownTheme, getPackageDir, getShellConfig, SHELL_COMMAND_ENV_VAR } from "@earendil-works/pi-coding-agent";
+import { getMarkdownTheme, getShellConfig, SHELL_COMMAND_ENV_VAR } from "@earendil-works/pi-coding-agent";
 
 const PORT = Number(process.env.PI_REMOTE_PORT || 8420);
 const HOST = process.env.PI_REMOTE_HOST || "0.0.0.0";
@@ -821,7 +821,154 @@ export default function piRemote(pi: ExtensionAPI) {
       usage: usageOf(ctx),
       goal: publicGoal(),
       teamwork: teamworkEnabled(),
+      theme: currentThemeState(ctx),
     };
+  }
+
+  // ---------- web UI themes ----------
+  // The theme picker offers pi's themes. The web UI maps a pi theme's resolved
+  // tokens onto its own CSS variables so the browser/desktop view follows the
+  // selection. "system" keeps the original Appello dark palette.
+  const WEB_THEME_DEFAULT: Record<string, string> = {
+    bg: "#131314", side: "#1b1b1c", panel: "#1a1a1b", panel2: "#202023", card: "#232325",
+    border: "#2c2c30", fg: "#e9e9ec", dim: "#8e8f96", accent: "#6f8ef7", user: "#22262e",
+    err: "#e5737c", ok: "#6fc79a", blue: "#7ba4f7", green: "#6fc79a", yellow: "#d9b45a", violet: "#a79ae0",
+    s0: "#131314", s1: "#1a1a1c", s2: "#1f1f22", s3: "#232325", s4: "#2a2a2e",
+    s5: "#303035", s6: "#36363b", s7: "#3f3f45", s8: "#4a4a50",
+    t0: "#7c7c84", t1: "#8e8f96", t2: "#9b9ca3", t3: "#b9bac1", t4: "#d5d5da", t5: "#e9e9ec", t6: "#ffffff",
+    "accent-soft": "#9db0ef", "accent-pale": "#c7d2ff", "accent-dim": "#4f66c9",
+    "accent-bg": "#1b2233", "accent-bg2": "#262f45", "accent-border": "#2e3a55",
+    "violet-soft": "#b8a7e8", "violet-pale": "#d8ccff", "violet-bg": "#221e2b", "violet-border": "#3d3357",
+    "green-soft": "#8fe3ad", "green-pale": "#b9d9c5", "green-bg": "#121a16", "green-border": "#2f6b4d", "green-bright": "#42c07a",
+    "red-soft": "#ff9aab", "red-pale": "#ffc2cb", "red-bg": "#1b1317", "red-border": "#4a3038", "red-bright": "#ff6b6b",
+    "yellow-soft": "#e3c06a", "yellow-pale": "#ffd08a", "yellow-bg": "#2a2415", "yellow-border": "#4a3d22",
+    orange: "#eda36b", "orange-soft": "#f0b88a", "orange-bg": "#2a2118", "orange-border": "#4a3725",
+    cyan: "#6fd3da", "cyan-soft": "#a3e6ea",
+    "tool-bg": "#14161c", "code-bg": "#131820", "code-head": "#171b22", "on-accent": "#ffffff",
+    shadow: "rgba(0,0,0,.5)", "shadow-soft": "rgba(0,0,0,.35)", overlay: "rgba(0,0,0,.55)", "overlay-strong": "rgba(0,0,0,.82)",
+  };
+  function themeRgbHex(r: number, g: number, b: number): string {
+    const ch = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+    return `#${ch(r)}${ch(g)}${ch(b)}`;
+  }
+  function themeHexRgb(hex: string): [number, number, number] {
+    let c = String(hex || "").trim().replace(/^#/, "");
+    if (c.length === 3) c = c.split("").map((x) => x + x).join("");
+    if (c.length !== 6) return [128, 128, 128];
+    const n = Number.parseInt(c, 16);
+    if (!Number.isFinite(n)) return [128, 128, 128];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function themeMix(a: string, b: string, amount: number): string {
+    const [r1, g1, b1] = themeHexRgb(a);
+    const [r2, g2, b2] = themeHexRgb(b);
+    const m = Math.max(0, Math.min(1, amount));
+    return themeRgbHex(r1 + (r2 - r1) * m, g1 + (g2 - g1) * m, b1 + (b2 - b1) * m);
+  }
+  function themeLuminance(hex: string): number {
+    const [r, g, b] = themeHexRgb(hex).map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function themeColorHex(value: any, fallback: string): string {
+    try {
+      if (!value) return fallback;
+      if (typeof value === "string") return value.startsWith("#") ? value : fallback;
+      if (value.kind === "rgb") return themeRgbHex(value.r, value.g, value.b);
+      if (value.kind === "indexed") {
+        const rgb = indexedColor(value.index);
+        return rgb ? themeRgbHex(rgb[0], rgb[1], rgb[2]) : fallback;
+      }
+      if (value.kind === "oklch") {
+        const hr = (value.h * Math.PI) / 180;
+        const a = value.c * Math.cos(hr), b = value.c * Math.sin(hr);
+        const l_ = value.l + 0.3963377774 * a + 0.2158037573 * b;
+        const m_ = value.l - 0.1055613458 * a - 0.0638541728 * b;
+        const s_ = value.l - 0.0894841775 * a - 1.2914855480 * b;
+        const l3 = l_ ** 3, m3 = m_ ** 3, s3 = s_ ** 3;
+        const lin = [
+          4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3,
+          -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3,
+          -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3,
+        ];
+        const rgb = lin.map((v) => {
+          const c = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055;
+          return Math.max(0, Math.min(255, Math.round(c * 255)));
+        });
+        return themeRgbHex(rgb[0], rgb[1], rgb[2]);
+      }
+    } catch { /* fall through */ }
+    return fallback;
+  }
+  function themePaletteFor(ctx: ExtensionContext | undefined, name: string): { name: string; appearance: string; palette: Record<string, string> } | null {
+    if (!name || name === "system") {
+      return { name: "system", appearance: "dark", palette: { ...WEB_THEME_DEFAULT } };
+    }
+    let th: any = null;
+    try { th = ctx?.ui.getTheme(name); } catch { th = null; }
+    if (!th || !th.colors) return null;
+    try {
+      const light = String(th.appearance || "dark") === "light";
+      const contrast = light ? "#000000" : "#ffffff";
+      const shade = light ? "#ffffff" : "#000000";
+      const tok = (token: string, fallback: string) => themeColorHex(th.colors[token], fallback);
+      const txt = tok("text", light ? "#2c2c2e" : "#e9e9ec");
+      const muted = tok("muted", light ? "#5f6368" : "#9b9ca3");
+      const dim = tok("dim", light ? "#74777c" : "#8e8f96");
+      const accent = tok("accent", light ? "#7459b4" : "#a798d7");
+      const success = tok("success", light ? "#2f7d57" : "#68b78d");
+      const error = tok("error", light ? "#c8253d" : "#ea7f81");
+      const warning = tok("warning", light ? "#8f6802" : "#cd9a22");
+      const mdCode = tok("mdCode", accent);
+      const mdLink = tok("mdLink", accent);
+      const rawBg = tok("toolPendingBg", light ? "#f0f0f1" : "#1e1e20");
+      const bg0 = themeMix(rawBg, shade, 0.25);
+      const user = tok("userMessageBg", themeMix(bg0, accent, 0.15));
+      const s = (ratio: number) => themeMix(bg0, txt, ratio);
+      const textMix = (ratio: number) => themeMix(muted, txt, ratio);
+      const accentSoft = themeMix(accent, txt, 0.30);
+      const accentPale = themeMix(accent, txt, 0.60);
+      const accentDim = themeMix(accent, bg0, 0.35);
+      const violet = mdCode;
+      const orange = themeMix(warning, error, 0.35);
+      const cyan = themeMix(accent, success, 0.5);
+      const onAccent = themeLuminance(accent) > 0.45 ? "#111114" : "#ffffff";
+      const a = (alpha: number) => `rgba(0,0,0,${light ? Math.max(0.12, alpha * 0.45) : alpha})`;
+      const palette: Record<string, string> = {
+        bg: bg0, side: s(0.02), panel: s(0.03), panel2: s(0.045), card: s(0.06), border: s(0.13),
+        fg: txt, dim: muted,
+        accent, blue: mdLink, violet, ok: success, green: success, err: error, yellow: warning,
+        s0: bg0, s1: s(0.02), s2: s(0.035), s3: s(0.05), s4: s(0.065),
+        s5: s(0.085), s6: s(0.11), s7: s(0.15), s8: s(0.21),
+        t0: dim, t1: muted, t2: textMix(0.25), t3: textMix(0.55), t4: textMix(0.80), t5: txt, t6: themeMix(txt, contrast, 0.30),
+        "accent-soft": accentSoft, "accent-pale": accentPale, "accent-dim": accentDim,
+        "accent-bg": themeMix(bg0, accent, 0.12), "accent-bg2": themeMix(bg0, accent, 0.22), "accent-border": themeMix(bg0, accent, 0.35),
+        "violet-soft": themeMix(violet, txt, 0.35), "violet-pale": themeMix(violet, txt, 0.60),
+        "violet-bg": themeMix(bg0, violet, 0.12), "violet-border": themeMix(bg0, violet, 0.32),
+        "green-soft": themeMix(success, txt, 0.35), "green-pale": themeMix(success, txt, 0.60),
+        "green-bg": themeMix(bg0, success, 0.12), "green-border": themeMix(bg0, success, 0.32), "green-bright": success,
+        "red-soft": themeMix(error, txt, 0.35), "red-pale": themeMix(error, txt, 0.60),
+        "red-bg": themeMix(bg0, error, 0.12), "red-border": themeMix(bg0, error, 0.32), "red-bright": error,
+        "yellow-soft": themeMix(warning, txt, 0.35), "yellow-pale": themeMix(warning, txt, 0.60),
+        "yellow-bg": themeMix(bg0, warning, 0.12), "yellow-border": themeMix(bg0, warning, 0.32),
+        orange, "orange-soft": themeMix(orange, txt, 0.35),
+        "orange-bg": themeMix(bg0, orange, 0.12), "orange-border": themeMix(bg0, orange, 0.32),
+        cyan, "cyan-soft": themeMix(cyan, txt, 0.35),
+        "tool-bg": s(0.05), "code-bg": s(0.04), "code-head": s(0.065), "on-accent": onAccent,
+        shadow: a(0.5), "shadow-soft": a(0.35), overlay: a(0.55), "overlay-strong": a(0.82),
+        user,
+      };
+      return { name, appearance: light ? "light" : "dark", palette };
+    } catch {
+      return null;
+    }
+  }
+  function currentThemeState(ctx: ExtensionContext | undefined) {
+    let name = "system";
+    try { name = (ctx?.ui as any)?.theme?.name || name; } catch { /* keep system */ }
+    return themePaletteFor(ctx, name) || themePaletteFor(ctx, "system")!;
   }
   function messagesOf(ctx: ExtensionContext) {
     return (ctx.sessionManager.getBranch() ?? [])
@@ -1943,18 +2090,58 @@ export default function piRemote(pi: ExtensionAPI) {
           })),
         });
 
-      case "get_themes":
-        return respond(rec.type, { themes: ctx ? ctx.ui.getAllThemes().map((t) => t.name) : [] });
+      case "get_theme":
+        return respond(rec.type, currentThemeState(ctx));
+
+      case "get_themes": {
+        const themes = ctx
+          ? ctx.ui.getAllThemes().map((t) => themePaletteFor(ctx, t.name)).filter(Boolean)
+          : [];
+        return respond(rec.type, { themes, current: currentThemeState(ctx) });
+      }
 
       case "set_theme": {
         const r = ctx ? ctx.ui.setTheme(rec.name) : { success: false };
-        return respond(rec.type, r);
+        if (!r || !(r as any).success) return respond(rec.type, r || { success: false });
+        const state = currentThemeState(ctx);
+        broadcast({ type: "theme_changed", ...state });
+        return respond(rec.type, { ...(r as any), ...state });
       }
 
       case "get_changelog": {
-        readFile(join(getPackageDir(), "CHANGELOG.md"), "utf-8", (err, text) =>
-          respond(rec.type, { text: err ? "(no CHANGELOG.md found)" : String(text).slice(0, 6000) }),
-        );
+        // Show Appello Harness's own changelog from the GitHub repository, not
+        // pi's bundled CHANGELOG.md. Fall back to a local copy when offline.
+        void (async () => {
+          const local = resolve(WEB_DIR, "..", "CHANGELOG.md");
+          const urls = [
+            "https://raw.githubusercontent.com/Darktenebr01/appello-harness/main/CHANGELOG.md",
+          ];
+          let text = "";
+          let source = "";
+          for (const url of urls) {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 4000);
+            try {
+              const res = await fetch(url, { signal: ctrl.signal, headers: { "user-agent": "appello-harness" } });
+              if (res.ok) {
+                const body = await res.text();
+                if (body.trim()) { text = body; source = url; break; }
+              }
+            } catch { /* try next source */ }
+            finally { clearTimeout(timer); }
+          }
+          if (!text.trim()) {
+            try {
+              text = await readFileP(local, "utf-8");
+              if (text.trim()) source = "local";
+            } catch { /* no local copy */ }
+          }
+          const ok = !!text.trim();
+          respond(rec.type, {
+            text: ok ? text.slice(0, 20000) : "(could not load the Appello Harness changelog from GitHub)",
+            source,
+          });
+        })();
         return;
       }
 
