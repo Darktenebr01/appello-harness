@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Appello Harness</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,77u/PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjODZhNGZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzhhNmJmNSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHJlY3QgeD0iMC41IiB5PSIwLjUiIHdpZHRoPSIzMSIgaGVpZ2h0PSIzMSIgcng9IjkuNSIgZmlsbD0idXJsKCNnKSIvPgogIDxwYXRoIGQ9Ik05LjkgMjIuOSAxNS4yIDkuOWEuODUuODUgMCAwIDEgMS42IDBsNS4zIDEzIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNMTIuNyAxOC4yaDYuNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPGNpcmNsZSBjeD0iMjMuMSIgY3k9IjkuNSIgcj0iMi4wNSIgZmlsbD0iI2ZmYmQ2ZSIvPgo8L3N2Zz4=">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjEiIHgyPSIxIiB5Mj0iMCI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOGE2YmY1Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmY4ZjZlIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3QgeD0iMC41IiB5PSIwLjUiIHdpZHRoPSIzMSIgaGVpZ2h0PSIzMSIgcng9IjkuNSIgZmlsbD0iIzI2MjYyYyIvPjxwYXRoIGQ9Ik05LjkgMjIuOSAxNS4yIDkuOWEuODUuODUgMCAwIDEgMS42IDBsNS4zIDEzIiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjZykiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTIuNyAxOC4yaDYuNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iMjMuMSIgY3k9IjkuNSIgcj0iMi4wNSIgZmlsbD0iIzg2YTRmZiIvPjwvc3ZnPg==">
 <style>
   :root {
     --bg: #131314; --side: #1b1b1c; --panel: #1a1a1b; --panel2: #202023;
@@ -48,7 +48,7 @@
     body.empty #form { margin-left: 0; margin-right: 0; margin-bottom: auto; }
   }
   /* ---------- session bar (top of the chat panel) ---------- */
-  #sessionbar { display: flex; align-items: center; gap: 12px; flex: none; padding: 9px 136px 9px 14px; border-bottom: 1px solid #26262a; min-height: 47px; box-sizing: border-box; }
+  #sessionbar { display: flex; align-items: center; gap: 12px; flex: none; padding: 9px 136px 9px 18px; border-bottom: 1px solid #26262a; min-height: 47px; box-sizing: border-box; }
   #sessTitle {
     font-weight: 700; font-size: 15px; color: #f0f0f3; flex: 0 1 auto; min-width: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46%;
@@ -207,7 +207,7 @@
     animation: spin 1s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .maitop { position: absolute; top: 8px; right: 10px; z-index: 6; display: flex; gap: 4px; }
+  .maitop { position: absolute; top: 12px; right: 18px; z-index: 6; display: flex; gap: 4px; }
   .maitop .iconbtn svg { width: 15px; height: 15px; }
   /* "..." menu (copy as markdown / download log / feedback) */
   #morepop {
@@ -238,7 +238,7 @@
     background: #262f45; border-radius: 8px; padding: 3px 9px;
   }
   #emptyhero .hmark { width: 32px; height: 32px; color: #e9e9ec; flex: none; }
-  #chipsrow { display: flex; gap: 2px; padding: 0 24px 8px; flex-wrap: wrap; min-width: 0; }
+  #chipsrow { display: flex; gap: 2px; padding: 0 18px 8px; flex-wrap: wrap; min-width: 0; }
   #chipsrow .chip {
     display: inline-flex; align-items: center; gap: 6px;
     background: none; border: 0; color: #b6b7be; font: inherit; font-size: 13.5px;
@@ -251,12 +251,9 @@
   #tps.on { display: inline-flex; }
   #tps .unit { opacity: .75; }
   #chat {
-    flex: 1; overflow-y: auto; padding: 14px 16px 12px; position: relative; z-index: 2;
+    flex: 1; overflow-y: auto; padding: 14px 18px 12px; position: relative; z-index: 2;
     display: flex; flex-direction: column; gap: 12px;
     scroll-behavior: smooth;
-  }
-  @media (min-width: 900px) {
-    #chat { padding-left: max(16px, calc((100% - 760px) / 2)); padding-right: max(16px, calc((100% - 760px) / 2)); }
   }
   #chat::-webkit-scrollbar { width: 6px; }
   #chat::-webkit-scrollbar-thumb { background: #2b2e38; border-radius: 3px; }
@@ -348,6 +345,8 @@
   .tool.done .toolname::after { content: " \2713"; color: var(--ok); }
   .tool.err { border-left-color: var(--err); background: #1b1317; }
   .tool.err .toolname::after { content: " \2717"; color: var(--err); }
+  .tool.todo-tool { display: none; }
+  .tool.todo-tool.err { display: block; }
   .tool pre.out {
     margin: 6px 0 2px; padding: 9px 11px; background: rgba(0,0,0,.3);
     border-radius: 6px; max-height: 300px; overflow: auto;
@@ -466,6 +465,48 @@
   #goalbar.achieved .gicon { color: #5fd08a; }
   #goalbar.achieved .gtitle { color: #8fe3ad; }
   #goalbar.achieved #goaltext { color: #b9d9c5; }
+  /* ---------- To-dos checklist above the composer ---------- */
+  #todopanel {
+    flex: none; margin: 0 18px 8px; box-sizing: border-box; min-width: 0;
+    background: #1a1a1d; border: 1px solid #303035; border-radius: 12px;
+    color: #d5d5da; font-size: 13px; overflow: hidden;
+  }
+  #todopanel[hidden] { display: none; }
+  #todopanel.collapsed #todosBody { display: none; }
+  .todos-head { display: flex; align-items: center; padding-right: 6px; }
+  #todosHead {
+    display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0;
+    padding: 10px 6px 10px 12px; box-sizing: border-box; min-height: 38px;
+    border: 0; background: none; color: inherit; font: inherit;
+    text-align: left; cursor: pointer;
+  }
+  #todosHead:hover { background: #1f1f22; }
+  .todos-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+  #todosChev, #todosClose {
+    flex: none; width: 28px; height: 28px; margin: 0; padding: 0;
+    border: 0; border-radius: 8px; background: none; color: #8e8f96;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  #todosChev svg, #todosClose svg { width: 14px; height: 14px; display: block; }
+  #todosChev:hover { background: #2a2a2e; color: #e9e9ec; filter: none; }
+  #todosClose:hover { background: #332228; color: #ff9a9a; filter: none; }
+  #todosChev { transition: transform .15s; }
+  #todopanel.collapsed #todosChev { transform: rotate(-90deg); }
+  #todosHead .ticon { width: 15px; height: 15px; color: #9b9ca3; flex: none; display: inline-flex; }
+  #todosHead .ticon svg { width: 15px; height: 15px; }
+  #todosHead .ttitle { font-weight: 700; color: #f0f0f3; flex: none; }
+  #todosCount { flex: 1; min-width: 0; color: #8e8f96; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #todosBody { border-top: 1px solid #26262a; padding: 5px 12px 7px; max-height: 210px; overflow-y: auto; }
+  #todosBody::-webkit-scrollbar { width: 6px; }
+  #todosBody::-webkit-scrollbar-thumb { background: #2b2e38; border-radius: 3px; }
+  .todo-row { display: flex; align-items: flex-start; gap: 9px; padding: 4px 0; font-size: 12.5px; line-height: 1.45; }
+  .todo-dot { width: 7px; height: 7px; border-radius: 50%; background: #5a5b64; flex: none; margin-top: 5px; }
+  .todo-row.in_progress { color: #f0f1ff; font-weight: 600; }
+  .todo-row.in_progress .todo-dot { background: #6f8ef7; box-shadow: 0 0 0 2px rgba(111, 142, 247, .15); }
+  .todo-row.completed { color: #a7a8ad; }
+  .todo-row.completed .todo-dot { background: #42c07a; }
+  .todo-text { white-space: pre-wrap; word-break: break-word; }
   #attachbar { display: none; gap: 8px; flex-wrap: wrap; padding: 2px 4px 6px; }
   #attachbar.on { display: flex; }
   #stats { display: none; }
@@ -717,9 +758,9 @@
     body.sb-hidden #drawer { display: none; }
     #drawerBg { display: none; }
   }
-  .sbhead { display: flex; align-items: center; gap: 10px; padding: 6px 8px 16px; }
+  .sbhead { display: flex; align-items: center; gap: 8px; padding: 1px 8px 16px 0; margin-left: -1px; }
   .sbhead strong { font-size: 18px; font-weight: 800; letter-spacing: -.3px; }
-  .sbhead .sbmark { width: 27px; height: 27px; flex: none; }
+  .sbhead .sbmark { width: 14px; height: 14px; flex: none; }
   #dnewsess {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     height: 40px; padding: 0 12px; border: 0; border-radius: 11px;
@@ -749,8 +790,17 @@
   .dwsicons svg { width: 15px; height: 15px; }
   #dfilter { width: 100%; box-sizing: border-box; padding: 7px 10px; margin-bottom: 6px; border-radius: 8px; border: 1px solid #2f2f33; background: #141415; color: #eee; font: inherit; font-size: 13px; }
   #dsessions { overflow-y: auto; flex: 1; padding-bottom: 8px; }
-  .dgrouphd { display: flex; align-items: center; gap: 9px; padding: 11px 10px 4px; color: #e6e6eb; font-weight: 600; font-size: 15px; }
+  .dgrouphd {
+    display: flex; align-items: center; gap: 9px; width: 100%; box-sizing: border-box;
+    padding: 11px 10px 4px; border: 0; background: none; color: #e6e6eb;
+    font-family: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer;
+  }
+  .dgrouphd:hover { color: #fff; filter: none; }
   .dgrouphd svg { width: 15px; height: 15px; color: #9b9ca3; flex: none; }
+  .dgrouphd .gchev { display: inline-flex; width: 14px; height: 14px; flex: none; }
+  .dgrouphd .gchev svg { width: 14px; height: 14px; transition: transform .15s; }
+  .dgrouphd.collapsed .gchev svg { transform: rotate(-90deg); }
+  .dgrouphd .gfolder { display: inline-flex; flex: none; }
   .dgrouphd .gcount { margin-left: auto; color: #6f7076; font-weight: 400; font-size: 11.5px; }
   .dsess { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px 8px 32px; border-radius: 8px; color: #c6c7cd; font-size: 15px; cursor: pointer; }
   .dsess:hover { background: #232327; }
@@ -781,11 +831,11 @@
   #right {
     flex: 1.42 1 0; min-width: 0; display: flex; flex-direction: column;
     background: var(--panel);
-    border-left: 1px solid #26262a; padding: 6px 0 10px;
+    border-left: 1px solid #26262a; padding: 0 0 10px;
   }
   @media (max-width: 1080px) { #right { display: none; } #rightbtn { display: none; } }
   body.right-hidden #right { display: none; }
-  .rhead { display: flex; align-items: center; gap: 10px; padding: 10px 16px 8px 22px; color: #d7d7dc; }
+  .rhead { display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 22px; color: #d7d7dc; }
   .rheadmark { width: 24px; height: 24px; flex: none; }
   .rheadtitle { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .rheadtitle b { font-size: 14px; font-weight: 700; color: #f1f1f5; letter-spacing: .1px; }
@@ -963,6 +1013,19 @@
   .st-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #2a2a2e; }
   .st-btn { border: 1px solid #3e3f45; background: #242428; color: #e6e6ea; border-radius: 9px; padding: 8px 16px; font: inherit; font-size: 12.5px; cursor: pointer; }
   .st-btn:hover { background: #2f2f35; filter: none; }
+  #dialog .card.permdlg { max-width: 560px; }
+  .permhint { color: var(--dim); font-size: 12.5px; line-height: 1.45; margin: 0 0 10px; }
+  .perm-detail {
+    margin: 0; padding: 10px 11px; background: #16161a; border: 1px solid #2e2e34;
+    border-radius: 9px; color: #d5d5da; font-family: ui-monospace, Consolas, monospace;
+    font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+    max-height: 220px; overflow: auto;
+  }
+  .perm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .perm-actions .perm-allow { background: #4456b8; border-color: #5b70e0; color: #fff; }
+  .perm-actions .perm-allow:hover { background: #5265c9; }
+  .perm-actions .perm-deny { background: #26262b; border-color: #3e3f45; color: #d5d5da; }
+  .perm-actions .perm-deny:hover { background: #2f2f35; }
   .st-btn.primary { background: #f3f3f6; color: #141416; border-color: #f3f3f6; font-weight: 600; }
   .st-btn.primary:hover { background: #fff; }
   .st-btn.danger { color: #ff9aa8; border-color: #4a2a32; }
@@ -1295,6 +1358,37 @@
   #cmdmenu .item.sel .name { text-decoration: underline; }
   #cmdmenu .item .desc { color: #8e8f96; font-size: 12.5px; margin-left: 8px; }
   #cmdmenu .back { color: var(--dim); font-size: 13px; }
+  /* Extensions dialog: local .cmd launchers */
+  #dialogCard.launchdlg { max-width: 680px; width: 100%; max-height: min(82vh, 720px); overflow-y: auto; }
+  .launch-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .launch-tools .st-btn { padding: 6px 10px; font-size: 12px; }
+  .launch-dir { font-size: 11.5px; color: #8f9098; word-break: break-all; margin: 0 0 10px; line-height: 1.45; }
+  .launch-hint { font-size: 12px; color: #9a9ba3; line-height: 1.5; margin: 0 0 10px; }
+  .launch-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .launch-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 11px; border: 1px solid #303035; background: #1c1c1f; border-radius: 10px; cursor: pointer; }
+  .launch-row:hover { background: #202024; }
+  #dialog .launch-row input[type="checkbox"] {
+    width: 16px; height: 16px; min-width: 0; margin: 2px 0 0; padding: 0; flex: none;
+    appearance: none; background: #1b1b1f; border: 1px solid #5b5d68; border-radius: 4px;
+    box-shadow: none; cursor: pointer; box-sizing: border-box; position: relative;
+  }
+  #dialog .launch-row input[type="checkbox"]:checked { background: #6f8ef7; border-color: #6f8ef7; }
+  #dialog .launch-row input[type="checkbox"]:checked::after {
+    content: ""; position: absolute; left: 4px; top: 1px; width: 5px; height: 9px;
+    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  #dialog .launch-row input[type="checkbox"]:disabled { cursor: wait; }
+  .launch-main { min-width: 0; flex: 1; }
+  .launch-name { color: #f0f0f3; font-size: 13px; font-weight: 600; word-break: break-word; }
+  .launch-meta { color: #8f9098; font-size: 11.5px; margin-top: 3px; line-height: 1.4; }
+  .launch-meta.run { color: #8fa8ff; }
+  .launch-empty { font-size: 12px; color: #8f9098; border: 1px dashed #3a3a40; border-radius: 10px; padding: 12px; line-height: 1.5; margin-bottom: 12px; }
+  .launch-section { color: #c9cad0; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin: 16px 0 8px; }
+  .launch-cmds { max-height: 240px; overflow-y: auto; }
+  .launch-cmd { padding: 5px 0; border-bottom: 1px solid #2c2c31; }
+  .launch-cmd:last-child { border-bottom: 0; }
+  .launch-cmd .sname { font-size: 12px; }
+  .launch-cmd .sdesc { font-size: 11.5px; line-height: 1.4; }
 </style>
 </head>
 <body>
@@ -1304,12 +1398,16 @@
       <stop offset="0" stop-color="#86a4ff"/>
       <stop offset="1" stop-color="#8a6bf5"/>
     </linearGradient>
+    <linearGradient id="apSunset" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#8a6bf5"/>
+      <stop offset="1" stop-color="#ff8f6e"/>
+    </linearGradient>
   </defs>
   <symbol id="apMark" viewBox="0 0 32 32">
-    <rect x="0.5" y="0.5" width="31" height="31" rx="9.5" fill="url(#apGrad)"/>
-    <path d="M9.9 22.9 15.2 9.9a.85.85 0 0 1 1.6 0l5.3 13" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M12.7 18.2h6.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
-    <circle cx="23.1" cy="9.5" r="2.05" fill="#ffbd6e"/>
+    <rect x="0.5" y="0.5" width="31" height="31" rx="9.5" fill="#26262c"/>
+    <path d="M9.9 22.9 15.2 9.9a.85.85 0 0 1 1.6 0l5.3 13" fill="none" stroke="url(#apSunset)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12.7 18.2h6.6" fill="none" stroke="url(#apSunset)" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="23.1" cy="9.5" r="2.05" fill="#86a4ff"/>
   </symbol>
 </svg>
 <aside id="drawer">
@@ -1320,7 +1418,7 @@
   </div>
   <button id="dnewsess" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 5.2v5.6M5.2 8h5.6" stroke-linecap="round"/></svg>New Session</button>
   <div class="dmenu">
-    <button class="dmenuitem" data-d="plugins" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.7 4.2 4.2 1.7-4.2 1.7L8 13.6 6.3 9.4 2.1 7.7l4.2-1.7z"/></svg>Extensions</button>
+    <button class="dmenuitem" data-d="plugins" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.7 4.2 4.2 1.7-4.2 1.7L8 13.6 6.3 9.4 2.1 7.7l4.2-1.7z"/></svg>Local Launchers</button>
     <button class="dmenuitem" data-d="auto" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.4 1.6" stroke-linecap="round"/></svg>Automations</button>
     <button class="dmenuitem" data-d="more" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2.5" y="2.5" width="4.4" height="4.4" rx="1"/><rect x="9.1" y="2.5" width="4.4" height="4.4" rx="1"/><rect x="2.5" y="9.1" width="4.4" height="4.4" rx="1"/><path d="M11.3 9.1v4.4M9.1 11.3h4.4" stroke-linecap="round"/></svg>More</button>
   </div>
@@ -1371,6 +1469,20 @@
     </div>
   </div>
   <button id="scrollfab" type="button" title="Jump to latest" aria-label="Jump to latest">&#8595;</button>
+  <div id="todopanel" hidden>
+    <div class="todos-head">
+      <button id="todosHead" type="button" aria-expanded="true" title="Collapse To-dos">
+        <span class="ticon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true"><path d="M2.4 4.2h1.1M2.4 8h1.1M2.4 11.8h1.1M6 4.2h7.6M6 8h7.6M6 11.8h7.6"/></svg></span>
+        <span class="ttitle">To-dos</span>
+        <span id="todosCount"></span>
+      </button>
+      <span class="todos-actions">
+        <button id="todosChev" type="button" aria-expanded="true" aria-label="Collapse To-dos" title="Collapse To-dos"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+        <button id="todosClose" type="button" aria-label="Close To-dos" title="Close To-dos"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+      </span>
+    </div>
+    <div id="todosBody"></div>
+  </div>
   <div id="goalbar" hidden>
     <span class="gicon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="2.1"/></svg></span>
     <span class="gtitle">Ongoing Goal</span>
@@ -1392,7 +1504,7 @@
     <div class="formbar">
       <div class="formside">
         <button id="clipbtn" type="button" title="Add files or run commands">&#43;</button>
-        <button id="wsChip" type="button" title="Access &amp; workspace actions"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.1l5 1.9v4c0 2.9-2 5.1-5 5.9-3-.8-5-3-5-5.9V4z"/><path d="M5.9 8l1.5 1.5 2.7-2.9" stroke-linecap="round"/></svg><span>Full access</span><span class="chev">&#9662;</span></button>
+        <button id="wsChip" type="button" title="Permissions &amp; workspace actions"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.1l5 1.9v4c0 2.9-2 5.1-5 5.9-3-.8-5-3-5-5.9V4z"/><path d="M5.9 8l1.5 1.5 2.7-2.9" stroke-linecap="round"/></svg><span id="wsChipLabel">Full access</span><span class="chev">&#9662;</span></button>
         <button id="membtn" type="button" title="Active memory (AGENTS.md)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.4h5.4l2.8 2.8v8.4H4z"/><path d="M9.4 2.4v2.8h2.8M6 8h4.2M6 10.6h4.2" stroke-linecap="round"/></svg></button>
         <button id="skillsbtn" type="button" title="Active skills"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M5.6 4.2h7.2M5.6 8h7.2M5.6 11.8h7.2"/><circle cx="3.2" cy="4.2" r=".9" fill="currentColor" stroke="none"/><circle cx="3.2" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="3.2" cy="11.8" r=".9" fill="currentColor" stroke="none"/></svg></button>
         <label class="imgbtn" for="file" title="Attach an image"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.7" y="3" width="12.6" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></label>
@@ -1942,6 +2054,25 @@ function handleEvent(ev) {
       applyGoal(ev.goal);
       break;
     }
+    case "todo_changed": {
+      applyTodos(ev.todos);
+      break;
+    }
+    case "permission_changed": {
+      if (ev.mode) applyPermissionMode(ev.mode);
+      break;
+    }
+    case "permission_request": {
+      openPermissionDialog(ev);
+      break;
+    }
+    case "permission_resolved": {
+      if (activePermission && activePermission.id === ev.id) {
+        activePermission = null;
+        $("dialog").classList.remove("on");
+      }
+      break;
+    }
     case "job_cleared": {
       // another client (or a /cmd job_clear) removed finished jobs
       const gone = ev.ids || [];
@@ -1952,6 +2083,9 @@ function handleEvent(ev) {
     case "message_start": {
       const m = ev.message;
       if (m.role === "user") addUserEl(textOf(m), imagesOf(m));
+      else if (m.role === "toolResult" && m.toolName === "todo_write" && !m.isError) {
+        currentText = ""; currentThinking = ""; currentAssistantEl = null;
+      }
       else { currentText = ""; currentThinking = ""; currentAssistantEl = addEl("msg assistant", ""); tpsReset(); }
       break;
     }
@@ -1973,6 +2107,7 @@ function handleEvent(ev) {
       break;
     }
     case "message_end":
+      if (ev.message && ev.message.role === "toolResult" && ev.message.toolName === "todo_write" && !ev.message.isError) break;
       if (ev.message && ev.message.role === "assistant") tpsFinish(ev.message.usage);
       renderFinalMessage(ev.message);
       cmd({ type: "get_state" }); // refresh the token/context strip
@@ -2030,6 +2165,12 @@ function handleEvent(ev) {
       clearQueued();
       statusEl.textContent = "";
       setTimeout(requestHistory, 250);
+      askCmd("get_todos").then((d) => {
+        if (d && Array.isArray(d.todos)) applyTodos(d.todos);
+      }).catch(() => {});
+      askCmd("get_permission").then((d) => {
+        if (d && d.mode) applyPermissionMode(d.mode);
+      }).catch(() => {});
       closeDrawer();
       if (pendingDelete) {
         const f = pendingDelete;
@@ -2169,6 +2310,7 @@ function resultText(r) {
 function toolBlock(id, name, args) {
   const div = document.createElement("div");
   div.className = "tool";
+  if (name === "todo_write") div.classList.add("todo-tool");
   const head = document.createElement("div");
   head.className = "head";
   const cmd = cmdOf(name, args);
@@ -3096,7 +3238,21 @@ function askCmdRec(obj, timeoutMs = 15000) {
   });
 }
 
+let launcherDialogState = null;
+function stopLauncherDialog() {
+  if (!launcherDialogState) return;
+  if (launcherDialogState.timer) clearInterval(launcherDialogState.timer);
+  launcherDialogState.stopped = true;
+  launcherDialogState = null;
+}
+let activePermission = null;
 function closeDialog() {
+  stopLauncherDialog();
+  if (activePermission) {
+    const req = activePermission;
+    activePermission = null;
+    cmd({ type: "permission_response", id: req.id, allow: false });
+  }
   $("dialog").classList.remove("on");
 }
 // Shows the dialog and makes sure it has a close (X) button in its corner.
@@ -3117,11 +3273,56 @@ function showDialog() {
 // Tap outside the card closes the dialog too.
 $("dialog").addEventListener("mousedown", (e) => { if (e.target === $("dialog")) closeDialog(); });
 function openDialog(build) {
+  stopLauncherDialog();
   const card = $("dialogCard");
   card.innerHTML = "";
-  card.classList.remove("wide", "skillsdlg");
+  card.classList.remove("wide", "skillsdlg", "launchdlg", "permdlg");
   build(card);
   showDialog();
+}
+function respondPermission(allow) {
+  const req = activePermission;
+  if (!req) return;
+  activePermission = null;
+  cmd({ type: "permission_response", id: req.id, allow });
+  $("dialog").classList.remove("on");
+}
+function openPermissionDialog(req) {
+  if (!req || !req.id) return;
+  if (activePermission) respondPermission(false);
+  activePermission = { id: String(req.id) };
+  openDialog((card) => {
+    card.classList.add("permdlg");
+    const h = document.createElement("h3");
+    h.textContent = req.title || "Permission required";
+    card.appendChild(h);
+    const hint = document.createElement("p");
+    hint.className = "permhint";
+    hint.textContent = req.hint || "Workspace Write mode needs your approval.";
+    card.appendChild(hint);
+    const detail = document.createElement("pre");
+    detail.className = "perm-detail";
+    detail.textContent = req.detail || "";
+    card.appendChild(detail);
+    const actions = document.createElement("div");
+    actions.className = "perm-actions";
+    const deny = document.createElement("button");
+    deny.type = "button";
+    deny.className = "st-btn perm-deny";
+    deny.textContent = "Deny";
+    deny.onclick = () => respondPermission(false);
+    const allow = document.createElement("button");
+    allow.type = "button";
+    allow.className = "st-btn perm-allow";
+    allow.textContent = "Allow";
+    allow.onclick = () => respondPermission(true);
+    actions.append(deny, allow);
+    card.appendChild(actions);
+  });
+  setTimeout(() => {
+    const deny = document.querySelector("#dialogCard .perm-deny");
+    if (deny) deny.focus();
+  }, 30);
 }
 function dlgHeader(card, title) { const h = document.createElement("h3"); h.textContent = title; card.appendChild(h); }
 function dlgList(card) { const o = document.createElement("div"); o.className = "opts"; card.appendChild(o); return o; }
@@ -4202,7 +4403,7 @@ function renderPlusPop() {
       title: "Commands",
       items: [
         { label: "Compact", desc: "Compact older conversation history", icon: IC('<path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.8v2.8h-2.8"/>'), run: () => { cmd({ type: "compact" }); toast("Compacting\u2026"); } },
-        { label: "Permission", desc: "Switch the permission preset (sandbox mode + approval policy)", icon: IC('<path d="M8 2.1l4.6 1.7v3.7c0 2.7-1.9 4.7-4.6 5.4-2.7-.7-4.6-2.7-4.6-5.4V3.8z"/><path d="M8 6v2.6"/>'), run: () => setWsPop(true) },
+        { label: "Permission", desc: "Read Only, Workspace Write, or Full access", icon: IC('<path d="M8 2.1l4.6 1.7v3.7c0 2.7-1.9 4.7-4.6 5.4-2.7-.7-4.6-2.7-4.6-5.4V3.8z"/><path d="M8 6v2.6"/>'), run: () => setWsPop(true) },
         { label: "Model", desc: "Select the model for this conversation", icon: IC('<path d="M8 2.4l5 2.6v6.2l-5 2.4-5-2.4V5z"/><path d="M3 5l5 2.6L13 5M8 7.6v6"/>'), run: () => setModelPop(true) },
         { label: "Export", desc: "Download this Session log as a ZIP archive", icon: IC('<path d="M8 2.6v7.2M5.2 7.2L8 10l2.8-2.8M3 12.4h10"/>'), run: () => downloadSessionLog() },
       ],
@@ -4234,6 +4435,82 @@ function renderPlusPop() {
     }
   }
 }
+
+// ---------- To-dos checklist (bridge state, remembered open/collapsed) ----------
+let todos = [];
+let todosOpen = true;
+let todosClosed = false;
+try { todosOpen = localStorage.getItem("piRemote.todosOpen") !== "0"; } catch { /* ignore */ }
+function todoProgressText(items) {
+  const done = items.filter((t) => t.status === "completed").length;
+  const active = items.filter((t) => t.status === "in_progress").length;
+  const pending = items.filter((t) => t.status === "pending").length;
+  const parts = [];
+  if (done) parts.push(done + " completed");
+  if (active) parts.push(active + " in progress");
+  if (pending) parts.push(pending + " pending");
+  return parts.length ? parts.join(" \u00b7 ") : "0 pending";
+}
+function applyTodos(list) {
+  const hadTodos = todos.length > 0;
+  todos = Array.isArray(list) ? list.map((t) => ({
+    content: String((t && t.content) || ""),
+    status: t && t.status === "completed" ? "completed" : t && t.status === "in_progress" ? "in_progress" : "pending",
+  })).filter((t) => t.content.trim()) : [];
+  if (todosClosed && !hadTodos && todos.length > 0) todosClosed = false;
+  renderTodos();
+  positionUsagePill();
+}
+function renderTodos() {
+  const panel = $("todopanel");
+  if (!panel) return;
+  panel.hidden = todos.length === 0 || todosClosed;
+  if (!todos.length) return;
+  panel.classList.toggle("collapsed", !todosOpen);
+  const head = $("todosHead");
+  if (head) {
+    head.setAttribute("aria-expanded", todosOpen ? "true" : "false");
+    head.title = todosOpen ? "Collapse To-dos" : "Expand To-dos";
+  }
+  const chev = $("todosChev");
+  if (chev) {
+    chev.setAttribute("aria-expanded", todosOpen ? "true" : "false");
+    chev.title = todosOpen ? "Collapse To-dos" : "Expand To-dos";
+    chev.setAttribute("aria-label", todosOpen ? "Collapse To-dos" : "Expand To-dos");
+  }
+  const count = $("todosCount");
+  if (count) count.textContent = todoProgressText(todos);
+  const body = $("todosBody");
+  if (!body) return;
+  body.textContent = "";
+  for (const item of todos) {
+    const row = document.createElement("div");
+    row.className = "todo-row " + item.status;
+    const dot = document.createElement("span");
+    dot.className = "todo-dot";
+    dot.setAttribute("aria-hidden", "true");
+    const text = document.createElement("span");
+    text.className = "todo-text";
+    text.textContent = item.content;
+    row.append(dot, text);
+    body.appendChild(row);
+  }
+}
+function toggleTodosPanel() {
+  todosOpen = !todosOpen;
+  try { localStorage.setItem("piRemote.todosOpen", todosOpen ? "1" : "0"); } catch { /* ignore */ }
+  renderTodos();
+  positionUsagePill();
+}
+function closeTodosPanel() {
+  todosClosed = true;
+  renderTodos();
+  positionUsagePill();
+}
+if ($("todosHead")) $("todosHead").onclick = toggleTodosPanel;
+if ($("todosChev")) $("todosChev").onclick = toggleTodosPanel;
+if ($("todosClose")) $("todosClose").onclick = closeTodosPanel;
+renderTodos();
 
 // ---------- goal & plan mode (remembered in localStorage) ----------
 let goalText = "";
@@ -4707,6 +4984,14 @@ function relTime(ms) {
 let drawerDir = null; // null = folder list; otherwise the opened folder key
 
 let showMoreGroups = new Set(); // group keys the user expanded past the inline limit
+let collapsedGroups = new Set(); // workspace/folder groups the user collapsed
+try {
+  const saved = JSON.parse(localStorage.getItem("piRemote.collapsedGroups") || "[]");
+  if (Array.isArray(saved)) collapsedGroups = new Set(saved.filter((x) => typeof x === "string"));
+} catch { /* ignore */ }
+function saveCollapsedGroups() {
+  try { localStorage.setItem("piRemote.collapsedGroups", JSON.stringify(Array.from(collapsedGroups))); } catch { /* ignore */ }
+}
 const SESS_LIMIT = 5;
 
 // Display title of a session: user-set name first, then the opening message.
@@ -4789,12 +5074,31 @@ function paintDrawer(filter) {
       ? g.sessions.filter((s) => sessLabel(s).toLowerCase().includes(f) || g.name.toLowerCase().includes(f))
       : g.sessions;
     if (!list.length) continue;
-    const hd = document.createElement("div");
-    hd.className = "dgrouphd";
+    const isCollapsed = collapsedGroups.has(g.key) && !f;
+    const hd = document.createElement("button");
+    hd.type = "button";
+    hd.className = "dgrouphd" + (isCollapsed ? " collapsed" : "");
     hd.title = g.path || g.name;
-    hd.innerHTML = FOLDER;
-    hd.appendChild(document.createTextNode(g.name));
+    hd.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
+    const chev = document.createElement("span");
+    chev.className = "gchev";
+    chev.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
+    const folder = document.createElement("span");
+    folder.className = "gfolder";
+    folder.innerHTML = FOLDER;
+    const count = document.createElement("span");
+    count.className = "gcount";
+    count.textContent = String(g.sessions.length);
+    hd.append(chev, folder, document.createTextNode(g.name), count);
+    hd.onclick = () => {
+      if (f) return;
+      if (collapsedGroups.has(g.key)) collapsedGroups.delete(g.key);
+      else collapsedGroups.add(g.key);
+      saveCollapsedGroups();
+      paintDrawer(filter);
+    };
     box.appendChild(hd);
+    if (isCollapsed) continue;
     const expanded = showMoreGroups.has(g.key) || !!f;
     for (const s of expanded ? list : list.slice(0, SESS_LIMIT)) box.appendChild(sessRow(s));
     if (!expanded && list.length > SESS_LIMIT) {
@@ -4866,13 +5170,179 @@ document.querySelectorAll(".dmenuitem").forEach((b) => {
   };
 });
 function pluginsDialog() {
-  askCmd("get_commands").then((d) => openDialog((card) => {
-    dlgHeader(card, "Extensions & commands");
-    const list = dlgList(card);
-    const cmds = d?.commands || [];
-    for (const c of cmds) dlgOpt(list, c.name, (c.source || "") + (c.description ? " \u00b7 " + c.description : ""), null);
-    if (!cmds.length) dlgOpt(list, "(no commands loaded)", "", null);
-  }));
+  stopLauncherDialog();
+  Promise.all([
+    askCmdRec({ type: "get_commands" }, 5000),
+    askCmdRec({ type: "get_launchers" }, 5000),
+  ]).then(([d, l]) => {
+    openDialog((card) => {
+      card.classList.add("launchdlg");
+      dlgHeader(card, "Local Launchers");
+
+      const section = document.createElement("div");
+      section.className = "launch-section";
+      section.textContent = "Local launchers";
+      card.appendChild(section);
+
+      const hint = document.createElement("p");
+      hint.className = "launch-hint";
+      hint.textContent = "Put custom .cmd or .bat files in the Appello launchers folder, then tick one to start it as a background job. Untick it to stop that process.";
+      card.appendChild(hint);
+
+      const tools = document.createElement("div");
+      tools.className = "launch-tools";
+      const openBtn = document.createElement("button");
+      openBtn.type = "button"; openBtn.className = "st-btn"; openBtn.textContent = "Open launchers folder";
+      const addBtn = document.createElement("button");
+      addBtn.type = "button"; addBtn.className = "st-btn"; addBtn.textContent = "Add .cmd\u2026";
+      const refreshBtn = document.createElement("button");
+      refreshBtn.type = "button"; refreshBtn.className = "st-btn"; refreshBtn.textContent = "Refresh";
+      const fileInput = document.createElement("input");
+      fileInput.type = "file"; fileInput.accept = ".cmd,.bat"; fileInput.multiple = true; fileInput.hidden = true;
+      tools.append(openBtn, addBtn, refreshBtn, fileInput);
+      card.appendChild(tools);
+
+      const dirEl = document.createElement("div");
+      dirEl.className = "launch-dir";
+      card.appendChild(dirEl);
+
+      const listEl = document.createElement("div");
+      listEl.className = "launch-list";
+      card.appendChild(listEl);
+
+      const cmds = Array.isArray(d?.commands) ? d.commands : [];
+      const cmdDetails = document.createElement("details");
+      cmdDetails.className = "st-adv";
+      cmdDetails.style.marginTop = "8px";
+      const cmdSummary = document.createElement("summary");
+      cmdSummary.textContent = "Pi extension commands (" + cmds.length + ")";
+      const cmdBox = document.createElement("div");
+      cmdBox.className = "launch-cmds";
+      cmdBox.style.marginTop = "8px";
+      cmdDetails.append(cmdSummary, cmdBox);
+      if (!cmds.length) {
+        const none = document.createElement("div");
+        none.className = "st-meta";
+        none.textContent = "No commands loaded.";
+        cmdBox.appendChild(none);
+      } else {
+        for (const c of cmds) {
+          const row = document.createElement("div");
+          row.className = "launch-cmd";
+          const n = document.createElement("div");
+          n.className = "sname"; n.textContent = c.name || "";
+          const s = document.createElement("div");
+          s.className = "sdesc";
+          s.textContent = (c.source || "") + (c.description ? " \u00b7 " + c.description : "");
+          row.append(n, s);
+          cmdBox.appendChild(row);
+        }
+      }
+      card.appendChild(cmdDetails);
+
+      const session = { timer: 0, stopped: false };
+      launcherDialogState = session;
+      let data = l || { dir: "", launchers: [] };
+      let busy = false;
+      let refreshing = false;
+
+      function render() {
+        const items = Array.isArray(data?.launchers) ? data.launchers : [];
+        dirEl.textContent = data?.dir ? "Folder: " + data.dir : "Launchers folder is not available from the bridge.";
+        openBtn.disabled = !data?.dir;
+        addBtn.disabled = !data?.dir;
+        listEl.textContent = "";
+        if (!items.length) {
+          const empty = document.createElement("div");
+          empty.className = "launch-empty";
+          empty.textContent = data?.dir
+            ? "No .cmd or .bat files here yet. Use Add .cmd\u2026 or drop files into the folder, then tick one to start it."
+            : "The bridge did not report a launchers folder. Reload extensions or restart pi, then reopen Local Launchers.";
+          listEl.appendChild(empty);
+          return;
+        }
+        for (const item of items) {
+          const row = document.createElement("label");
+          row.className = "launch-row";
+          row.title = item.path || item.name;
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = !!item.running;
+          cb.setAttribute("aria-label", "Start " + item.name);
+          const main = document.createElement("div");
+          main.className = "launch-main";
+          const name = document.createElement("div");
+          name.className = "launch-name"; name.textContent = item.name;
+          const meta = document.createElement("div");
+          meta.className = "launch-meta" + (item.running ? " run" : "");
+          meta.textContent = item.running
+            ? "Running" + (item.pid ? " \u00b7 pid " + item.pid : "") + " \u00b7 output in the Environment card"
+            : "Stopped";
+          main.append(name, meta);
+          row.append(cb, main);
+          cb.addEventListener("change", async () => {
+            if (busy) { cb.checked = !cb.checked; return; }
+            busy = true;
+            const want = cb.checked;
+            for (const box of listEl.querySelectorAll('input[type="checkbox"]')) box.disabled = true;
+            meta.textContent = want ? "Starting\u2026" : "Stopping\u2026";
+            const res = await askCmdRec({ type: want ? "launcher_start" : "launcher_stop", name: item.name }, 20000);
+            busy = false;
+            if (!res || !res.ok) toast((res && res.error) || (want ? "Could not start launcher" : "Could not stop launcher"));
+            await refresh();
+          });
+          listEl.appendChild(row);
+        }
+      }
+
+      async function refresh() {
+        if (session.stopped || busy || refreshing) return;
+        refreshing = true;
+        try {
+          const next = await askCmdRec({ type: "get_launchers" }, 5000);
+          if (!session.stopped && next && Array.isArray(next.launchers)) {
+            data = next;
+            render();
+          }
+        } finally {
+          refreshing = false;
+        }
+      }
+
+      openBtn.onclick = async () => {
+        const res = await askCmdRec({ type: "open_folder", dir: data?.dir || "" }, 6000);
+        if (!res || !res.ok) toast((res && res.message) || "Could not open the launchers folder");
+      };
+      refreshBtn.onclick = () => refresh();
+      addBtn.onclick = () => fileInput.click();
+      fileInput.addEventListener("change", async () => {
+        const files = Array.from(fileInput.files || []);
+        fileInput.value = "";
+        if (!files.length || busy) return;
+        busy = true;
+        for (const box of listEl.querySelectorAll('input[type="checkbox"]')) box.disabled = true;
+        try {
+          for (const file of files) {
+            if (!/\.(cmd|bat)$/i.test(file.name)) { toast("Only .cmd and .bat files can be added"); continue; }
+            if (file.size > 2 * 1024 * 1024) { toast(file.name + " is larger than 2 MB"); continue; }
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            let binary = "";
+            for (let i = 0; i < bytes.length; i += 0x8000) {
+              binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            }
+            const res = await askCmdRec({ type: "add_launcher", name: file.name, data: btoa(binary) }, 20000);
+            if (!res || !res.ok) toast((res && res.error) || ("Could not add " + file.name));
+          }
+        } finally {
+          busy = false;
+        }
+        await refresh();
+      });
+
+      render();
+      session.timer = setInterval(refresh, 1500);
+    });
+  });
 }
 function automationDialog() {
   askCmd("get_commands").then((d) => openDialog((card) => {
@@ -5128,7 +5598,7 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if ($("dialog").classList.contains("on")) {
-    $("dialog").classList.remove("on");
+    closeDialog();
     e.preventDefault();
   }
 });
@@ -5246,6 +5716,36 @@ addEventListener("resize", () => { if (morePopOpen) positionMorePop(); });
 $("cardFiles").onclick = () => openWorkspaceFiles();
 $("wsChip").onclick = (e) => { e.stopPropagation(); setWsPop(!wsPopOpen); };
 let wsPopOpen = false;
+let permissionMode = "full";
+const PERMISSION_MODES = [
+  {
+    id: "read-only",
+    label: "Read Only",
+    title: "Read files without changing anything or running commands",
+    icon: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><rect x="3.4" y="7" width="9.2" height="6.2" rx="1.6"/><path d="M5.6 7V5.2a2.4 2.4 0 0 1 4.8 0V7"/></svg>',
+  },
+  {
+    id: "workspace-write",
+    label: "Workspace Write",
+    title: "Allow changes in this workspace; ask before commands or outside access",
+    icon: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v5.2c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg>',
+  },
+  {
+    id: "full",
+    label: "Full access",
+    title: "Unrestricted access to the PC",
+    icon: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M8 2.1l5 1.9v4c0 2.9-2 5.1-5 5.9-3-.8-5-3-5-5.9V4z"/><path d="M5.9 8l1.5 1.5 2.7-2.9" stroke-linecap="round"/></svg>',
+  },
+];
+function applyPermissionMode(mode) {
+  const found = PERMISSION_MODES.find((m) => m.id === mode);
+  permissionMode = found ? found.id : "full";
+  const label = $("wsChipLabel");
+  if (label) label.textContent = found ? found.label : "Full access";
+  const chip = $("wsChip");
+  if (chip) chip.title = "Access: " + (found ? found.label : "Full access") + " \u00b7 workspace actions";
+  if (wsPopOpen) renderWsPop();
+}
 function setWsPop(open) {
   wsPopOpen = !!open;
   const pop = $("wspop");
@@ -5260,6 +5760,34 @@ function setWsPop(open) {
 function renderWsPop() {
   const pop = $("wspop");
   pop.innerHTML = "";
+  const accessHead = document.createElement("div");
+  accessHead.className = "whead";
+  accessHead.textContent = "Access";
+  pop.appendChild(accessHead);
+  for (const mode of PERMISSION_MODES) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "witem";
+    b.title = mode.title;
+    const ic = document.createElement("span");
+    ic.innerHTML = mode.icon;
+    ic.style.cssText = "display:inline-flex;width:15px;height:15px;flex:none";
+    const label = document.createElement("span");
+    label.textContent = mode.label;
+    b.append(ic, label);
+    if (permissionMode === mode.id) {
+      const check = document.createElement("span");
+      check.className = "wkbd";
+      check.textContent = "\u2713";
+      b.appendChild(check);
+    }
+    b.onclick = () => {
+      setWsPop(false);
+      applyPermissionMode(mode.id);
+      cmd({ type: "set_permission", mode: mode.id });
+    };
+    pop.appendChild(b);
+  }
   const head = document.createElement("div");
   head.className = "whead";
   head.textContent = "Workspace";
@@ -6264,6 +6792,12 @@ es.onopen = () => {
     // migrate a goal that only existed in this browser's localStorage
     if (!d.goal.text && hadLocal) cmd({ type: "set_goal", text: hadLocal });
   }).catch(() => {});
+  askCmd("get_todos").then((d) => {
+    if (d && Array.isArray(d.todos)) applyTodos(d.todos);
+  }).catch(() => {});
+  askCmd("get_permission").then((d) => {
+    if (d && d.mode) applyPermissionMode(d.mode);
+  }).catch(() => {});
   // skills power the /skill:<name> entries in the slash menu
   askCmd("get_skills").then((d) => {
     if (d == null) return; // old bridge without get_skills (needs /reload)
@@ -6447,6 +6981,7 @@ function applyUsagePillPos() {
 }
 
 function positionUsagePill() {
+  positionScrollFab();
   const pill = $("usagePill");
   if (!pill || pill.hidden || usagePillClosed) return;
   applyUsagePillPos();
@@ -6463,10 +6998,32 @@ function positionUsagePill() {
     form.getBoundingClientRect().top - mainRect.top,
     topOfVisible(chips),
     topOfVisible($("attachbar")),
-    topOfVisible($("queuebox"))
+    topOfVisible($("queuebox")),
+    topOfVisible($("todopanel"))
   );
   const top = Math.max(6, blockTop - pill.offsetHeight - 8);
   pill.style.top = top + "px";
+}
+
+function positionScrollFab() {
+  const fab = $("scrollfab"), main = $("main"), form = $("form");
+  if (!fab || !main || !form) return;
+  const mainRect = main.getBoundingClientRect();
+  const topOfVisible = (el) => {
+    if (!el) return Infinity;
+    const r = el.getBoundingClientRect();
+    return r.height > 0 ? r.top - mainRect.top : Infinity;
+  };
+  const blockTop = Math.min(
+    form.getBoundingClientRect().top - mainRect.top,
+    topOfVisible($("chipsrow")),
+    topOfVisible($("attachbar")),
+    topOfVisible($("queuebox")),
+    topOfVisible($("goalbar")),
+    topOfVisible($("todopanel"))
+  );
+  if (!Number.isFinite(blockTop)) return;
+  fab.style.bottom = Math.max(6, Math.round(mainRect.height - blockTop + 12)) + "px";
 }
 
 // Drag the pill anywhere inside the chat panel; double-click snaps it back

@@ -1,5 +1,7 @@
 # build output
 dist/
+desktop/bin/
+desktop/obj/
 *.pyc
 __pycache__/
 

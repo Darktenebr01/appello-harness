@@ -1,0 +1,95 @@
+namespace AppelloHarness.Desktop;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main(string[] args)
+    {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+
+        var config = new BridgeConfig();
+        string? startingFolder = null;
+
+        var forcedFolder = FindFolderArgument(args);
+        var bridgeUp = config.IsBridgeUpAsync().GetAwaiter().GetResult();
+
+        if (!bridgeUp)
+        {
+            var folder = forcedFolder ?? config.LoadLastFolder();
+            if (folder is null || !Directory.Exists(folder))
+            {
+                folder = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            }
+
+            if (forcedFolder is not null)
+            {
+                if (!Directory.Exists(forcedFolder))
+                {
+                    MessageBox.Show(
+                        "The folder does not exist:\r\n\r\n" + forcedFolder,
+                        "Appello Harness",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                    return;
+                }
+                folder = forcedFolder;
+            }
+            else
+            {
+                using var picker = new FolderBrowserDialog
+                {
+                    Description = "Choose the folder pi should work in",
+                    ShowNewFolderButton = true,
+                    SelectedPath = folder,
+                };
+                if (picker.ShowDialog() != DialogResult.OK) return;
+                folder = picker.SelectedPath;
+            }
+
+            if (!BridgeConfig.PiCommandLooksAvailable())
+            {
+                MessageBox.Show(
+                    "Could not find the pi command. Run the Appello Harness installer, or make sure " +
+                    "%USERPROFILE%\\.pi\\agent\\bin is on PATH, then reopen this app.\r\n\r\n" +
+                    "Alternatively start pi yourself in PowerShell and run this app again.",
+                    "Appello Harness",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
+            }
+
+            try
+            {
+                config.SaveLastFolder(folder);
+                config.StartPi(folder);
+                startingFolder = folder;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Could not start pi:\r\n\r\n" + ex.Message,
+                    "Appello Harness",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
+            }
+        }
+
+        Application.Run(new MainForm(config, startingFolder));
+    }
+
+    private static string? FindFolderArgument(string[] args)
+    {
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (args[i] == "--folder" && i + 1 < args.Length) return args[i + 1];
+            if (args[i].StartsWith("--folder=", StringComparison.OrdinalIgnoreCase))
+            {
+                return args[i]["--folder=".Length..];
+            }
+        }
+        return args.Length == 1 && Directory.Exists(args[0]) ? args[0] : null;
+    }
+}

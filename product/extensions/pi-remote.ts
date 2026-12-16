@@ -16,9 +16,9 @@
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, readFile, statSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFile, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { readFile as readFileP, readdir as readdirP, rm as rmP, stat as statP, unlink as unlinkP } from "node:fs/promises";
-import { join, extname, dirname, isAbsolute, resolve, sep, relative } from "node:path";
+import { basename, join, extname, dirname, isAbsolute, resolve, sep, relative } from "node:path";
 import { homedir, networkInterfaces, tmpdir } from "node:os";
 import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
@@ -75,6 +75,9 @@ const TOKEN_SOURCE = (process.env.PI_REMOTE_TOKEN || "").trim()
 // them back and reloads. Reading settings.json means the menu always shows
 // what is actually loaded, never a stale browser preference.
 const AGENT_DIR = process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
+const LAUNCHERS_DIR = process.env.PI_LAUNCHERS_DIR
+  ? resolve(process.env.PI_LAUNCHERS_DIR)
+  : join(AGENT_DIR, "launchers");
 const AGENT_SETTINGS = join(AGENT_DIR, "settings.json");
 // ---------- Provider / model settings ----------
 const AGENT_AUTH = join(AGENT_DIR, "auth.json");
@@ -474,6 +477,303 @@ export default function piRemote(pi: ExtensionAPI) {
     broadcast({ type: "response", command, success, data });
   }
 
+  // ---------- To-dos checklist ----------
+  // Sessions keep the latest checklist as a custom entry; the web UI renders it
+  // as a collapsible panel above the composer. State is restored on session
+  // start and on get_todos so switching sessions never shows the old list.
+  type TodoStatus = "pending" | "in_progress" | "completed";
+  type TodoItem = { content: string; status: TodoStatus };
+  const TODO_CUSTOM_TYPE = "appello-todos";
+  let todos: TodoItem[] = [];
+
+  function normalizeTodos(raw: any): TodoItem[] {
+    const out: TodoItem[] = [];
+    if (!Array.isArray(raw)) return out;
+    for (const item of raw) {
+      if (out.length >= 100) break;
+      if (!item || typeof item !== "object") continue;
+      const content = String((item as any).content ?? "").trim();
+      if (!content) continue;
+      const value = String((item as any).status ?? "pending").trim().toLowerCase();
+      const status: TodoStatus =
+        value === "completed" || value === "complete" || value === "done"
+          ? "completed"
+          : value === "in_progress" || value === "in-progress" || value === "inprogress" || value === "active"
+            ? "in_progress"
+            : "pending";
+      out.push({ content, status });
+    }
+    return out;
+  }
+
+  function publicTodos(): TodoItem[] {
+    return todos.map((t) => ({ content: t.content, status: t.status }));
+  }
+
+  function todosFromSession(ctx: any): TodoItem[] {
+    let entries: any[] = [];
+    try {
+      const sm = ctx?.sessionManager;
+      entries = sm?.getBranch?.() ?? sm?.getEntries?.() ?? [];
+    } catch {
+      return [];
+    }
+    let latest: any = null;
+    for (const entry of entries) {
+      if (
+        entry &&
+        entry.type === "custom" &&
+        entry.customType === TODO_CUSTOM_TYPE &&
+        entry.data &&
+        Array.isArray(entry.data.todos)
+      ) {
+        latest = entry.data.todos;
+      }
+    }
+    return normalizeTodos(latest);
+  }
+
+  function syncTodosFromSession(ctx: any) {
+    try {
+      todos = todosFromSession(ctx);
+    } catch {
+      // Keep the last in-memory state if the session manager is unavailable.
+    }
+  }
+
+  function publishTodos() {
+    broadcast({ type: "todo_changed", todos: publicTodos() });
+  }
+
+  // ---------- Access modes ----------
+  // Full access is the default (it was the old fixed behavior). The other modes
+  // gate tool calls: Read Only blocks mutations/commands, Workspace Write
+  // allows local file access and asks about commands or paths outside the
+  // workspace. The mode is persisted in the session, like the To-dos list.
+  type PermissionMode = "read-only" | "workspace-write" | "full";
+  const PERMISSION_CUSTOM_TYPE = "appello-permission";
+  let permissionMode: PermissionMode = "full";
+  const pendingPermissions = new Map<
+    string,
+    { timer: ReturnType<typeof setTimeout>; resolve: (allow: boolean) => void }
+  >();
+  const READ_ONLY_TOOLS = new Set(["read", "grep", "find", "ls", "glob"]);
+  const SAFE_TOOLS = new Set([
+    "todo_write",
+    "goal_complete",
+    "goal_blocked",
+    "tool_search",
+    "web_search",
+    "url_context",
+    "vcc_recall",
+  ]);
+  const FILE_TOOLS = new Set(["read", "write", "edit", "grep", "find", "ls", "glob"]);
+  const COMMAND_TOOLS = new Set(["bash", "powershell", "background_job", "codemode"]);
+
+  function normalizePermissionMode(raw: any): PermissionMode {
+    const value = String(raw ?? "").trim().toLowerCase();
+    if (value === "read-only" || value === "readonly" || value === "read_only" || value === "read only") return "read-only";
+    if (value === "workspace-write" || value === "workspace_write" || value === "workspace write" || value === "workspace") return "workspace-write";
+    return "full";
+  }
+
+  function permissionLabel(mode: PermissionMode): string {
+    return mode === "read-only" ? "Read Only" : mode === "workspace-write" ? "Workspace Write" : "Full access";
+  }
+
+  function permissionFromSession(ctx: any): PermissionMode | null {
+    let entries: any[] = [];
+    try {
+      const sm = ctx?.sessionManager;
+      entries = sm?.getBranch?.() ?? sm?.getEntries?.() ?? [];
+    } catch {
+      return null;
+    }
+    let latest: any = null;
+    for (const entry of entries) {
+      if (entry && entry.type === "custom" && entry.customType === PERMISSION_CUSTOM_TYPE && entry.data) {
+        latest = entry.data.mode;
+      }
+    }
+    return latest == null ? null : normalizePermissionMode(latest);
+  }
+
+  function syncPermissionFromSession(ctx: any) {
+    const mode = permissionFromSession(ctx);
+    if (mode !== null) permissionMode = mode;
+  }
+
+  function publishPermission() {
+    broadcast({ type: "permission_changed", mode: permissionMode });
+  }
+
+  function sendTransient(obj: unknown) {
+    const line = JSON.stringify(obj);
+    for (const write of clients) {
+      try { write(line); } catch { /* dead client */ }
+    }
+  }
+
+  function expandPath(raw: string): string {
+    const p = raw.trim();
+    if (!p) return p;
+    if (p === "~") return homedir();
+    if (p.startsWith("~/") || p.startsWith("~\\")) return join(homedir(), p.slice(2));
+    return p;
+  }
+
+  function canonicalPath(raw: string, cwd: string): string {
+    const expanded = expandPath(raw);
+    let target = isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded);
+    try {
+      target = realpathSync.native(target);
+    } catch {
+      const parent = dirname(target);
+      if (parent !== target) {
+        try { target = join(realpathSync.native(parent), basename(target)); } catch { /* keep resolved path */ }
+      }
+    }
+    return target;
+  }
+
+  function isInsideWorkspace(raw: string, cwd: string): boolean {
+    try {
+      const target = canonicalPath(raw, cwd);
+      const root = canonicalPath(cwd, cwd);
+      const norm = process.platform === "win32" ? (s: string) => s.toLowerCase() : (s: string) => s;
+      const rel = relative(norm(root), norm(target));
+      return rel === "" || (!rel.startsWith(".." + sep) && rel !== ".." && !isAbsolute(rel));
+    } catch {
+      return false;
+    }
+  }
+
+  function inputPaths(toolName: string, input: any): string[] {
+    const out: string[] = [];
+    if (!input || typeof input !== "object") return out;
+    const add = (value: any) => {
+      if (typeof value === "string" && value.trim()) out.push(value.trim());
+    };
+    if (FILE_TOOLS.has(toolName)) {
+      add(input.path);
+      add(input.file_path);
+      add(input.filePath);
+    } else {
+      add(input.path);
+      add(input.file_path);
+      add(input.filePath);
+      add(input.cwd);
+    }
+    return out;
+  }
+
+  function permissionGate(
+    toolName: string,
+    input: any,
+    cwd: string,
+  ): { decision: "allow" | "block" | "approval"; title?: string; hint?: string; detail?: string; blockReason?: string } {
+    if (permissionMode === "full" || SAFE_TOOLS.has(toolName)) return { decision: "allow" };
+    if (permissionMode === "read-only") {
+      if (READ_ONLY_TOOLS.has(toolName)) return { decision: "allow" };
+      return {
+        decision: "block",
+        blockReason: "Read Only mode: " + toolName + " is blocked. Switch to Workspace Write or Full access to use it.",
+      };
+    }
+
+    // Workspace Write: local file operations are fine, everything else asks.
+    if (FILE_TOOLS.has(toolName)) {
+      const outside = inputPaths(toolName, input).filter((p) => !isInsideWorkspace(p, cwd));
+      if (!outside.length) return { decision: "allow" };
+      return {
+        decision: "approval",
+        title: "Access outside the workspace?",
+        hint: "Workspace Write mode asks before accessing files outside the current workspace.",
+        detail: outside.join("\n"),
+      };
+    }
+    if (COMMAND_TOOLS.has(toolName)) {
+      const command = String((input && (input.command ?? input.cmd ?? input.code)) ?? "").trim();
+      const workingDir = String((input && input.cwd) ?? "").trim();
+      return {
+        decision: "approval",
+        title: toolName === "background_job" ? "Run a background command?" : "Run this command?",
+        hint: "Workspace Write mode asks before executing command tools.",
+        detail: (command || "(no command)") + (workingDir ? "\n\nWorking folder: " + workingDir : ""),
+      };
+    }
+    let detail = "";
+    try { detail = JSON.stringify(input, null, 2); } catch { detail = String(input); }
+    if (detail.length > 2000) detail = detail.slice(0, 2000) + "\n...";
+    return {
+      decision: "approval",
+      title: "Allow " + toolName + "?",
+      hint: "Workspace Write mode asks before unclassified tools.",
+      detail: detail || "(no arguments)",
+    };
+  }
+
+  async function askPermission(
+    gate: { title?: string; hint?: string; detail?: string; toolName?: string },
+    ctx: any,
+  ): Promise<boolean> {
+    const title = gate.title || "Permission required";
+    const hint = gate.hint || "Workspace Write mode needs your approval.";
+    const detail = gate.detail || "";
+    if (clients.size === 0) {
+      try {
+        if (ctx?.ui && typeof ctx.ui.confirm === "function") {
+          return !!(await ctx.ui.confirm(title, (hint ? hint + "\n\n" : "") + detail));
+        }
+      } catch { /* fall through to deny */ }
+      return false;
+    }
+    return new Promise<boolean>((resolve) => {
+      const id = "perm-" + randomBytes(6).toString("hex");
+      const timer = setTimeout(() => {
+        pendingPermissions.delete(id);
+        resolve(false);
+      }, 180000);
+      pendingPermissions.set(id, {
+        timer,
+        resolve: (allow: boolean) => {
+          clearTimeout(timer);
+          resolve(allow);
+        },
+      });
+      sendTransient({
+        type: "permission_request",
+        id,
+        tool: gate.toolName || "",
+        title,
+        hint,
+        detail,
+        mode: permissionMode,
+      });
+    });
+  }
+
+  pi.on("tool_call", async (event: any, ctx: any) => {
+    if (!event) return;
+    if (ctx) syncPermissionFromSession(ctx);
+    if (permissionMode === "full") return;
+    const toolName = String(event.toolName || "");
+    const cwd = String(ctx?.cwd || ctxRef?.cwd || process.cwd());
+    const gate = permissionGate(toolName, event.input, cwd);
+    if (gate.decision === "allow") return;
+    if (gate.decision === "block") {
+      return { block: true, reason: gate.blockReason || "Blocked by permission mode" };
+    }
+    const allowed = await askPermission({ ...gate, toolName }, ctx);
+    if (!allowed) {
+      return {
+        block: true,
+        reason: "Permission denied by the user: " + (gate.title || toolName) + ". The tool call was not executed.",
+      };
+    }
+    return;
+  });
+
   // Cumulative token usage for the status strip, mirroring pi's own footer:
   // summed over every session entry, cache hit rate from the newest assistant
   // turn, context fill from getContextUsage().
@@ -680,6 +980,10 @@ export default function piRemote(pi: ExtensionAPI) {
   }
   pi.on("session_start", (_event, ctx) => {
     ctxRef = ctx;
+    syncTodosFromSession(ctx);
+    publishTodos();
+    permissionMode = permissionFromSession(ctx) ?? "full";
+    publishPermission();
     const addr = lanAddress();
     console.log(`pi-remote: http://localhost:${PORT}/  (phone: http://${addr}:${PORT}/)`);
   });
@@ -707,6 +1011,7 @@ export default function piRemote(pi: ExtensionAPI) {
     code?: number | null;
     output: string;
     truncated: boolean;
+    launcher?: string;
   };
   const jobs: Map<string, BgJob> = SHARED.jobs;
   const JOB_MAX_OUTPUT = 200_000;
@@ -717,12 +1022,12 @@ export default function piRemote(pi: ExtensionAPI) {
     while (jobs.size > 40 && done.length) jobs.delete(done.shift()!.id);
   }
 
-  function startJob(command: string, cwd?: string, opts?: { shell?: "default" | "bash" }): BgJob {
+  function startJob(command: string, cwd?: string, opts?: { shell?: "default" | "bash"; launcher?: string }): BgJob {
     const id = "job_" + randomBytes(4).toString("hex");
     const dir = cwd || process.cwd();
     const useBashShell = opts?.shell === "bash";
     const shellName = useBashShell ? "bash" : (process.platform === "win32" ? "cmd" : (process.env.SHELL || "sh").split("/").pop() || "sh");
-    const job: BgJob = { id, command, cwd: dir, shell: shellName, startedAt: Date.now(), status: "running", output: "", truncated: false };
+    const job: BgJob = { id, command, cwd: dir, shell: shellName, startedAt: Date.now(), status: "running", output: "", truncated: false, launcher: opts?.launcher };
     jobs.set(id, job);
     let pending = "";
     let flushTimer: any = null;
@@ -817,6 +1122,104 @@ export default function piRemote(pi: ExtensionAPI) {
 
   function killAllJobs() {
     for (const j of [...jobs.values()]) if (j.status === "running") killJob(j.id);
+  }
+
+  // ---------- custom .cmd launchers ----------
+  // The Extensions dialog lists .cmd/.bat files from this folder and offers a
+  // checkbox per file. Ticking starts the file as a normal background job (so
+  // output, reload survival and tree-kill come for free); unticking stops only
+  // the job that was started for that file.
+  function launchersDir(): string {
+    try { mkdirSync(LAUNCHERS_DIR, { recursive: true }); } catch { /* read-only home */ }
+    return LAUNCHERS_DIR;
+  }
+
+  function cleanLauncherName(raw: string): string | null {
+    let name = basename(String(raw || "").trim());
+    name = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").replace(/[. ]+$/g, "");
+    if (!name || !/\.(cmd|bat)$/i.test(name)) return null;
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name)) return null;
+    return name;
+  }
+
+  function launcherPath(name: string): string | null {
+    const clean = cleanLauncherName(name);
+    if (!clean) return null;
+    const full = join(LAUNCHERS_DIR, clean);
+    try {
+      if (!existsSync(full) || !statSync(full).isFile()) return null;
+    } catch { return null; }
+    return full;
+  }
+
+  function runningLauncher(full: string): BgJob | undefined {
+    for (const j of jobs.values()) {
+      if (j.status === "running" && j.launcher === full) return j;
+    }
+    return undefined;
+  }
+
+  function launchersState() {
+    const dir = launchersDir();
+    let names: string[] = [];
+    try {
+      names = readdirSync(dir, { withFileTypes: true })
+        .filter((e) => e.isFile() && /\.(cmd|bat)$/i.test(e.name))
+        .map((e) => e.name)
+        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+    } catch { /* missing or unreadable */ }
+    const launchers = names.map((name) => {
+      const path = join(dir, name);
+      const job = runningLauncher(path);
+      return {
+        name,
+        path,
+        running: !!job,
+        jobId: job ? job.id : null,
+        pid: job ? (job.pid ?? null) : null,
+        startedAt: job ? job.startedAt : null,
+      };
+    });
+    return { dir, launchers };
+  }
+
+  function startLauncher(nameRaw: string) {
+    const name = cleanLauncherName(nameRaw);
+    const full = name ? launcherPath(name) : null;
+    if (!name || !full) return { ok: false, error: "Launcher not found" };
+    const already = runningLauncher(full);
+    if (already) return { ok: true, alreadyRunning: true, name, job: publicJob(already) };
+    // `call` lets cmd run a quoted .cmd/.bat path that contains spaces.
+    const job = startJob(`call "${full}"`, dirname(full), { launcher: full });
+    return { ok: true, name, job: publicJob(job) };
+  }
+
+  function stopLauncher(nameRaw: string) {
+    const name = cleanLauncherName(nameRaw);
+    const full = name ? launcherPath(name) : null;
+    if (!name || !full) return { ok: false, error: "Launcher not found" };
+    let killed = 0;
+    for (const j of [...jobs.values()]) {
+      if (j.status === "running" && j.launcher === full && killJob(j.id)) killed++;
+    }
+    return { ok: true, name, killed };
+  }
+
+  function addLauncher(nameRaw: string, dataRaw: unknown) {
+    const name = cleanLauncherName(nameRaw);
+    if (!name) return { ok: false, error: "Use a valid .cmd or .bat filename" };
+    const buffer = Buffer.from(String(dataRaw || ""), "base64");
+    if (!buffer.length) return { ok: false, error: "File is empty" };
+    if (buffer.length > 2 * 1024 * 1024) return { ok: false, error: "File is larger than 2 MB" };
+    const dir = launchersDir();
+    const target = join(dir, name);
+    if (existsSync(target)) return { ok: false, error: "A launcher with that name already exists" };
+    try {
+      writeFileSync(target, buffer, { flag: "wx" });
+      return { ok: true, name, path: target };
+    } catch (e: any) {
+      return { ok: false, error: String(e?.message ?? e) };
+    }
   }
 
   // ---------- ongoing goal (the goal guide loop) ----------
@@ -977,6 +1380,74 @@ export default function piRemote(pi: ExtensionAPI) {
           return {
             content: [{ type: "text", text: "Goal paused (blocked): " + reason }],
             details: { goal: publicGoal() },
+          };
+        },
+      });
+      anyPi.registerTool({
+        name: "todo_write",
+        label: "Update To-dos",
+        description:
+          "Create or replace the To-dos checklist for this session. Use it for complicated tasks with several steps so the user can see the plan and progress. Send the complete list on every call; statuses are pending, in_progress, and completed. This updates the To-dos panel in the Appello web UI.",
+        promptSnippet: "Create and update a To-dos checklist for complicated multi-step work",
+        promptGuidelines: [
+          "Use todo_write for complicated tasks that require several distinct steps, so the user can see the plan and progress. Skip it for simple one-step requests.",
+          "When using todo_write, send the complete list, keep at most one item in_progress, and mark an item completed only after the work is done and verified.",
+          "If the plan changes, call todo_write again with the revised full list; pass an empty list to clear it.",
+        ],
+        executionMode: "sequential",
+        parameters: {
+          type: "object",
+          properties: {
+            todos: {
+              type: "array",
+              description: "The complete To-dos list, in display order.",
+              items: {
+                type: "object",
+                properties: {
+                  content: { type: "string", description: "What this step is." },
+                  status: {
+                    type: "string",
+                    enum: ["pending", "in_progress", "completed"],
+                    description: "Current status of the step.",
+                  },
+                },
+                required: ["content", "status"],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ["todos"],
+          additionalProperties: false,
+        },
+        async execute(_toolCallId: string, params: any) {
+          if (!params || !Array.isArray(params.todos)) {
+            throw new Error("todo_write requires a todos array");
+          }
+          if (params.todos.length > 100) {
+            throw new Error("todo_write accepts at most 100 items");
+          }
+          for (const item of params.todos) {
+            if (!item || typeof item.content !== "string" || !item.content.trim()) {
+              throw new Error("Each todo needs non-empty content");
+            }
+            if (!["pending", "in_progress", "completed"].includes(String(item.status || ""))) {
+              throw new Error("Each todo status must be pending, in_progress, or completed");
+            }
+          }
+          todos = normalizeTodos(params.todos);
+          try {
+            (pi as any).appendEntry?.(TODO_CUSTOM_TYPE, { todos: publicTodos() });
+          } catch { /* keep the in-memory list if persistence is unavailable */ }
+          publishTodos();
+          const done = todos.filter((t) => t.status === "completed").length;
+          const active = todos.filter((t) => t.status === "in_progress").length;
+          return {
+            content: [{
+              type: "text",
+              text: "To-dos updated: " + done + "/" + todos.length + " completed" +
+                (active ? " (" + active + " in progress)" : "") + ".",
+            }],
+            details: { todos: publicTodos() },
           };
         },
       });
@@ -1539,6 +2010,17 @@ export default function piRemote(pi: ExtensionAPI) {
         return respond(rec.type, null);
       }
 
+      case "permission_response": {
+        const id = String(rec.id || "");
+        const pending = pendingPermissions.get(id);
+        if (pending) {
+          pendingPermissions.delete(id);
+          pending.resolve(!!rec.allow);
+          sendTransient({ type: "permission_resolved", id, allow: !!rec.allow });
+        }
+        return respond(rec.type, { ok: !!pending });
+      }
+
       case "rename_session": {
         const name = String(rec.name || "").trim();
         if (!name) return respond("rename_session", null, false);
@@ -1638,6 +2120,20 @@ export default function piRemote(pi: ExtensionAPI) {
       }
       case "job_list":
         return respond("job_list", { jobs: [...jobs.values()].map(publicJob) });
+      case "get_launchers":
+        return respond("get_launchers", launchersState());
+      case "launcher_start": {
+        const result = startLauncher(String(rec.name || ""));
+        return respond("launcher_start", result, !!(result as any).ok);
+      }
+      case "launcher_stop": {
+        const result = stopLauncher(String(rec.name || ""));
+        return respond("launcher_stop", result, !!(result as any).ok);
+      }
+      case "add_launcher": {
+        const result = addLauncher(String(rec.name || ""), rec.data);
+        return respond("add_launcher", result, !!(result as any).ok);
+      }
       case "crew_list": {
         // Teamwork panel: pi-crew owns these files, the bridge only reads them.
         currentCwd()
@@ -1660,6 +2156,22 @@ export default function piRemote(pi: ExtensionAPI) {
       case "job_kill": {
         const killed = killJob(String(rec.id || ""));
         return respond("job_kill", { killed });
+      }
+      case "get_todos": {
+        if (ctxRef) syncTodosFromSession(ctxRef);
+        return respond(rec.type, { todos: publicTodos() });
+      }
+      case "get_permission": {
+        if (ctxRef) syncPermissionFromSession(ctxRef);
+        return respond(rec.type, { mode: permissionMode, label: permissionLabel(permissionMode) });
+      }
+      case "set_permission": {
+        permissionMode = normalizePermissionMode(rec.mode);
+        try {
+          (pi as any).appendEntry?.(PERMISSION_CUSTOM_TYPE, { mode: permissionMode });
+        } catch { /* keep the in-memory mode if persistence is unavailable */ }
+        publishPermission();
+        return respond(rec.type, { mode: permissionMode, label: permissionLabel(permissionMode) });
       }
       case "get_goal":
         return respond("get_goal", { goal: publicGoal() });
