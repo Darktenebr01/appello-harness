@@ -44,14 +44,43 @@ if (-not (Test-Path $csc)) { throw "csc.exe not found - .NET Framework 4.x is re
 
 $exe = Join-Path $dist "AppelloHarness-Setup-$Version.exe"
 $src = Join-Path $repo "installer\AppelloHarness.Installer.cs"
+$icon = Join-Path $repo "desktop\appello.ico"
+$logoPng = Join-Path $repo "installer\appello-logo.png"
+$manifest = Join-Path $repo "installer\app.manifest"
+if (-not (Test-Path -LiteralPath $icon)) { throw "installer icon missing: $icon" }
+if (-not (Test-Path -LiteralPath $logoPng)) { throw "installer logo PNG missing: $logoPng" }
+if (-not (Test-Path -LiteralPath $manifest)) { throw "installer manifest missing: $manifest" }
+
+$vparts = @($Version.Split('.') | ForEach-Object { $_ })
+while ($vparts.Count -lt 4) { $vparts += "0" }
+$ver4 = ($vparts[0..3] -join '.')
+$verSrc = Join-Path $env:TEMP "AppelloHarness.Installer.Version.cs"
+$verText = @"
+using System.Reflection;
+[assembly: AssemblyTitle("Appello Harness Setup")]
+[assembly: AssemblyDescription("Appello Harness Windows installer")]
+[assembly: AssemblyProduct("Appello Harness")]
+[assembly: AssemblyCompany("Appello Harness")]
+[assembly: AssemblyFileVersion("$ver4")]
+[assembly: AssemblyVersion("$ver4")]
+"@
+[IO.File]::WriteAllText($verSrc, $verText, (New-Object Text.UTF8Encoding($false)))
 
 Write-Host "compiling installer (embedded payload)..."
 $netDir = Split-Path $csc -Parent
-& $csc /nologo /target:exe /optimize+ /out:$exe `
+& $csc /nologo /target:winexe /optimize+ /out:$exe `
+  /r:"$netDir\System.dll" `
+  /r:"$netDir\System.Core.dll" `
+  /r:"$netDir\System.Drawing.dll" `
+  /r:"$netDir\System.Windows.Forms.dll" `
   /r:"$netDir\System.IO.Compression.dll" `
   /r:"$netDir\System.IO.Compression.FileSystem.dll" `
   /resource:"$zip,payload.zip" `
-  $src
+  /resource:"$icon,appello.ico" `
+  /resource:"$logoPng,appello.png" `
+  /win32icon:"$icon" `
+  /win32manifest:"$manifest" `
+  $src $verSrc
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $exe)) { throw "csc failed" }
 
 function Write-Sha([string]$file) {

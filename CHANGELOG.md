@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.4
+
+- Replaced the console bootstrap with a native Windows setup wizard (WinForms, no console window). It has the Appello logo and icon, Welcome -> Options -> Optional downloads -> Progress -> Finish pages, Next/Back/Cancel buttons, a live install log, and a Launch Appello Harness checkbox.
+- The optional downloads page offers tick boxes for the Qwen4-35B-A3B GGUF files (about 38 GB), the llama.cpp Windows x64 runtime, and the tuned launcher plus Ollama shim. The chosen items run through `examples\qwen4-local\setup-qwen4.ps1` after the core install, and a failure leaves the core installation intact and shows the log.
+- Installer options include a custom pi-remote folder and an automatic Node.js install check. The setup manifest requests `asInvoker` and uses the bundled Appello icon/logo; the compiler stamps the file/product version.
+- `setup-qwen4.ps1` accepts `-NoProgress` so installer-driven downloads keep the log readable.
+
 ## 1.3.3
 
 - The Qwen4 setup script now acquires `llama.cpp` automatically when `llama-server.exe` is missing. It selects a Windows x64 build from `ggml-org/llama.cpp` releases: CUDA 12.4 when an NVIDIA GPU is detected, Vulkan for other GPUs and CPU otherwise, extracting the matching CUDA runtime DLL archive for CUDA builds.

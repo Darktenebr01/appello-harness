@@ -1,6 +1,6 @@
 {
   "name": "appello-harness",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "Windows distribution and Pi package for the pi coding agent with a self-hosted web and phone bridge, live browser demo, dynamic Ollama discovery, background jobs and an Agent teamwork switch.",
   "license": "MIT",
   "author": "Darktenebr01",

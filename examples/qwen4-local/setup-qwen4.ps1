@@ -54,6 +54,9 @@ Download the model but do not copy the launcher into the Appello folder.
 .PARAMETER SkipSizeCheck
 Do not check free disk space before downloading.
 
+.PARAMETER NoProgress
+Suppress curl, hf and PowerShell progress output. Used by the Appello installer wizard.
+
 .PARAMETER Force
 Overwrite an existing launcher or shim.js in the launchers folder.
 
@@ -74,10 +77,15 @@ param(
     [switch]$ForceLlamaCpp,
     [switch]$SkipLauncher,
     [switch]$SkipSizeCheck,
+    [switch]$NoProgress,
     [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
+if ($NoProgress) {
+    $ProgressPreference = 'SilentlyContinue'
+    $env:HF_HUB_DISABLE_PROGRESS_BARS = '1'
+}
 $RepoId = 'OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF'
 $ModelDir = [IO.Path]::GetFullPath($ModelDir)
 $LlamaCppDir = [IO.Path]::GetFullPath($LlamaCppDir)
@@ -167,7 +175,7 @@ function Get-LlamaCppAssetSet {
 }
 
 function Save-RemoteFile {
-    param([string]$Url, [string]$Dest, [long]$Expected = 0)
+    param([string]$Url, [string]$Dest, [long]$Expected = 0, [switch]$NoProgress)
     if ($Expected -gt 0 -and (Test-Path -LiteralPath $Dest -PathType Leaf) -and ((Get-Item -LiteralPath $Dest).Length -eq $Expected)) {
         Write-Host "  cached $([IO.Path]::GetFileName($Dest))"
         return
@@ -175,6 +183,7 @@ function Save-RemoteFile {
     $Curl = Get-Command curl.exe -ErrorAction SilentlyContinue
     if ($Curl) {
         $CurlArgs = @('--fail', '--location', '--retry', '5', '--retry-delay', '5', '--output', $Dest)
+        if ($NoProgress) { $CurlArgs += @('--silent', '--show-error') }
         if ((Test-Path -LiteralPath $Dest -PathType Leaf) -and ((Get-Item -LiteralPath $Dest).Length -gt 0)) {
             $CurlArgs += @('--continue-at', '-')
         }
@@ -231,13 +240,13 @@ if (-not $SkipLlamaCpp) {
 
         $Zip = Join-Path $CacheDir $AssetSet.llama.name
         Write-Host "Downloading llama.cpp $($AssetSet.tag): $($AssetSet.llama.name)..."
-        Save-RemoteFile -Url $AssetSet.llama.url -Dest $Zip -Expected $AssetSet.llama.size
+        Save-RemoteFile -Url $AssetSet.llama.url -Dest $Zip -Expected $AssetSet.llama.size -NoProgress:$NoProgress
         Expand-Archive -LiteralPath $Zip -DestinationPath $LlamaCppDir -Force
 
         if ($AssetSet.cudart) {
             $CudartZip = Join-Path $CacheDir $AssetSet.cudart.name
             Write-Host "Downloading CUDA runtime: $($AssetSet.cudart.name)..."
-            Save-RemoteFile -Url $AssetSet.cudart.url -Dest $CudartZip -Expected $AssetSet.cudart.size
+            Save-RemoteFile -Url $AssetSet.cudart.url -Dest $CudartZip -Expected $AssetSet.cudart.size -NoProgress:$NoProgress
             Expand-Archive -LiteralPath $CudartZip -DestinationPath $LlamaCppDir -Force
         }
 
@@ -305,6 +314,7 @@ if (-not $SkipDownload -and $Remaining -gt 0) {
                 Remove-Item -LiteralPath $Dest -Force
             }
             $CurlArgs = @('--fail', '--location', '--retry', '5', '--retry-delay', '5', '--output', $Dest)
+            if ($NoProgress) { $CurlArgs += @('--silent', '--show-error') }
             if ((Test-Path -LiteralPath $Dest -PathType Leaf) -and ((Get-Item -LiteralPath $Dest).Length -gt 0)) {
                 $CurlArgs += @('--continue-at', '-')
             }
