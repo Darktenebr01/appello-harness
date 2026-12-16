@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Appello Harness — pi-remote web UI for the pi coding agent</title>
-<meta name="description" content="Self-hosted web and phone UI for the pi coding agent: live Ollama model discovery, agent teamwork, background jobs, goal loop and a Windows installer. Try the live browser demo before installing.">
+<title>Appello Harness — desktop, web and phone UI for the pi coding agent</title>
+<meta name="description" content="Self-hosted desktop, web and phone UI for the pi coding agent: live Ollama model discovery, pi themes, access modes, agent teamwork, background jobs, To-dos and a Windows installer. Try the live browser demo before installing.">
 <meta name="keywords" content="Appello Harness, pi-remote, pi coding agent, pi web UI, pi remote, remote coding agent, Ollama, local LLM, local coding agent, offline coding agent, multi-agent coding, agent teamwork, pi-crew, pi-dev-team, agent orchestration, background jobs, goal loop, auto-continue, Windows installer, portable AI agent, self-hosted AI agent, open source coding agent">
 <link rel="canonical" href="https://darktenebr01.github.io/appello-harness/">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -13,18 +13,18 @@
 <meta property="og:site_name" content="Appello Harness">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Appello Harness — Remote Harness for Pi Coding Agent">
-<meta property="og:description" content="A self-hosted web and phone UI for the pi coding agent: live Ollama model discovery, agent teamwork, background jobs, goal loop and a one-file Windows installer.">
+<meta property="og:description" content="A self-hosted desktop, web and phone UI for the pi coding agent: live Ollama model discovery, pi themes, access modes, agent teamwork, background jobs, To-dos and a one-file Windows installer.">
 <meta property="og:url" content="https://darktenebr01.github.io/appello-harness/">
 <meta property="og:image" content="https://darktenebr01.github.io/appello-harness/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Appello Harness web UI with a coding chat, local Ollama model selector and goal bar">
+<meta property="og:image:alt" content="Appello Harness desktop UI with the logo-mark wordmark, workspace sessions, a coding chat with background jobs, an ongoing goal bar and the local Ollama model selector">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Appello Harness — Remote Harness for Pi Coding Agent">
-<meta name="twitter:description" content="Self-hosted web and phone UI for pi: Ollama model discovery, agent teamwork, background jobs, goal loop and a Windows installer.">
+<meta name="twitter:description" content="Self-hosted desktop, web and phone UI for pi: Ollama model discovery, pi themes, access modes, agent teamwork, background jobs, To-dos and a Windows installer.">
 <meta name="twitter:image" content="https://darktenebr01.github.io/appello-harness/og.png">
-<meta name="twitter:image:alt" content="Appello Harness web UI with a coding chat, local Ollama model selector and goal bar">
+<meta name="twitter:image:alt" content="Appello Harness desktop UI with the logo-mark wordmark, workspace sessions, a coding chat with background jobs, an ongoing goal bar and the local Ollama model selector">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
   :root {
@@ -146,7 +146,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap nav">
-    <a class="brand" href="./" aria-label="Appello Harness home"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="apGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86a4ff"/><stop offset="1" stop-color="#8a6bf5"/></linearGradient></defs><rect x="0.5" y="0.5" width="31" height="31" rx="9.5" fill="url(#apGrad)"/><path d="M9.9 22.9 15.2 9.9a.85.85 0 0 1 1.6 0l5.3 13" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.7 18.2h6.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="23.1" cy="9.5" r="2.05" fill="#ffbd6e"/></svg>Appello Harness</a>
+    <a class="brand" href="./" aria-label="Appello Harness home"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="apSunset" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8a6bf5"/><stop offset="1" stop-color="#ff8f6e"/></linearGradient></defs><rect x="0.5" y="0.5" width="31" height="31" rx="9.5" fill="#26262c"/><path d="M9.9 22.9 15.2 9.9a.85.85 0 0 1 1.6 0l5.3 13" fill="none" stroke="url(#apSunset)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.7 18.2h6.6" fill="none" stroke="url(#apSunset)" stroke-width="2.6" stroke-linecap="round"/><circle cx="23.1" cy="9.5" r="2.05" fill="#86a4ff"/></svg>Appello Harness</a>
     <nav aria-label="Primary">
       <a href="#features">Features</a>
       <a href="demo.html">Live demo</a>
@@ -166,8 +166,8 @@
   <section class="hero wrap" aria-labelledby="hero-title">
     <div>
       <p class="eyebrow">Remote Harness for Pi Coding Agent</p>
-      <h1 id="hero-title">Appello Harness <span class="sub">Web and phone UI for your pi agent</span></h1>
-      <p class="lead">Run long coding tasks from any browser on your network. Appello Harness bundles the pi coding agent with the pi-remote bridge, finds the Ollama models that are actually running, switches multi-agent teamwork on or off, and installs the whole runtime on Windows in one step.</p>
+      <h1 id="hero-title">Appello Harness <span class="sub">Desktop, web and phone UI for your pi agent</span></h1>
+      <p class="lead">Run long coding tasks from the native Windows desktop app or any browser on your network. Appello Harness bundles the pi coding agent with the pi-remote bridge, finds the Ollama models that are actually running, applies pi themes and access modes across the UI, switches multi-agent teamwork on or off, and installs the whole runtime on Windows in one step.</p>
       <div class="cta">
         <a class="btn primary" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Download for Windows</a>
         <a class="btn" href="demo.html">Try the live demo</a>
@@ -177,20 +177,21 @@
         <li>Free and open source (MIT)</li>
         <li>Windows 10 / 11</li>
         <li>pi 1.8.0 runtime bundled</li>
-        <li>Web UI + Android WebView client</li>
+        <li>Desktop app + web UI + Android client</li>
+        <li>pi themes + access modes</li>
         <li>Try it in the browser</li>
       </ul>
     </div>
     <figure class="shotframe">
-      <img src="ui-overview.png" width="1920" height="1080" alt="Appello Harness web UI showing workspace sessions, a coding chat that adds a /health endpoint, tool output, the tools panel, an active goal bar and the local Ollama model selector" fetchpriority="high">
-      <figcaption>The Appello Harness web UI: chat, tool output, goal bar and local model in one dark window.</figcaption>
+      <img src="ui-overview.png" width="1920" height="1080" alt="Appello Harness desktop UI showing the logo-mark wordmark, workspace sessions, a coding chat with background jobs, the tools panel, an active goal bar and the local Ollama model selector" fetchpriority="high">
+      <figcaption>The Appello Harness web and desktop UI: chat, background jobs, goal bar and local model in one window.</figcaption>
     </figure>
   </section>
 
   <section id="features" class="wrap" aria-labelledby="features-title">
     <p class="eyebrow">Features</p>
-    <h2 id="features-title">Everything a long pi session needs, in the browser</h2>
-    <p class="section-lead">The bridge extension drives the same pi session that runs in your terminal. Prompts typed in the web UI appear in the TUI, and tool calls, thinking, token usage and background jobs stream back over Server-Sent Events.</p>
+    <h2 id="features-title">Everything a long pi session needs, on desktop and in the browser</h2>
+    <p class="section-lead">The bridge extension drives the same pi session that runs in your terminal. Prompts typed in the desktop app or web UI appear in the TUI, and tool calls, thinking, token usage and background jobs stream back over Server-Sent Events.</p>
     <div class="grid">
       <article class="card">
         <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
@@ -222,6 +223,21 @@
         <h3>Auto-continue after compaction</h3>
         <p>When automatic context compaction interrupts unfinished work (including pi-crew's compaction guard), the auto-continue extension resumes the task exactly where it stopped. A manual <code>/compact</code> is left alone.</p>
       </article>
+      <article class="card">
+        <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 8h5M7 11.5h8"/></svg></div>
+        <h3>Native desktop app included</h3>
+        <p>The Windows installer now ships the Appello Harness desktop shell: a native WebView2 window that opens the same UI, starts pi in a folder you choose when the bridge is not running, and gets the Desktop and Start Menu shortcuts.</p>
+      </article>
+      <article class="card">
+        <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg></div>
+        <h3>Themes and access modes</h3>
+        <p><b>More → Theme</b> applies any installed pi theme - light, dark and the crew palettes - to the whole desktop and web UI. The composer chip switches between <b>Read Only</b>, <b>Workspace Write</b> and <b>Full access</b> with Allow/Deny prompts for actions outside the current mode.</p>
+      </article>
+      <article class="card">
+        <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l2 2 3.5-3.5M4 12l2 2 3.5-3.5M4 18l2 2 3.5-3.5M13 6h7M13 12h7M13 18h7"/></svg></div>
+        <h3>To-dos and local launchers</h3>
+        <p>A collapsible To-dos panel tracks checklist items above the composer, workspace folders fold in the sidebar, and Local Launchers turns your own <code>.cmd</code> and <code>.bat</code> files into one-click background jobs.</p>
+      </article>
     </div>
   </section>
 
@@ -235,15 +251,15 @@
         <figcaption><b>Agent teamwork.</b> A pi-crew fast-fix run with explore, execute and verify steps, resolved models, durations and a summary. Finished runs can be cleared individually.</figcaption>
       </figure>
       <figure>
-        <img src="jobs.png" width="1920" height="1080" loading="lazy" alt="Appello Harness background jobs popover with a running npm dev server and a finished route check, including stop and clear controls">
-        <figcaption><b>Background jobs.</b> Running and finished shell commands stream their output and stay tracked across reloads. Stop one from the row, or open the full output.</figcaption>
+        <img src="jobs.png" width="1920" height="1080" loading="lazy" alt="Appello Harness background jobs popover and Environment card showing a running npm dev server and a finished test run">
+        <figcaption><b>Background jobs.</b> Running and finished shell commands stream their output and stay tracked across reloads. Stop one from the row, open the full output, or clear finished jobs.</figcaption>
       </figure>
       <figure>
-        <img src="models.png" width="1920" height="1080" loading="lazy" alt="Local Ollama model picker in Appello Harness listing Qwen3 Coder 30B, Qwen3 32B, DeepSeek R1 32B and LLaVA 13B discovered from a running Ollama server">
-        <figcaption><b>Local models.</b> The model menu lists what your Ollama server is actually serving. Pull or delete a model and it appears or disappears on the next refresh.</figcaption>
+        <img src="models.png" width="1920" height="1080" loading="lazy" alt="Appello Harness model picker listing the configured DeepSeek group and local Ollama models including Qwen4 35B-A3B Uncensored and Qwen3.8-27B Uncensored">
+        <figcaption><b>Local models.</b> The model menu lists what your Ollama server is actually serving alongside configured remote providers. Pull or delete a model and it appears or disappears on the next refresh.</figcaption>
       </figure>
       <figure>
-        <img src="teamwork.png" width="1920" height="1080" loading="lazy" alt="Appello Harness Agent teamwork toggle menu with Off and On options; On is selected and the hint says Off unloads pi-crew and pi-dev-team">
+        <img src="teamwork.png" width="1920" height="1080" loading="lazy" alt="Appello Harness Agent teamwork toggle menu with Off and On options; On is selected and the hint says Off unloads pi-crew and pi-dev-team, then reloads">
         <figcaption><b>Agent teamwork switch.</b> On loads pi-crew and pi-dev-team. Off unloads both packages and reloads the extension runtime so only your selected model answers.</figcaption>
       </figure>
     </div>
@@ -263,7 +279,7 @@
         </ul>
       </div>
       <figure class="phoneframe">
-        <img src="mobile.png" width="390" height="844" loading="lazy" alt="Appello Harness phone layout showing a coding chat with code block, goal bar and message composer">
+        <img src="mobile.png" width="390" height="844" loading="lazy" alt="Appello Harness phone layout showing a coding chat with background jobs, the ongoing goal bar and the message composer">
       </figure>
     </div>
   </section>
@@ -279,8 +295,9 @@
           <tr><td>pi-remote.ts</td><td>Bridge extension. Serves the web UI, the <code>/events</code> SSE stream, <code>POST /cmd</code> commands and endpoints for sessions, files, uploads and versions. Owns background jobs, the crew panel, settings/model-provider commands, the goal loop, the Agent teamwork switch and the agent <code>background_job</code> tool.</td></tr>
           <tr><td>local-models.ts</td><td>Registers the <code>ollama</code> provider with a <code>refreshModels</code> callback. Reads <code>OLLAMA_HOST</code> (default <code>http://127.0.0.1:11434</code>) and turns the running server's catalog into pi model definitions. <code>models.json</code> ships with empty providers.</td></tr>
           <tr><td>auto-continue.ts</td><td>Listens for compaction events and sends a continuation message when automatic compaction interrupted a task. Skips manual <code>/compact</code>, retried turns and already-continued branches.</td></tr>
-          <tr><td>web/index.html</td><td>Single-file UI with streaming markdown and syntax highlighting, tool blocks, thinking blocks, token and context stats, a sessions drawer, resizable panels and the tools panel (workspace files, terminal, browser). The Settings dialog manages API keys and model providers; the Environment card shows background jobs and the agent's <code>background_job</code> tool.</td></tr>
-          <tr><td>AppelloHarness-Setup.exe</td><td>One-file Windows installer with the portable payload embedded. Verifies <code>manifest.json</code> SHA-256 hashes, copies the runtime to <code>%USERPROFILE%\.pi\agent</code>, extracts the remote project, checks Node.js 22.19+, adds the pi bin folder to PATH, creates shortcuts and registers an uninstaller.</td></tr>
+          <tr><td>web/index.html</td><td>Single-file UI with streaming markdown and syntax highlighting, tool blocks, thinking blocks, token and context stats, a sessions drawer, collapsible workspace folders, resizable panels, the tools panel (workspace files, terminal, browser), a To-dos panel, pi theme support and the Read Only / Workspace Write / Full access modes. The Settings dialog manages API keys and model providers; the Environment card shows background jobs and the agent's <code>background_job</code> tool.</td></tr>
+          <tr><td>desktop/AppelloHarness.exe</td><td>Self-contained native WebView2 desktop shell included in the installer and portable archive. It opens the pi-remote UI directly, or starts pi in a folder you choose when the bridge is not running, and receives the Desktop and Start Menu shortcuts.</td></tr>
+          <tr><td>AppelloHarness-Setup.exe</td><td>One-file Windows installer with the portable payload and desktop app embedded. Verifies <code>manifest.json</code> SHA-256 hashes, copies the runtime to <code>%USERPROFILE%\.pi\agent</code>, extracts the remote project and desktop shell, checks Node.js 22.19+, adds the pi bin folder to PATH, creates shortcuts and registers an uninstaller.</td></tr>
           <tr><td>export_harness.py</td><td>Builds the sanitized portable zip: removes sessions, tokens and credentials, replaces machine paths and usernames with placeholders, scans for secret patterns, writes a per-file manifest and refuses to publish on a hit. Optional slim and AES-256 modes.</td></tr>
         </tbody>
       </table>
@@ -297,9 +314,9 @@
       <a class="btn" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Portable zip + checksums</a>
     </div>
     <ol class="steps">
-      <li><b>Run the installer.</b> <code>AppelloHarness-Setup-1.2.exe</code> embeds the sanitized payload, verifies every file against <code>manifest.json</code>, then copies the pi runtime, settings, extensions, npm packages and themes into <code>%USERPROFILE%\.pi\agent</code>, the skill into <code>%USERPROFILE%\.agents\skills</code> and the remote project into <code>%USERPROFILE%\pi-remote</code>.</li>
+      <li><b>Run the installer.</b> <code>AppelloHarness-Setup-1.2.exe</code> embeds the sanitized payload and desktop shell, verifies every file against <code>manifest.json</code>, then copies the pi runtime, settings, extensions, npm packages and themes into <code>%USERPROFILE%\.pi\agent</code>, the skill into <code>%USERPROFILE%\.agents\skills</code>, and the remote project with <code>desktop\AppelloHarness.exe</code> into <code>%USERPROFILE%\pi-remote</code>.</li>
       <li><b>Node.js 22.19 or newer.</b> The installer checks for it and can offer <code>winget install OpenJS.NodeJS.LTS</code> if it is missing. Node is the only external requirement.</li>
-      <li><b>Start the agent.</b> Launch <code>pi</code> from the Start Menu or run <code>run.bat</code> in your pi-remote folder. If your provider needs a key, sign in once with <code>/login</code>. The bridge prints its URL; the token is created on first run in <code>%USERPROFILE%\.pi\agent\pi-remote-token</code>.</li>
+      <li><b>Start the agent.</b> The installer creates Desktop and Start Menu shortcuts for the <b>Appello Harness</b> desktop app. On first launch pick a working folder; it starts pi, waits for the bridge and opens the UI. You can also launch <code>pi</code> from the Start Menu or run <code>run.bat</code> in your pi-remote folder. If your provider needs a key, sign in once with <code>/login</code>. The bridge prints its URL; the token is created on first run in <code>%USERPROFILE%\.pi\agent\pi-remote-token</code>.</li>
       <li><b>Open the web UI.</b> Browse to the printed URL, open the <b>Model</b> menu and pick a model. With Ollama running, the models you have pulled appear automatically. Toggle <b>Agent teamwork</b> to move between a single agent and the pi-crew team.</li>
     </ol>
     <h3 style="margin-top:28px">Portable archive</h3>
@@ -311,7 +328,8 @@
   <section id="faq" class="wrap" aria-labelledby="faq-title">
     <p class="eyebrow">FAQ</p>
     <h2 id="faq-title">Questions people ask before installing</h2>
-    <details open><summary>What is Appello Harness?</summary><p>Appello Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, dynamic Ollama model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and a one-click installer. Everything runs locally on your machine.</p></details>
+    <details open><summary>What is Appello Harness?</summary><p>Appello Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, the native Appello Harness desktop app, dynamic Ollama model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and a one-click installer. Everything runs locally on your machine.</p></details>
+    <details><summary>Is there a desktop app?</summary><p>Yes. The setup exe installs the Appello Harness desktop shell and points the Desktop and Start Menu shortcuts at it. It is a native WebView2 window that opens the same UI, starts pi in a folder you choose when the bridge is not running, and can also be used from any browser over the bridge URL.</p></details>
     <details><summary>Can I try it before installing?</summary><p>Yes. The <a href="demo.html">live demo</a> runs the real web UI in your browser with simulated sessions, background jobs and model providers. Nothing is sent to a server and no installation is required.</p></details>
     <details><summary>Is Appello Harness free and open source?</summary><p>Yes. The source is on GitHub under the MIT license, and the Windows installer and portable zip are free downloads from the releases page.</p></details>
     <details><summary>Does it work with local models and Ollama?</summary><p>Yes. The local-models extension registers the Ollama provider and queries <code>OLLAMA_HOST</code> (default <code>http://127.0.0.1:11434</code>) for the models that are currently running. The shipped <code>models.json</code> has no hardcoded model ids, and the Model menu refreshes the catalog before it opens.</p></details>
@@ -342,7 +360,7 @@
       "alternateName": ["Remote Harness", "Pi Remote"],
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "description": "Portable Windows distribution of the pi coding agent with the pi-remote web and phone UI, dynamic Ollama local model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and an installer.",
+      "description": "Portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, dynamic Ollama local model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and an installer.",
       "url": "https://darktenebr01.github.io/appello-harness/",
       "downloadUrl": "https://github.com/Darktenebr01/appello-harness/releases/latest",
       "softwareVersion": "1.2",
@@ -350,12 +368,15 @@
       "license": "https://github.com/Darktenebr01/appello-harness/blob/main/LICENSE",
       "softwareRequirements": "Windows 10/11 x64; Node.js 22.19 or newer; optional Ollama for local models",
       "featureList": [
-        "Self-hosted web UI and phone bridge for the pi coding agent",
+        "Self-hosted desktop, web and phone UI for the pi coding agent",
+        "Native WebView2 desktop app included in the installer",
+        "Pi themes applied across the desktop and web UI, with Read Only, Workspace Write and Full access modes",
         "Live Ollama local model discovery without hardcoded model ids",
         "Agent teamwork switch for pi-crew and pi-dev-team",
         "Settings dialog for API keys, custom model providers and model definitions",
         "Environment card with background jobs that stream output and survive extension reloads",
         "Agent background_job tool for tracked long-running shell commands",
+        "To-dos panel and one-click Local Launchers for .cmd and .bat files",
         "Ongoing goal loop with pause, resume and turn cap",
         "Auto-continue after automatic context compaction",
         "One-file Windows installer and sanitized portable archive",
@@ -378,7 +399,8 @@
     {
       "@type": "FAQPage",
       "mainEntity": [
-        { "@type": "Question", "name": "What is Appello Harness?", "acceptedAnswer": { "@type": "Answer", "text": "Appello Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, dynamic Ollama model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and a one-click installer. Everything runs locally on your machine." } },
+        { "@type": "Question", "name": "What is Appello Harness?", "acceptedAnswer": { "@type": "Answer", "text": "Appello Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, the native Appello Harness desktop app, dynamic Ollama model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and a one-click installer. Everything runs locally on your machine." } },
+        { "@type": "Question", "name": "Is there a desktop app?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The setup exe installs the Appello Harness desktop shell and points the Desktop and Start Menu shortcuts at it. It is a native WebView2 window that opens the same UI, starts pi in a folder you choose when the bridge is not running, and can also be used from any browser over the bridge URL." } },
         { "@type": "Question", "name": "Can I try it before installing?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The live demo at https://darktenebr01.github.io/appello-harness/demo.html runs the real web UI in your browser with simulated sessions, background jobs and model providers. Nothing is sent to a server and no installation is required." } },
         { "@type": "Question", "name": "Is Appello Harness free and open source?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The source is on GitHub under the MIT license, and the Windows installer and portable zip are free downloads from the releases page." } },
         { "@type": "Question", "name": "Does it work with local models and Ollama?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The local-models extension registers the Ollama provider and queries OLLAMA_HOST (default http://127.0.0.1:11434) for the models that are currently running. The shipped models.json has no hardcoded model ids, and the Model menu refreshes the catalog before it opens." } },

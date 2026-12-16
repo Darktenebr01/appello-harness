@@ -1,6 +1,6 @@
 # Appello Harness
 
-> Appello Harness is a portable Windows distribution of the pi coding agent with the pi-remote web and phone UI, dynamic Ollama local model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and a one-file Windows installer.
+> Appello Harness is a portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, dynamic Ollama local model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and a one-file Windows installer.
 
 ## Main links
 
@@ -13,7 +13,8 @@
 
 ## What it does
 
-- Self-hosted web UI and phone bridge for the pi coding agent (pi-remote extension): streaming chat, tool blocks, thinking, token usage, sessions drawer, resizable panels, tools panel, and a Settings dialog for API keys, custom model providers and model definitions.
+- Self-hosted desktop, web and phone UI for the pi coding agent (pi-remote extension): streaming chat, tool blocks, thinking, token usage, sessions drawer, collapsible workspace folders, resizable panels, tools panel, pi themes, Read Only / Workspace Write / Full access modes, a To-dos panel, Local Launchers, and a Settings dialog for API keys, custom model providers and model definitions.
+- Native desktop app included in the installer: a self-contained WebView2 window that opens the same UI, starts pi in a chosen folder when the bridge is not running, and receives the Desktop and Start Menu shortcuts.
 - Live local model discovery: the local-models extension registers the Ollama provider with refreshModels and reads OLLAMA_HOST (default http://127.0.0.1:11434), so no model ids are hardcoded.
 - Agent teamwork: one switch in the model menu loads or unloads pi-crew and pi-dev-team from settings.json and reloads the extension runtime.
 - Background jobs: the Environment card lists detached commands with live output, status, age, expandable command/output, Copy/Stop, and survives extension reloads. The agent can start tracked jobs with the background_job tool.

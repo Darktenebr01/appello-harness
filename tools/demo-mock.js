@@ -18,6 +18,38 @@
     return DEMO_THEMES.find((t) => t.name === demoThemeName) || DEMO_THEMES[0];
   }
 
+  // Seeded pi-crew runs for the live demo's teamwork panel.
+  const demoCrewRuns = [
+    {
+      runId: "run-demo-fast-fix",
+      team: "fast-fix",
+      workflow: "fast-fix",
+      status: "completed",
+      createdAt: new Date(NOW - 7 * 60000).toISOString(),
+      goal: "Add a /health endpoint with a test and a README note",
+      tasks: [
+        { id: "t1", stepId: "01_explore", title: "Map the API routes and test setup", status: "completed", startedAt: new Date(NOW - 7 * 60000).toISOString(), endedAt: new Date(NOW - 7 * 60000 + 12000).toISOString() },
+        { id: "t2", stepId: "02_execute", title: "Add the /health handler and a test", status: "completed", startedAt: new Date(NOW - 7 * 60000 + 12000).toISOString(), endedAt: new Date(NOW - 7 * 60000 + 69000).toISOString() },
+        { id: "t3", stepId: "03_verify", title: "Run the tests and confirm 200 OK", status: "completed", startedAt: new Date(NOW - 7 * 60000 + 69000).toISOString(), endedAt: new Date(NOW - 7 * 60000 + 118000).toISOString() },
+      ],
+      agents: [{ taskId: "t1", model: "qwen3-coder-30b" }, { taskId: "t2", model: "qwen3-coder-30b" }, { taskId: "t3", model: "qwen3-coder-30b" }],
+      summary: "Implemented GET /health returning { status: \"ok\" } with 200, added a route test, and documented the endpoint in the README.",
+    },
+    {
+      runId: "run-demo-review",
+      team: "review",
+      workflow: "review",
+      status: "completed",
+      createdAt: new Date(NOW - 25 * 60000).toISOString(),
+      goal: "Review the new route for edge cases",
+      tasks: [
+        { id: "t1", stepId: "01_review", title: "Check status codes, errors and tests", status: "completed", startedAt: new Date(NOW - 25 * 60000).toISOString(), endedAt: new Date(NOW - 20 * 60000).toISOString() },
+      ],
+      agents: [{ taskId: "t1", model: "deepseek-r1-32b" }],
+      summary: "No blocking issues. Suggested a 204 check for unknown methods.",
+    },
+  ];
+
   function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
   function uid(prefix) { return prefix + "_" + Math.random().toString(36).slice(2, 9); }
   function broadcast(ev) {
@@ -781,6 +813,8 @@
     switch (type) {
       case "get_state": return respond("get_state", stateSnapshot());
       case "get_messages": return respond("get_messages", { messages: currentMessagesArray() });
+      case "crew_list": return respond("crew_list", { runs: demoCrewRuns });
+      case "crew_clear": return respond("crew_clear", null);
       case "get_goal": return respond("get_goal", { goal: buildGoal() });
       case "get_commands": return respond("get_commands", { commands: demoCommands });
       case "get_skills": return respond("get_skills", { skills: [], roots: [], at: Date.now(), cwd: WORKSPACE_PATH });

@@ -10,8 +10,8 @@
 Versioning: [VERSIONING.md](VERSIONING.md) — `1.2` now, `1.2.x` for small changes, `1.3` and above for major changes.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
-**pi-remote**, a self-hosted web and phone UI for your pi sessions. It bundles the pi runtime,
-API and model-provider settings, local model discovery, multi-agent teamwork, background jobs that survive reloads, a goal loop
+**pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
+API and model-provider settings, local model discovery, pi themes, access modes, multi-agent teamwork, background jobs that survive reloads, To-dos, a goal loop
 that keeps the agent working, auto-continue after context compaction and a one-file Windows
 installer.
 
@@ -20,15 +20,24 @@ installer.
 **Download:** [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
-![Appello Harness web UI showing a coding chat that adds a /health endpoint, tool output, an ongoing goal bar and the local Ollama model selector](docs/ui-overview.png)
+![Appello Harness desktop UI showing the logo-mark wordmark, workspace sessions, a coding chat with background jobs, an ongoing goal bar and the local Ollama model selector](docs/ui-overview.png)
 
 ## Why Appello Harness
 
-- **Self-hosted web UI for the pi coding agent.** The pi-remote bridge extension serves a single-file
-  dark UI over SSE and `POST /cmd`, with streaming markdown, syntax-highlighted code blocks, tool
+- **Self-hosted desktop and web UI for the pi coding agent.** The pi-remote bridge extension serves a single-file
+  themeable UI over SSE and `POST /cmd`, with streaming markdown, syntax-highlighted code blocks, tool
   blocks, thinking sections, token/context usage and a session drawer. Prompts typed in the browser
   appear in the pi TUI and tool calls stream back the other way. Replies sent while a turn is running
   can be queued above the composer and steered into the current run individually or all at once.
+- **Native desktop app included.** The installer ships the self-contained WebView2 desktop shell
+  (`desktop\AppelloHarness.exe`) and points the Desktop and Start Menu shortcuts at it. If the bridge
+  is not running it asks for a working folder, starts pi and waits for the UI.
+- **pi themes and access modes.** More → Theme applies any installed pi theme (light, dark and crew
+  palettes) to the whole desktop and web UI. The composer chip switches between Read Only, Workspace
+  Write and Full access, with Allow/Deny approval prompts for actions outside the current mode.
+- **To-dos and Local Launchers.** A collapsible To-dos panel tracks checklist items above the composer,
+  workspace folders fold in the sidebar, and Local Launchers runs your own `.cmd`/`.bat` files as
+  background jobs.
 - **Phone-ready.** A responsive 9:16 layout plus an Android WebView client let you follow and steer a
   running session from your phone. The page reloads itself when the bridge restarts or the UI changes.
 - **Dynamic Ollama model discovery.** No hardcoded model ids: the `local-models` extension queries the
@@ -57,14 +66,14 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 | Agent teamwork | Background jobs |
 | --- | --- |
-| ![Crew panel showing a pi-crew fast-fix run with explore, execute and verify steps](docs/crew.png) | ![Background jobs popover with a running dev server and a finished route check](docs/jobs.png) |
+| ![Crew panel showing a pi-crew fast-fix run with explore, execute and verify steps](docs/crew.png) | ![Background jobs popover and Environment card with a running dev server and a finished test run](docs/jobs.png) |
 
 | Local Ollama models | Agent teamwork switch |
 | --- | --- |
-| ![Model picker listing local Ollama models discovered from a running server](docs/models.png) | ![Agent teamwork toggle menu with Off and On options](docs/teamwork.png) |
+| ![Model picker listing configured providers and local Ollama models discovered from a running server](docs/models.png) | ![Agent teamwork toggle menu with Off and On options](docs/teamwork.png) |
 
 <p align="center">
-  <img src="docs/mobile.png" width="300" alt="Appello Harness phone layout with a chat, goal bar and composer">
+  <img src="docs/mobile.png" width="300" alt="Appello Harness phone layout with a chat, background jobs, goal bar and composer">
 </p>
 
 ## Install on Windows
