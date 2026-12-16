@@ -40,9 +40,10 @@ Options: `--agent-dir` (default `%USERPROFILE%\.pi\agent`), `--force` (overwrite
 
 The restored remote folder includes `examples\qwen4-local`. Its `setup-qwen4.ps1` downloads
 the three OpenUncensored Qwen4-35B-A3B GGUF files from Hugging Face (about 38 GB), verifies
-their sizes and installs the tuned `start-llamacpp-qwen4-tuned.cmd` launcher plus `shim.js`
-into `%USERPROFILE%\.pi\agent\launchers`. Put a `llama.cpp` Windows build's
-`llama-server.exe` in `%USERPROFILE%\llamacpp` (or pass `-LlamaCppDir`), then start the
+their sizes, downloads a Windows x64 `llama.cpp` build into `%USERPROFILE%\llamacpp` when
+`llama-server.exe` is missing, and installs the tuned `start-llamacpp-qwen4-tuned.cmd`
+launcher plus `shim.js` into `%USERPROFILE%\.pi\agent\launchers`. The model and
+`llama.cpp` downloads are resumable; use `-SkipLlamaCpp` to keep your own build. Start the
 launcher from **More -> Local Launchers**. See the README in that example folder for
 options and the tuned NCMOE/KV/MTP settings.
 

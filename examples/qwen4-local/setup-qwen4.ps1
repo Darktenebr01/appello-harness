@@ -11,8 +11,11 @@ The Hugging Face CLI (hf or huggingface-cli) is used when it is on PATH,
 because it supports parallel and resumable downloads. If no CLI is installed
 the script falls back to curl.exe, which resumes partial files too.
 
-The script does not install llama.cpp or a GPU runtime. Put a llama.cpp Windows
-build's llama-server.exe in -LlamaCppDir or set LLAMACPP before launching.
+If llama-server.exe is missing, the script downloads a Windows x64 llama.cpp
+release into -LlamaCppDir. It uses CUDA 12.4 when an NVIDIA GPU is detected,
+Vulkan for other GPUs, and falls back to CPU otherwise. CUDA builds also get
+the matching CUDA runtime archive. Use -LlamaCppBackend to choose another
+backend or -SkipLlamaCpp to keep the folder untouched.
 
 .PARAMETER ModelDir
 Where the three GGUF files are downloaded. Default:
@@ -21,6 +24,20 @@ Where the three GGUF files are downloaded. Default:
 .PARAMETER LlamaCppDir
 Folder containing llama-server.exe. Default: %USERPROFILE%\llamacpp
 The chosen path is written into the installed launcher.
+
+.PARAMETER LlamaCppBackend
+Which llama.cpp build to download: auto (default), cuda, cuda12, cuda13,
+vulkan or cpu. Existing llama-server.exe files are reused unless -ForceLlamaCpp.
+
+.PARAMETER SkipLlamaCpp
+Do not download or extract llama.cpp.
+
+.PARAMETER ForceLlamaCpp
+Download and extract llama.cpp even if llama-server.exe already exists.
+
+.PARAMETER LlamaCppTag
+Optional llama.cpp release tag to use, for example b13360. By default the
+newest release with Windows x64 assets is selected.
 
 .PARAMETER LaunchersDir
 Appello Harness launchers folder. Default: %USERPROFILE%\.pi\agent\launchers
@@ -48,9 +65,13 @@ powershell -ExecutionPolicy Bypass -File examples\qwen4-local\setup-qwen4.ps1
 param(
     [string]$ModelDir = (Join-Path $env:USERPROFILE 'models\qwen4-35b-a3b'),
     [string]$LlamaCppDir = (Join-Path $env:USERPROFILE 'llamacpp'),
+    [string]$LlamaCppBackend = 'auto',
+    [string]$LlamaCppTag = '',
     [string]$LaunchersDir = (Join-Path $env:USERPROFILE '.pi\agent\launchers'),
     [switch]$UseCurl,
     [switch]$SkipDownload,
+    [switch]$SkipLlamaCpp,
+    [switch]$ForceLlamaCpp,
     [switch]$SkipLauncher,
     [switch]$SkipSizeCheck,
     [switch]$Force
@@ -80,6 +101,97 @@ function Get-CompleteSize {
     return ((Get-Item -LiteralPath $Path).Length -eq $Expected)
 }
 
+function Resolve-LlamaCppBackend {
+    param([string]$Requested)
+    $r = "$Requested".Trim().ToLowerInvariant()
+    if ($r -eq 'auto') {
+        $Gpus = @()
+        try { $Gpus = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | ForEach-Object { [string]$_.Name }) } catch { }
+        if ($Gpus | Where-Object { $_ -match 'NVIDIA' }) { return 'cuda-12.4' }
+        if ($Gpus | Where-Object { $_ -match 'AMD|Radeon|Intel|Arc' }) { return 'vulkan' }
+        return 'cpu'
+    }
+    switch ($r) {
+        'cuda' { return 'cuda-12.4' }
+        'cuda12' { return 'cuda-12.4' }
+        'cuda-12.4' { return 'cuda-12.4' }
+        'cuda13' { return 'cuda-13.5' }
+        'cuda-13.5' { return 'cuda-13.5' }
+        'vulkan' { return 'vulkan' }
+        'cpu' { return 'cpu' }
+    }
+    throw "Unsupported -LlamaCppBackend '$Requested'. Use auto, cuda, cuda12, cuda13, vulkan or cpu."
+}
+
+function Get-LlamaCppAssetSet {
+    param([string]$Backend, [string]$Tag)
+    if ($Tag) {
+        $Base = "https://github.com/ggml-org/llama.cpp/releases/download/$Tag"
+        $LlamaName = "llama-$Tag-bin-win-$Backend-x64.zip"
+        $Cudart = $null
+        if ($Backend -like 'cuda-*') {
+            $CudartName = "cudart-llama-bin-win-$Backend-x64.zip"
+            $Cudart = @{ name = $CudartName; url = "$Base/$CudartName"; size = [long]0 }
+        }
+        return @{
+            tag = $Tag
+            llama = @{ name = $LlamaName; url = "$Base/$LlamaName"; size = [long]0 }
+            cudart = $Cudart
+        }
+    }
+
+    $Headers = @{ 'User-Agent' = 'appello-harness-setup'; 'Accept' = 'application/vnd.github+json' }
+    try {
+        $Releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20' -Headers $Headers -TimeoutSec 30
+    } catch {
+        throw "Could not query llama.cpp releases: $($_.Exception.Message). Pass -LlamaCppTag <build> (for example b13360) or install llama.cpp manually."
+    }
+    $Pattern = '^llama-.*-bin-win-' + [regex]::Escape($Backend) + '-x64\.zip$'
+    foreach ($Rel in @($Releases)) {
+        $Assets = @($Rel.assets)
+        $Llama = $Assets | Where-Object { $_.name -match $Pattern } | Select-Object -First 1
+        if ($Llama) {
+            $Cudart = $null
+            if ($Backend -like 'cuda-*') {
+                $CudartPattern = '^cudart-.*-bin-win-' + [regex]::Escape($Backend) + '-x64\.zip$'
+                $Cudart = $Assets | Where-Object { $_.name -match $CudartPattern } | Select-Object -First 1
+            }
+            return @{
+                tag = $Rel.tag_name
+                llama = @{ name = $Llama.name; url = $Llama.browser_download_url; size = [long]$Llama.size }
+                cudart = if ($Cudart) { @{ name = $Cudart.name; url = $Cudart.browser_download_url; size = [long]$Cudart.size } } else { $null }
+            }
+        }
+    }
+    throw "Could not find a llama.cpp Windows x64 $Backend build. Try -LlamaCppBackend vulkan or cpu, pass -LlamaCppTag <build>, or install llama.cpp manually."
+}
+
+function Save-RemoteFile {
+    param([string]$Url, [string]$Dest, [long]$Expected = 0)
+    if ($Expected -gt 0 -and (Test-Path -LiteralPath $Dest -PathType Leaf) -and ((Get-Item -LiteralPath $Dest).Length -eq $Expected)) {
+        Write-Host "  cached $([IO.Path]::GetFileName($Dest))"
+        return
+    }
+    $Curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+    if ($Curl) {
+        $CurlArgs = @('--fail', '--location', '--retry', '5', '--retry-delay', '5', '--output', $Dest)
+        if ((Test-Path -LiteralPath $Dest -PathType Leaf) -and ((Get-Item -LiteralPath $Dest).Length -gt 0)) {
+            $CurlArgs += @('--continue-at', '-')
+        }
+        $CurlArgs += $Url
+        & $Curl.Source @CurlArgs
+        if ($LASTEXITCODE -ne 0) { throw "curl.exe failed for $Url (exit code $LASTEXITCODE)." }
+    } else {
+        Invoke-WebRequest -Uri $Url -OutFile $Dest -UseBasicParsing
+    }
+    if ($Expected -gt 0) {
+        $Have = (Get-Item -LiteralPath $Dest).Length
+        if ($Have -ne $Expected) {
+            throw ("Download size mismatch for {0}: got {1} bytes, expected {2}." -f [IO.Path]::GetFileName($Dest), $Have, $Expected)
+        }
+    }
+}
+
 $Total = [long]0
 $Remaining = [long]0
 foreach ($Name in $Files.Keys) {
@@ -102,6 +214,41 @@ Write-Host "Model dir  : $ModelDir"
 Write-Host "llama.cpp  : $LlamaCppDir"
 Write-Host "Files      : $($Files.Count) GGUF files, $(Format-GB $Total)"
 Write-Host ''
+
+if (-not $SkipLlamaCpp) {
+    $ServerExe = Join-Path $LlamaCppDir 'llama-server.exe'
+    if ((Test-Path -LiteralPath $ServerExe -PathType Leaf) -and -not $ForceLlamaCpp) {
+        Write-Host "Using existing llama.cpp: $LlamaCppDir"
+    } else {
+        $Backend = Resolve-LlamaCppBackend -Requested $LlamaCppBackend
+        if ($Backend -eq 'cpu' -and $LlamaCppBackend -eq 'auto') {
+            Write-Warning 'No supported GPU was detected; using the CPU llama.cpp build. A 35B model will be very slow on CPU.'
+        }
+        Write-Host "Setting up llama.cpp ($Backend backend)..."
+        $AssetSet = Get-LlamaCppAssetSet -Backend $Backend -Tag $LlamaCppTag
+        $CacheDir = Join-Path $env:TEMP 'appello-qwen4-llamacpp'
+        New-Item -ItemType Directory -Force -Path $CacheDir, $LlamaCppDir | Out-Null
+
+        $Zip = Join-Path $CacheDir $AssetSet.llama.name
+        Write-Host "Downloading llama.cpp $($AssetSet.tag): $($AssetSet.llama.name)..."
+        Save-RemoteFile -Url $AssetSet.llama.url -Dest $Zip -Expected $AssetSet.llama.size
+        Expand-Archive -LiteralPath $Zip -DestinationPath $LlamaCppDir -Force
+
+        if ($AssetSet.cudart) {
+            $CudartZip = Join-Path $CacheDir $AssetSet.cudart.name
+            Write-Host "Downloading CUDA runtime: $($AssetSet.cudart.name)..."
+            Save-RemoteFile -Url $AssetSet.cudart.url -Dest $CudartZip -Expected $AssetSet.cudart.size
+            Expand-Archive -LiteralPath $CudartZip -DestinationPath $LlamaCppDir -Force
+        }
+
+        if (-not (Test-Path -LiteralPath $ServerExe -PathType Leaf)) {
+            throw "llama-server.exe was not found after extracting the llama.cpp archive into $LlamaCppDir."
+        }
+        Write-Host "Installed llama.cpp $($AssetSet.tag) into $LlamaCppDir"
+    }
+} else {
+    Write-Host 'Skipping llama.cpp download (-SkipLlamaCpp).'
+}
 
 if (-not $SkipDownload -and $Remaining -gt 0) {
     New-Item -ItemType Directory -Force -Path $ModelDir | Out-Null
@@ -224,8 +371,13 @@ if (-not $SkipLauncher) {
 
 Write-Host ''
 Write-Host 'Next steps:' -ForegroundColor Cyan
-Write-Host "  1. Put a llama.cpp Windows build's llama-server.exe in $LlamaCppDir"
-Write-Host '     (or set LLAMACPP to the folder that contains it).'
+if (Test-Path -LiteralPath (Join-Path $LlamaCppDir 'llama-server.exe') -PathType Leaf) {
+    Write-Host "  1. llama-server.exe is ready in $LlamaCppDir"
+    Write-Host '     (or set LLAMACPP to use another llama.cpp build).'
+} else {
+    Write-Host "  1. Put a llama.cpp Windows build's llama-server.exe in $LlamaCppDir"
+    Write-Host '     (or set LLAMACPP to the folder that contains it).'
+}
 if ($SkipLauncher) {
     Write-Host "  2. Copy start-llamacpp-qwen4-tuned.cmd and shim.js from $PSScriptRoot"
     Write-Host "     into $LaunchersDir."

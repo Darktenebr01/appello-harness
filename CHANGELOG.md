@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.3
+
+- The Qwen4 setup script now acquires `llama.cpp` automatically when `llama-server.exe` is missing. It selects a Windows x64 build from `ggml-org/llama.cpp` releases: CUDA 12.4 when an NVIDIA GPU is detected, Vulkan for other GPUs and CPU otherwise, extracting the matching CUDA runtime DLL archive for CUDA builds.
+- Added `-LlamaCppBackend` (`auto`, `cuda12`, `cuda13`, `vulkan`, `cpu`), `-LlamaCppTag` (pin a release such as `b13360`), `-SkipLlamaCpp` and `-ForceLlamaCpp` options. Existing `llama-server.exe` builds are reused by default.
+- Updated the main README, example README, portable README and website Local models card with the automatic llama.cpp setup and its options.
+
 ## 1.3.2
 
 - Fixed the Qwen4 example packaging: `start-llamacpp-qwen4-tuned.cmd` was covered by the repository's `start-*.cmd` ignore rule, so it was missing from the v1.3.1 tag and portable archive. The launcher is now unignored for `examples/qwen4-local` and is included in the repo, npm package and portable archive.

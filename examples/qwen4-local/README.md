@@ -14,14 +14,15 @@ powershell -ExecutionPolicy Bypass -File examples\qwen4-local\setup-qwen4.ps1
 ```
 
 Or double-click `setup-qwen4.cmd`. The script downloads the three model files, verifies
-their sizes, and copies the launcher and `shim.js` into
+their sizes, downloads a Windows x64 `llama.cpp` build if `llama-server.exe` is missing,
+and copies the launcher and `shim.js` into
 `%USERPROFILE%\.pi\agent\launchers`, where **Appello Harness → More → Local Launchers**
 finds them.
 
 After the download:
 
-1. Put a Windows `llama.cpp` build's `llama-server.exe` in `%USERPROFILE%\llamacpp`
-   (or pass `-LlamaCppDir` to the setup script, or set `LLAMACPP`).
+1. `llama.cpp` is ready in `%USERPROFILE%\llamacpp` (or use your own build with
+   `-LlamaCppDir`, `LLAMACPP`, or `-SkipLlamaCpp`).
 2. Open **More → Local Launchers** and tick **start-llamacpp-qwen4-tuned**.
 3. Open **Settings → Models**. With the launcher running, the Ollama provider (port
    `11434`) lists `qwen4-35b-a3b-uncensored`. Pick it in the Model menu.
@@ -32,6 +33,10 @@ Options for `setup-qwen4.ps1`:
 | --- | --- |
 | `-ModelDir <path>` | Where to put the GGUF files. Default: `%USERPROFILE%\models\qwen4-35b-a3b`. |
 | `-LlamaCppDir <path>` | Folder containing `llama-server.exe`. Default: `%USERPROFILE%\llamacpp`. The path is written into the installed launcher. |
+| `-LlamaCppBackend <kind>` | llama.cpp build to fetch when `llama-server.exe` is missing: `auto` (default), `cuda12`, `cuda13`, `vulkan`, or `cpu`. `auto` picks CUDA 12.4 for NVIDIA, Vulkan for other GPUs and CPU otherwise. |
+| `-LlamaCppTag <tag>` | Pin a llama.cpp release tag (for example `b13360`). By default the newest release with Windows x64 assets is used. |
+| `-SkipLlamaCpp` | Do not download or extract llama.cpp. |
+| `-ForceLlamaCpp` | Re-download and extract llama.cpp even if `llama-server.exe` already exists. |
 | `-LaunchersDir <path>` | Appello launchers folder. Default: `%USERPROFILE%\.pi\agent\launchers`. |
 | `-UseCurl` | Ignore the Hugging Face CLI and download with `curl.exe` directly. |
 | `-SkipDownload` | Only install the launcher and shim. |
@@ -58,6 +63,17 @@ support:
 ```powershell
 pip install -U "huggingface_hub[hf_transfer]"
 ```
+
+## llama.cpp build selection
+
+When `%USERPROFILE%\llamacpp\llama-server.exe` does not exist, `setup-qwen4.ps1` downloads
+the latest `ggml-org/llama.cpp` Windows x64 release and extracts it into `-LlamaCppDir`.
+`-LlamaCppBackend auto` (the default) checks the video adapter and picks `cuda12`
+(CUDA 12.4) for NVIDIA, `vulkan` for AMD/Intel GPUs and `cpu` otherwise; CUDA builds also
+extract the matching CUDA runtime DLL archive. Override with `-LlamaCppBackend cuda13`,
+`vulkan`, or `cpu`, or pin a release with `-LlamaCppTag b13360`. An existing
+`llama-server.exe` is reused unless `-ForceLlamaCpp` is passed; `-SkipLlamaCpp` leaves the
+folder untouched. A CPU build can run the model but a 35B model is extremely slow on CPU.
 
 ## The launcher
 
