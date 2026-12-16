@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.5
+
+- Fixed the installer crash that showed `Split-Path : Cannot bind argument to parameter 'Path' because it is null` and exited with code 1 before copying any files. The stale `$MyInvocation.MyCommand.Path` call was removed from `installer\install.ps1`.
+- Added a live download percentage beside the installer progress bar. Optional Qwen4/llama.cpp downloads now stream percentage updates and show `0%` / progress / `100%` while they run; the setup script uses `-ReportProgress` for a direct HTTP downloader with resume support.
+- Added `-SkipSystemChanges` to `install.ps1` for safe temporary-directory testing without touching PATH, shortcuts or the Windows uninstall entry.
+- Kept the 1.3.4 Windows setup wizard, logo, optional-download picker and fixed `install.ps1` behavior.
+
 ## 1.3.4
 
 - Replaced the console bootstrap with a native Windows setup wizard (WinForms, no console window). It has the Appello logo and icon, Welcome -> Options -> Optional downloads -> Progress -> Finish pages, Next/Back/Cancel buttons, a live install log, and a Launch Appello Harness checkbox.

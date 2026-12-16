@@ -20,6 +20,7 @@ param(
   [switch]$Force,
   [switch]$NpmInstall,
   [switch]$NoNodeInstall,
+  [switch]$SkipSystemChanges,
   [switch]$Quiet
 )
 
@@ -46,7 +47,6 @@ function Find-Payload([string]$root) {
 }
 
 function Resolve-Source([string]$source) {
-  $exeDir = Split-Path $MyInvocation.MyCommand.Path -Parent
   $candidates = @(
     $source,
     (Join-Path $env:LOCALAPPDATA "AppelloHarness\payload"),
@@ -208,6 +208,7 @@ if ($NpmInstall -or (-not (Test-Path (Join-Path $npmDir "node_modules")))) {
 }
 
 # ---- 5. user PATH ---------------------------------------------------------------
+if (-not $SkipSystemChanges) {
 $binDir = Join-Path $AgentDir "bin"
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 if (-not $userPath) { $userPath = "" }
@@ -222,8 +223,12 @@ if (-not ($parts | Where-Object { $_.TrimEnd('\').ToLowerInvariant() -eq $binDir
 if (-not (($env:Path -split ';') | Where-Object { $_.TrimEnd('\').ToLowerInvariant() -eq $binDir.TrimEnd('\').ToLowerInvariant() })) {
   $env:Path = "$env:Path;$binDir"
 }
+} else {
+  Say "  skipping user PATH changes (-SkipSystemChanges)"
+}
 
 # ---- 6. shortcuts + uninstaller entry -------------------------------------------
+if (-not $SkipSystemChanges) {
 $runBat = Join-Path $RemoteDir "run.bat"
 $desktopExe = Join-Path $RemoteDir "desktop\AppelloHarness.exe"
 $shell = New-Object -ComObject WScript.Shell
@@ -276,6 +281,9 @@ if (Test-Path -LiteralPath $uninstallDst) {
   Set-ItemProperty -Path $regPath -Name "UninstallString" -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$uninstallDst`""
 } else {
   Set-ItemProperty -Path $regPath -Name "UninstallString" -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$RemoteDir\installer\uninstall.ps1`""
+}
+} else {
+  Say "  skipping shortcuts and uninstaller entry (-SkipSystemChanges)"
 }
 
 # ---- 7. smoke test --------------------------------------------------------------

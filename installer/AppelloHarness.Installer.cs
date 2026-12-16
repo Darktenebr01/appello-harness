@@ -305,6 +305,7 @@ class InstallerForm : Form
     CheckBox _launcherCheck;
     Label _progressDetail;
     ProgressBar _progressBar;
+    Label _progressPercent;
     TextBox _logBox;
 
     Label _finishTitle;
@@ -575,10 +576,21 @@ class InstallerForm : Form
         _progressDetail.AutoEllipsis = true;
 
         _progressBar = new ProgressBar();
-        _progressBar.Bounds = new Rectangle(40, 102, 740, 20);
+        _progressBar.Bounds = new Rectangle(40, 102, 660, 20);
+        _progressBar.Minimum = 0;
+        _progressBar.Maximum = 100;
         _progressBar.Style = ProgressBarStyle.Marquee;
         _progressBar.MarqueeAnimationSpeed = 30;
         _progressPage.Controls.Add(_progressBar);
+
+        _progressPercent = new Label();
+        _progressPercent.Bounds = new Rectangle(708, 99, 72, 26);
+        _progressPercent.Font = UiFont(9.5F, FontStyle.Bold);
+        _progressPercent.ForeColor = TextBody;
+        _progressPercent.BackColor = PageBack;
+        _progressPercent.TextAlign = ContentAlignment.MiddleRight;
+        _progressPercent.Text = "...";
+        _progressPage.Controls.Add(_progressPercent);
 
         AddLabel(_progressPage, "Details", 9.5F, FontStyle.Bold, TextDark, 40, 136, 200, 22);
 
@@ -863,6 +875,8 @@ class InstallerForm : Form
         _progressDetail.Text = "Preparing setup...";
         _progressBar.Style = ProgressBarStyle.Marquee;
         _progressBar.MarqueeAnimationSpeed = 30;
+        _progressBar.Value = 0;
+        _progressPercent.Text = "...";
         ShowPage(3);
         _installing = true;
         _cancelButton.Enabled = false;
@@ -886,6 +900,17 @@ class InstallerForm : Form
         Action<string> report = delegate(string line)
         {
             if (line == null) return;
+            if (line.StartsWith("APPELLO_PROGRESS|", StringComparison.Ordinal))
+            {
+                int pct;
+                if (int.TryParse(line.Substring("APPELLO_PROGRESS|".Length).Trim(), out pct))
+                {
+                    if (pct < 0) pct = 0;
+                    if (pct > 100) pct = 100;
+                    _worker.ReportProgress(1, pct);
+                }
+                return;
+            }
             lock (log) log.AppendLine(line);
             _worker.ReportProgress(0, line);
         };
@@ -910,7 +935,7 @@ class InstallerForm : Form
                     if (!options.DownloadModel) extra.Append(" -SkipDownload");
                     if (!options.DownloadLlamaCpp) extra.Append(" -SkipLlamaCpp");
                     if (!options.InstallLauncher) extra.Append(" -SkipLauncher");
-                    extra.Append(" -NoProgress");
+                    extra.Append(" -ReportProgress");
                     result.OptionalExitCode = InstallerEngine.RunPowerShell(setup, extra.ToString().Trim(), report);
                     if (result.OptionalExitCode != 0)
                     {
@@ -932,6 +957,22 @@ class InstallerForm : Form
 
     void WorkerProgressChanged(object sender, ProgressChangedEventArgs e)
     {
+        if (e.ProgressPercentage == 1)
+        {
+            int pct = 0;
+            if (e.UserState is int) pct = (int)e.UserState;
+            if (pct < 0) pct = 0;
+            if (pct > 100) pct = 100;
+            if (_progressBar.Style != ProgressBarStyle.Continuous)
+            {
+                _progressBar.Style = ProgressBarStyle.Continuous;
+                _progressBar.MarqueeAnimationSpeed = 0;
+            }
+            _progressBar.Value = pct;
+            _progressPercent.Text = pct + "%";
+            _progressPercent.Refresh();
+            return;
+        }
         string line = e.UserState as string;
         if (line == null) return;
         _logBox.AppendText(line + Environment.NewLine);
@@ -939,6 +980,13 @@ class InstallerForm : Form
         {
             _progressDetail.Text = line.Trim();
             _progressDetail.Refresh();
+        }
+        if (line.StartsWith("Downloading ", StringComparison.Ordinal))
+        {
+            _progressBar.Style = ProgressBarStyle.Continuous;
+            _progressBar.MarqueeAnimationSpeed = 0;
+            _progressBar.Value = 0;
+            _progressPercent.Text = "0%";
         }
     }
 

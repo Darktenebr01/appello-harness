@@ -57,6 +57,9 @@ Do not check free disk space before downloading.
 .PARAMETER NoProgress
 Suppress curl, hf and PowerShell progress output. Used by the Appello installer wizard.
 
+.PARAMETER ReportProgress
+Stream direct HTTP downloads with percentage lines for the Appello installer wizard.
+
 .PARAMETER Force
 Overwrite an existing launcher or shim.js in the launchers folder.
 
@@ -78,11 +81,12 @@ param(
     [switch]$SkipLauncher,
     [switch]$SkipSizeCheck,
     [switch]$NoProgress,
+    [switch]$ReportProgress,
     [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
-if ($NoProgress) {
+if ($NoProgress -or $ReportProgress) {
     $ProgressPreference = 'SilentlyContinue'
     $env:HF_HUB_DISABLE_PROGRESS_BARS = '1'
 }
@@ -107,6 +111,85 @@ function Get-CompleteSize {
     param([string]$Path, [long]$Expected)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
     return ((Get-Item -LiteralPath $Path).Length -eq $Expected)
+}
+
+function Save-RemoteFileWithProgress {
+    param([string]$Url, [string]$Dest, [long]$Expected = 0)
+    $Existing = [long]0
+    if (Test-Path -LiteralPath $Dest -PathType Leaf) {
+        $Existing = (Get-Item -LiteralPath $Dest).Length
+    }
+    if ($Expected -gt 0 -and $Existing -eq $Expected) {
+        Write-Host "  cached $([IO.Path]::GetFileName($Dest))"
+        return
+    }
+    if ($Existing -gt 0 -and $Expected -gt 0 -and $Existing -gt $Expected) {
+        Remove-Item -LiteralPath $Dest -Force
+        $Existing = 0
+    }
+
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    } catch { }
+
+    $Request = [Net.HttpWebRequest]::Create($Url)
+    $Request.Method = 'GET'
+    $Request.UserAgent = 'Appello-Harness-setup'
+    $Request.AllowAutoRedirect = $true
+    $Request.Timeout = 60000
+    $Request.ReadWriteTimeout = 120000
+    if ($Existing -gt 0) { $Request.AddRange($Existing) }
+
+    $Response = $Request.GetResponse()
+    try {
+        $Status = [int]$Response.StatusCode
+        $Append = ($Existing -gt 0 -and $Status -eq 206)
+        if (-not $Append) { $Existing = 0 }
+
+        $Total = [long]0
+        if ($Expected -gt 0) {
+            $Total = $Expected
+        } elseif ($Response.ContentLength -gt 0) {
+            $Total = $Existing + $Response.ContentLength
+        }
+
+        $Mode = [IO.FileMode]::Create
+        if ($Append) { $Mode = [IO.FileMode]::Append }
+        $Out = [IO.File]::Open($Dest, $Mode, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try {
+            $In = $Response.GetResponseStream()
+            $Buffer = New-Object byte[] (4 * 1024 * 1024)
+            $Done = [long]$Existing
+            $Last = [DateTime]::UtcNow
+            while (($Read = $In.Read($Buffer, 0, $Buffer.Length)) -gt 0) {
+                $Out.Write($Buffer, 0, $Read)
+                $Done += $Read
+                $Now = [DateTime]::UtcNow
+                if (($Now - $Last).TotalMilliseconds -ge 400) {
+                    $Last = $Now
+                    if ($Total -gt 0) {
+                        $Pct = [int][Math]::Min(100, [Math]::Floor(($Done * 100.0) / $Total))
+                        [Console]::Out.WriteLine("APPELLO_PROGRESS|$Pct")
+                        [Console]::Out.Flush()
+                    }
+                }
+            }
+            $In.Dispose()
+            [Console]::Out.WriteLine('APPELLO_PROGRESS|100')
+            [Console]::Out.Flush()
+        } finally {
+            $Out.Dispose()
+        }
+    } finally {
+        $Response.Dispose()
+    }
+
+    if ($Expected -gt 0) {
+        $Have = (Get-Item -LiteralPath $Dest).Length
+        if ($Have -ne $Expected) {
+            throw ("Download size mismatch for {0}: got {1} bytes, expected {2}." -f [IO.Path]::GetFileName($Dest), $Have, $Expected)
+        }
+    }
 }
 
 function Resolve-LlamaCppBackend {
@@ -175,9 +258,13 @@ function Get-LlamaCppAssetSet {
 }
 
 function Save-RemoteFile {
-    param([string]$Url, [string]$Dest, [long]$Expected = 0, [switch]$NoProgress)
+    param([string]$Url, [string]$Dest, [long]$Expected = 0, [switch]$NoProgress, [switch]$ReportProgress)
     if ($Expected -gt 0 -and (Test-Path -LiteralPath $Dest -PathType Leaf) -and ((Get-Item -LiteralPath $Dest).Length -eq $Expected)) {
         Write-Host "  cached $([IO.Path]::GetFileName($Dest))"
+        return
+    }
+    if ($ReportProgress) {
+        Save-RemoteFileWithProgress -Url $Url -Dest $Dest -Expected $Expected
         return
     }
     $Curl = Get-Command curl.exe -ErrorAction SilentlyContinue
@@ -240,13 +327,13 @@ if (-not $SkipLlamaCpp) {
 
         $Zip = Join-Path $CacheDir $AssetSet.llama.name
         Write-Host "Downloading llama.cpp $($AssetSet.tag): $($AssetSet.llama.name)..."
-        Save-RemoteFile -Url $AssetSet.llama.url -Dest $Zip -Expected $AssetSet.llama.size -NoProgress:$NoProgress
+        Save-RemoteFile -Url $AssetSet.llama.url -Dest $Zip -Expected $AssetSet.llama.size -NoProgress:$NoProgress -ReportProgress:$ReportProgress
         Expand-Archive -LiteralPath $Zip -DestinationPath $LlamaCppDir -Force
 
         if ($AssetSet.cudart) {
             $CudartZip = Join-Path $CacheDir $AssetSet.cudart.name
             Write-Host "Downloading CUDA runtime: $($AssetSet.cudart.name)..."
-            Save-RemoteFile -Url $AssetSet.cudart.url -Dest $CudartZip -Expected $AssetSet.cudart.size -NoProgress:$NoProgress
+            Save-RemoteFile -Url $AssetSet.cudart.url -Dest $CudartZip -Expected $AssetSet.cudart.size -NoProgress:$NoProgress -ReportProgress:$ReportProgress
             Expand-Archive -LiteralPath $CudartZip -DestinationPath $LlamaCppDir -Force
         }
 
@@ -281,7 +368,7 @@ if (-not $SkipDownload -and $Remaining -gt 0) {
     $Names = @($Files.Keys)
     $Done = $false
 
-    if (-not $UseCurl) {
+    if (-not $UseCurl -and -not $ReportProgress) {
         $Hf = Get-Command hf -ErrorAction SilentlyContinue
         if (-not $Hf) { $Hf = Get-Command huggingface-cli -ErrorAction SilentlyContinue }
         if ($Hf) {
@@ -299,7 +386,7 @@ if (-not $SkipDownload -and $Remaining -gt 0) {
 
     if (-not $Done) {
         $Curl = Get-Command curl.exe -ErrorAction SilentlyContinue
-        if (-not $Curl) {
+        if (-not $Curl -and -not $ReportProgress) {
             throw 'curl.exe was not found. Install a Hugging Face CLI or curl, then run this script again.'
         }
         foreach ($Name in $Names) {
@@ -312,6 +399,11 @@ if (-not $SkipDownload -and $Remaining -gt 0) {
             $Url = "https://huggingface.co/$RepoId/resolve/main/$([Uri]::EscapeDataString($Name))?download=true"
             if ((Test-Path -LiteralPath $Dest -PathType Leaf) -and ((Get-Item -LiteralPath $Dest).Length -gt $Expected)) {
                 Remove-Item -LiteralPath $Dest -Force
+            }
+            if ($ReportProgress) {
+                Write-Host "Downloading $Name ..."
+                Save-RemoteFileWithProgress -Url $Url -Dest $Dest -Expected $Expected
+                continue
             }
             $CurlArgs = @('--fail', '--location', '--retry', '5', '--retry-delay', '5', '--output', $Dest)
             if ($NoProgress) { $CurlArgs += @('--silent', '--show-error') }

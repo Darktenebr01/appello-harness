@@ -43,6 +43,7 @@ Options for `setup-qwen4.ps1`:
 | `-SkipLauncher` | Download the model but leave the launchers folder alone. |
 | `-SkipSizeCheck` | Skip the free-space check before downloading. |
 | `-NoProgress` | Suppress download progress output (used by the Appello installer wizard). |
+| `-ReportProgress` | Stream direct-download progress lines with percentages (used by the Appello installer wizard). |
 | `-Force` | Overwrite an existing launcher and `shim.js`. |
 
 ## Download details
