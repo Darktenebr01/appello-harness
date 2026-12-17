@@ -14,6 +14,14 @@ Links to use:
 - Setup and Android client guide: https://darktenebr01.github.io/appello-harness/guides/appello-harness-setup-android-client.html
 - Press kit: https://darktenebr01.github.io/appello-harness/press.html
 
+## Posted December 17, 2026
+
+- **Hacker News (regular submission; Show HN was restricted for the new account):** https://news.ycombinator.com/item?id=50944390
+- **X / Twitter:** https://x.com/7d217f71077a406/status/2133701732329029961
+- **r/selfhosted** (Release (AI) flair): https://old.reddit.com/r/selfhosted/comments/1ynggmp/appello_harness_18_selfhosted_webphone_ui_for_the/
+- **r/ollama:** https://old.reddit.com/r/ollama/comments/1yngh22/appello_harness_18_a_pi_codingagent_ui_that/
+- **r/LocalLLaMA:** the submit form accepted the post with the Showcase flair, but it is not visible in the subreddit or the account's submitted list. The account is brand new; the subreddit's rules include a self-promotion limit and a restriction on LLM-generated copy. Use an established Reddit account or wait for the account to build history before retrying.
+
 ## r/LocalLLaMA
 
 **Title:** Appello Harness 1.8 — I built a Windows/web UI for the pi coding agent with session memory and a context guard for local models
