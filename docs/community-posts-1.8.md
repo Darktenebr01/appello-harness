@@ -21,6 +21,7 @@ Links to use:
 - **r/selfhosted:** the standalone post was removed by a moderator and redirected to the current New Project Megathread. The project comment is now in the Week of 17 Dec 2026 thread: https://old.reddit.com/r/selfhosted/comments/1yng80p/new_project_megathread_week_of_17_dec_2026/
 - **r/ollama:** https://old.reddit.com/r/ollama/comments/1yngh22/appello_harness_18_a_pi_codingagent_ui_that/
 - **r/LocalLLaMA:** the submit form accepted the post with the Showcase flair, but it is not visible in the subreddit or the account's submitted list. The account is brand new; the subreddit's rules include a self-promotion limit and a restriction on LLM-generated copy. Use an established Reddit account or wait for the account to build history before retrying.
+- **LinkedIn and pi community Discord:** not posted; no account access was provided for these two channels.
 
 ## r/LocalLLaMA
 
