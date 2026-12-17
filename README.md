@@ -1,20 +1,20 @@
 # Appello Harness — Pi Remote web UI, scheduled automation tasks, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.7.0-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.8-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-15%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.7.0` now, `1.7.x` for small changes, `1.8` and above for major changes.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.8` now, `1.8.x` for small changes, `1.9` and above for major changes.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
 API and model-provider settings, local model discovery, pi themes, access modes, multi-agent teamwork,
 background jobs that survive reloads, scheduled automation tasks, an embedded terminal and split workspace,
 native browser tabs, To-dos, a goal loop that keeps the agent working, auto-continue after context
-compaction and a one-file Windows installer.
+compaction, context guard and automatic session memory/token trimming, and a one-file Windows installer.
 
 **Website:** [darktenebr01.github.io/appello-harness](https://darktenebr01.github.io/appello-harness/) ·
 **Live demo:** [Try the UI in your browser](https://darktenebr01.github.io/appello-harness/demo.html) ·
@@ -47,6 +47,11 @@ compaction and a one-file Windows installer.
   checks due work every 15 seconds and runs it in a headless child pi session in the linked
   workspace, reusing one dedicated session per task or creating a new one each run. One-time tasks
   move to Ended, repeating tasks reschedule, and your open chat is never switched or interrupted.
+- **Session memory and context guard.** Older turns leave the live prompt and become a compact hybrid
+  memory card (deterministic facts plus an optional background model summary) while the full
+  transcript stays archived. New chats in the same workspace inherit the previous session's memory,
+  the Session memory bar has an on/off toggle, and the context guard caps dense tool output before it
+  can fill a local model's window. See the dedicated sections below.
 - **Embedded terminal and split workspace.** Add cmd, PowerShell or pi terminals, browser tabs and image
   tabs to the right-side workspace; split panes side by side, drag tabs between panes, resize the
   divider, and open a browser in a floating window. The connected host pi TUI and the left chat share
@@ -101,7 +106,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.7.0.exe`** from the
+Download **`AppelloHarness-Setup-1.8.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. The setup is a native Windows wizard with
 Next/Back pages, the Appello logo, a live progress log with download percentages and optional

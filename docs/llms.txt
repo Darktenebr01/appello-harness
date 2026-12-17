@@ -1,6 +1,6 @@
 # Appello Harness
 
-> Appello Harness is a portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, scheduled Automation tasks, dynamic Ollama local model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and a one-file Windows installer.
+> Appello Harness is a portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, automatic session memory and context guard, scheduled Automation tasks, dynamic Ollama local model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and a one-file Windows installer.
 
 ## Main links
 
@@ -23,9 +23,11 @@
 - Background jobs: the Environment card lists detached commands with live output, status, age, expandable command/output, Copy/Stop, and survives extension reloads. The agent can start tracked jobs with the background_job tool.
 - Goal loop: the bridge queues follow-up turns until the goal is achieved, paused or the turn cap is reached.
 - Auto-continue: resumes a task interrupted by automatic context compaction or pi-crew's compaction guard.
+- Session memory and token trimming: older completed turns become a compact hybrid memory card (deterministic facts plus an optional background model summary); the full transcript stays archived, the Session memory bar has an on/off toggle, and new chats in the same workspace inherit the previous session's memory. Memory files live under ~/.pi/agent/session-memory/ and the Active memory dialog shows the current archive.
+- Context guard for local models: caps dense shell/search output, trims oversized tool results already in a session, and restores the output budget when stale usage would otherwise clamp the next request to one token.
 - GitHub update checks in Settings -> General (startup toggle and Check for updates now). When a newer release exists, the client downloads the installer, verifies its SHA-256 checksum, runs it silently and restarts the app.
 - Reinstalling refreshes the bridge extension, terminal runtime, web UI and desktop app while preserving user settings, credentials and the bridge token; a running pre-1.4 bridge is restarted automatically so the terminal asset routes load.
-- Windows installer (AppelloHarness-Setup-1.7.0.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
+- Windows installer (AppelloHarness-Setup-1.8.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
 - Qwen4-35B-A3B local setup example (examples/qwen4-local): a resumable downloader, GPU-aware llama.cpp backend selection (CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA, Vulkan for AMD/Intel, CPU fallback), an adaptive launcher that builds a VRAM profile on every start (24 GB keeps the tuned profile; smaller cards use more CPU MoE layers, smaller context and disable MTP/vision) and the Ollama shim for OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, also included under remote/examples/qwen4-local in the portable archive.
 - Android WebView client and responsive 9:16 phone layout.
 
