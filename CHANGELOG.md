@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6
+
+- **Adaptive Qwen4 launcher:** `start-llamacpp-qwen4-tuned.cmd` now calls `qwen4-profile.ps1` on every start. It detects the GPU, VRAM, RAM and installed llama.cpp backend files, then emits `CTX`, `NCMOE`, `GPULAYERS`, `KV`, `DRAFTS`, `SPEC`, `VISION`, `BATCH` and `UBATCH` only for variables not already overridden by the user. A 24 GB card keeps the tuned profile (NCMOE=8, 64K context, q8_0 KV, MTP, vision); a 12 GB 5070 uses about NCMOE=30 and 16K context; an 11 GB 1080 Ti uses about NCMOE=32 and 8K without MTP/vision; 8 GB cards step down further; under 6 GB or no usable GPU falls back to CPU (`GPULAYERS=0`).
+- **GPU-aware setup:** `qwen4-hardware.ps1` detects NVIDIA GPUs with `nvidia-smi` (name, VRAM, compute capability, driver) and falls back to registry/WMI for AMD/Intel. Auto setup picks CUDA 13.5 for RTX 50-series (Blackwell), CUDA 12.4 for other NVIDIA cards (including Pascal), Vulkan for AMD/Intel and CPU otherwise.
+- **Existing launcher migration:** normal app updates and re-running setup replace Appello's old TUNED launcher with the adaptive one and keep a `.bak` backup; the launcher filename stays `start-llamacpp-qwen4-tuned.cmd`, so existing Local Launchers cards keep working. The profile helper scripts are copied beside it. `start-llamacpp-qwen4-tuned.cmd profile` prints the chosen profile, and the latest values are written to `%LOCALAPPDATA%\AppelloHarness\qwen4-profile.json`.
+- **Installer optional downloads:** the llama.cpp option now describes adaptive backend selection and the launcher option installs the adaptive launcher and profile helpers.
+- Kept all 1.5 in-app update and 1.4.1 reinstall fixes.
+
 ## 1.5
 
 - **In-app updates:** when a new release is available, Appello Harness can now download the Windows installer, show download progress, verify the installer against the release's SHA-256 checksum, run it silently, and reopen itself when the update finishes. No manual GitHub download is needed. The app and its pi bridge are restarted so the updated files are not locked; saved sessions and settings are kept. The download is staged in `%LOCALAPPDATA%\AppelloHarness\updates` and a failed/unavailable installer falls back to the release page.

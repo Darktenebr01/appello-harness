@@ -724,7 +724,7 @@ class InstallerForm : Form
             9F, FontStyle.Regular, TextMuted, 64, 146, 716, 36);
 
         _llamaCheck = new CheckBox();
-        _llamaCheck.Text = "llama.cpp Windows x64 runtime (CUDA 12.4 for NVIDIA, Vulkan or CPU)";
+        _llamaCheck.Text = "llama.cpp Windows x64 runtime (CUDA 13.5 for RTX 50, CUDA 12.4 for other NVIDIA, Vulkan or CPU)";
         _llamaCheck.Font = UiFont(9.5F, FontStyle.Regular);
         _llamaCheck.ForeColor = TextBody;
         _llamaCheck.BackColor = PageBack;
@@ -735,14 +735,14 @@ class InstallerForm : Form
             9F, FontStyle.Regular, TextMuted, 64, 218, 716, 22);
 
         _launcherCheck = new CheckBox();
-        _launcherCheck.Text = "Tuned Qwen4 launcher and Ollama shim (Local Launchers)";
+        _launcherCheck.Text = "Adaptive Qwen4 launcher (GPU/VRAM profile) and Ollama shim";
         _launcherCheck.Font = UiFont(9.5F, FontStyle.Regular);
         _launcherCheck.ForeColor = TextBody;
         _launcherCheck.BackColor = PageBack;
         _launcherCheck.Bounds = new Rectangle(40, 250, 740, 26);
         _optionalPage.Controls.Add(_launcherCheck);
         AddLabel(_optionalPage,
-            "Copies start-llamacpp-qwen4-tuned.cmd and shim.js into %USERPROFILE%\\.pi\\agent\\launchers.",
+            "Copies the adaptive launcher, GPU profile helpers and shim.js into %USERPROFILE%\\.pi\\agent\\launchers. It detects the GPU and VRAM on every start.",
             9F, FontStyle.Regular, TextMuted, 64, 278, 716, 22);
 
         AddLabel(_optionalPage,

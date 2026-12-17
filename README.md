@@ -1,13 +1,13 @@
 # Appello Harness — Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.5-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.6-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-14%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.5` now, `1.5.x` for small changes, `1.6` and above for major changes.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.6` now, `1.6.x` for small changes, `1.7` and above for major changes.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
@@ -89,7 +89,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.5.exe`** from the
+Download **`AppelloHarness-Setup-1.6.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. The setup is a native Windows wizard with
 Next/Back pages, the Appello logo, a live progress log with download percentages and optional
@@ -169,7 +169,8 @@ server; 14 checks).
 [OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF](https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF):
 a one-command resumable downloader for the three GGUF files (`Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`,
 `mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` and `mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`), plus the
-tuned `start-llamacpp-qwen4-tuned.cmd` launcher and the `shim.js` Ollama API shim it needs.
+adaptive `start-llamacpp-qwen4-tuned.cmd` launcher, its GPU/VRAM profile helpers
+(`qwen4-profile.ps1`, `qwen4-hardware.ps1`) and the `shim.js` Ollama API shim it needs.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File examples\qwen4-local\setup-qwen4.ps1
@@ -177,14 +178,18 @@ powershell -ExecutionPolicy Bypass -File examples\qwen4-local\setup-qwen4.ps1
 
 The script downloads about 38 GB with `hf` or `curl.exe` (resumable), verifies the file sizes,
 downloads a Windows x64 `llama.cpp` build into `%USERPROFILE%\llamacpp` when `llama-server.exe` is
-missing (CUDA 12.4 for NVIDIA, Vulkan for other GPUs, CPU otherwise; override with
-`-LlamaCppBackend` or `-SkipLlamaCpp`), and copies the launcher and shim into
+missing (CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA GPUs, Vulkan for AMD/Intel, CPU
+otherwise; override with `-LlamaCppBackend` or `-SkipLlamaCpp`), and copies the launcher, profile
+helpers and shim into
 `%USERPROFILE%\.pi\agent\launchers` for **More → Local Launchers**.
 The portable restore also includes this folder at `<remote-dir>\examples\qwen4-local`.
 The launcher uses `%USERPROFILE%\llamacpp` by default; override with `-LlamaCppDir` or `LLAMACPP`.
-The defaults (NCMOE=8, q8_0 KV cache, 64K context,
-MTP drafts and vision) are tuned for a 24 GB NVIDIA card; see
-[`examples/qwen4-local/README.md`](examples/qwen4-local/README.md) for the knobs and manual commands.
+The launcher profiles the GPU/VRAM on every start: a 24 GB NVIDIA card keeps the tuned NCMOE=8,
+q8_0 KV cache, 64K context, MTP drafts and vision profile, while 12 GB/11 GB/8 GB cards
+automatically use more CPU MoE layers, a smaller context and (where needed) disable MTP/vision.
+`start-llamacpp-qwen4-tuned.cmd profile` prints the chosen settings without starting the model, and
+any knob can still be overridden; see
+[`examples/qwen4-local/README.md`](examples/qwen4-local/README.md) for the table and manual commands.
 
 ## Agent teamwork
 
@@ -302,7 +307,8 @@ Yes. MIT licensed; the installer and portable zip are free downloads from the re
 **Does it work with local models and Ollama?**
 Yes. The `local-models` extension registers the Ollama provider and queries `OLLAMA_HOST` every
 refresh. No model ids are hardcoded. A ready-made Qwen4-35B-A3B downloader and tuned `llama.cpp`
-launcher live in [`examples/qwen4-local`](examples/qwen4-local).
+launcher live in [`examples/qwen4-local`](examples/qwen4-local); the launcher detects the GPU and
+uses an adaptive VRAM profile (24 GB, 12 GB, 11 GB, 8 GB or CPU fallback) on every start.
 
 **How do I turn Agent teamwork on or off?**
 Model menu → Agent teamwork → Off or On. Off removes `npm:pi-crew` and `npm:pi-dev-team` from

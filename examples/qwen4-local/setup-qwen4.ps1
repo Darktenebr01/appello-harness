@@ -12,10 +12,13 @@ because it supports parallel and resumable downloads. If no CLI is installed
 the script falls back to curl.exe, which resumes partial files too.
 
 If llama-server.exe is missing, the script downloads a Windows x64 llama.cpp
-release into -LlamaCppDir. It uses CUDA 12.4 when an NVIDIA GPU is detected,
-Vulkan for other GPUs, and falls back to CPU otherwise. CUDA builds also get
-the matching CUDA runtime archive. Use -LlamaCppBackend to choose another
-backend or -SkipLlamaCpp to keep the folder untouched.
+release into -LlamaCppDir. Auto mode uses CUDA 13.5 for RTX 50-series
+(Blackwell), CUDA 12.4 for other NVIDIA GPUs (Pascal/Ampere/Ada and newer
+supported families), Vulkan for AMD/Intel GPUs, and CPU otherwise. The
+installed launcher then builds a VRAM-aware profile at every start (context,
+CPU MoE layers, vision, MTP, batches) and keeps the 24 GB tuned profile for
+cards that can run it. Use -LlamaCppBackend to choose another backend or
+-SkipLlamaCpp to keep the folder untouched.
 
 .PARAMETER ModelDir
 Where the three GGUF files are downloaded. Default:
@@ -27,7 +30,9 @@ The chosen path is written into the installed launcher.
 
 .PARAMETER LlamaCppBackend
 Which llama.cpp build to download: auto (default), cuda, cuda12, cuda13,
-vulkan or cpu. Existing llama-server.exe files are reused unless -ForceLlamaCpp.
+vulkan or cpu. Auto picks CUDA 13.5 for RTX 50-series, CUDA 12.4 for other
+NVIDIA GPUs, Vulkan for AMD/Intel and CPU otherwise. Existing llama-server.exe
+files are reused unless -ForceLlamaCpp.
 
 .PARAMETER SkipLlamaCpp
 Do not download or extract llama.cpp.
@@ -61,7 +66,9 @@ Suppress curl, hf and PowerShell progress output. Used by the Appello installer 
 Stream direct HTTP downloads with percentage lines for the Appello installer wizard.
 
 .PARAMETER Force
-Overwrite an existing launcher or shim.js in the launchers folder.
+Overwrite an existing custom launcher, helper script or shim.js in the
+launchers folder. Appello's previous TUNED launcher is upgraded automatically
+with a .bak backup even without -Force.
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File examples\qwen4-local\setup-qwen4.ps1
@@ -94,6 +101,7 @@ $RepoId = 'OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF'
 $ModelDir = [IO.Path]::GetFullPath($ModelDir)
 $LlamaCppDir = [IO.Path]::GetFullPath($LlamaCppDir)
 $LaunchersDir = [IO.Path]::GetFullPath($LaunchersDir)
+. (Join-Path $PSScriptRoot 'qwen4-hardware.ps1')
 
 # Sizes published by the Hugging Face repository. These also catch interrupted
 # or truncated downloads before Appello tries to load the model.
@@ -196,10 +204,17 @@ function Resolve-LlamaCppBackend {
     param([string]$Requested)
     $r = "$Requested".Trim().ToLowerInvariant()
     if ($r -eq 'auto') {
-        $Gpus = @()
-        try { $Gpus = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | ForEach-Object { [string]$_.Name }) } catch { }
-        if ($Gpus | Where-Object { $_ -match 'NVIDIA' }) { return 'cuda-12.4' }
-        if ($Gpus | Where-Object { $_ -match 'AMD|Radeon|Intel|Arc' }) { return 'vulkan' }
+        $Hw = Get-Qwen4Hardware
+        if ($Hw.GpuVendor -eq 'NVIDIA') {
+            $Blackwell = $false
+            if ($null -ne $Hw.ComputeCapability) {
+                try { $Blackwell = ([double]$Hw.ComputeCapability -ge 12.0) } catch { }
+            }
+            if (-not $Blackwell -and ([string]$Hw.GpuName -match '(?i)RTX\s*50')) { $Blackwell = $true }
+            if ($Blackwell) { return 'cuda-13.5' }
+            return 'cuda-12.4'
+        }
+        if ($Hw.GpuVendor -eq 'AMD' -or $Hw.GpuVendor -eq 'Intel') { return 'vulkan' }
         return 'cpu'
     }
     switch ($r) {
@@ -309,6 +324,14 @@ Write-Host "Repository : https://huggingface.co/$RepoId"
 Write-Host "Model dir  : $ModelDir"
 Write-Host "llama.cpp  : $LlamaCppDir"
 Write-Host "Files      : $($Files.Count) GGUF files, $(Format-GB $Total)"
+try {
+    $DetectedHardware = Get-Qwen4Hardware
+    if ($DetectedHardware.GpuName) {
+        Write-Host ("GPU        : {0} ({1} GB, {2}, driver {3})" -f $DetectedHardware.GpuName, [math]::Round($DetectedHardware.VramMb / 1024, 1), $DetectedHardware.GpuVendor, $DetectedHardware.DriverVersion)
+    } else {
+        Write-Host 'GPU        : none detected'
+    }
+} catch { }
 Write-Host ''
 
 if (-not $SkipLlamaCpp) {
@@ -426,6 +449,8 @@ if (-not $SkipDownload -and $Remaining -gt 0) {
 
 $LauncherSrc = Join-Path $PSScriptRoot 'start-llamacpp-qwen4-tuned.cmd'
 $ShimSrc = Join-Path $PSScriptRoot 'shim.js'
+$ProfileSrc = Join-Path $PSScriptRoot 'qwen4-profile.ps1'
+$HardwareSrc = Join-Path $PSScriptRoot 'qwen4-hardware.ps1'
 
 if (-not $SkipDownload) {
     Write-Host ''
@@ -446,28 +471,62 @@ if (-not $SkipDownload) {
 
 $LauncherDst = Join-Path $LaunchersDir 'start-llamacpp-qwen4-tuned.cmd'
 $ShimDst = Join-Path $LaunchersDir 'shim.js'
+$ProfileDst = Join-Path $LaunchersDir 'qwen4-profile.ps1'
+$HardwareDst = Join-Path $LaunchersDir 'qwen4-hardware.ps1'
 
 if (-not $SkipLauncher) {
     if (-not (Test-Path -LiteralPath $LauncherSrc -PathType Leaf)) { throw "Launcher template missing: $LauncherSrc" }
     if (-not (Test-Path -LiteralPath $ShimSrc -PathType Leaf)) { throw "shim.js missing: $ShimSrc" }
+    if (-not (Test-Path -LiteralPath $ProfileSrc -PathType Leaf)) { throw "Adaptive profile missing: $ProfileSrc" }
+    if (-not (Test-Path -LiteralPath $HardwareSrc -PathType Leaf)) { throw "Hardware detection helper missing: $HardwareSrc" }
 
     New-Item -ItemType Directory -Force -Path $LaunchersDir | Out-Null
 
-    if ((Test-Path -LiteralPath $LauncherDst -PathType Leaf) -and -not $Force) {
-        Write-Host "Keeping existing launcher (use -Force to overwrite): $LauncherDst"
-    } else {
-        $Text = Get-Content -LiteralPath $LauncherSrc -Raw
-        $Text = $Text.Replace('if not defined LLAMACPP set "LLAMACPP=%USERPROFILE%\llamacpp"', 'if not defined LLAMACPP set "LLAMACPP=' + $LlamaCppDir + '"')
-        $Text = $Text.Replace('if not defined MODELDIR set "MODELDIR=%USERPROFILE%\models\qwen4-35b-a3b"', 'if not defined MODELDIR set "MODELDIR=' + $ModelDir + '"')
-        Set-Content -LiteralPath $LauncherDst -Value $Text -Encoding ASCII
-        Write-Host "Installed launcher: $LauncherDst"
+    $Text = Get-Content -LiteralPath $LauncherSrc -Raw
+    $Text = $Text.Replace('if not defined LLAMACPP set "LLAMACPP=%USERPROFILE%\llamacpp"', 'if not defined LLAMACPP set "LLAMACPP=' + $LlamaCppDir + '"')
+    $Text = $Text.Replace('if not defined MODELDIR set "MODELDIR=%USERPROFILE%\models\qwen4-35b-a3b"', 'if not defined MODELDIR set "MODELDIR=' + $ModelDir + '"')
+    $InstallLauncher = $true
+    if (Test-Path -LiteralPath $LauncherDst -PathType Leaf) {
+        $ExistingText = Get-Content -LiteralPath $LauncherDst -Raw
+        $Managed = ($ExistingText -match 'Qwen4-35B-A3B -- (TUNED|ADAPTIVE) launcher')
+        if (-not $Managed -and -not $Force) {
+            $InstallLauncher = $false
+            Write-Host "Keeping existing custom launcher (use -Force to overwrite): $LauncherDst"
+        } elseif (-not $Force -and ($ExistingText.Replace("`r`n", "`n").TrimEnd() -ne $Text.Replace("`r`n", "`n").TrimEnd())) {
+            Copy-Item -LiteralPath $LauncherDst -Destination ($LauncherDst + '.bak') -Force
+            Write-Host "Backed up previous Appello launcher: $LauncherDst.bak"
+        }
     }
+    if ($InstallLauncher) {
+        Set-Content -LiteralPath $LauncherDst -Value $Text -Encoding ASCII
+        Write-Host "Installed adaptive launcher: $LauncherDst"
+    }
+
+    Copy-Item -LiteralPath $HardwareSrc -Destination $HardwareDst -Force
+    Copy-Item -LiteralPath $ProfileSrc -Destination $ProfileDst -Force
+    Write-Host "Installed adaptive helpers: $HardwareDst, $ProfileDst"
 
     if ((Test-Path -LiteralPath $ShimDst -PathType Leaf) -and -not $Force) {
         Write-Host "Keeping existing shim.js (use -Force to overwrite): $ShimDst"
     } else {
         Copy-Item -LiteralPath $ShimSrc -Destination $ShimDst -Force
         Write-Host "Installed shim.js: $ShimDst"
+    }
+
+    if (Test-Path -LiteralPath $ProfileDst -PathType Leaf) {
+        $OldLlamaCppDir = $env:LLAMACPP
+        $OldModelDir = $env:MODELDIR
+        try {
+            $env:LLAMACPP = $LlamaCppDir
+            $env:MODELDIR = $ModelDir
+            $AdaptiveNote = & $ProfileDst -NoWrite
+            if ($AdaptiveNote) { Write-Host "Adaptive profile: $AdaptiveNote" }
+        } catch {
+            Write-Warning "Could not evaluate the adaptive profile yet: $($_.Exception.Message)"
+        } finally {
+            $env:LLAMACPP = $OldLlamaCppDir
+            $env:MODELDIR = $OldModelDir
+        }
     }
 }
 
@@ -481,12 +540,13 @@ if (Test-Path -LiteralPath (Join-Path $LlamaCppDir 'llama-server.exe') -PathType
     Write-Host '     (or set LLAMACPP to the folder that contains it).'
 }
 if ($SkipLauncher) {
-    Write-Host "  2. Copy start-llamacpp-qwen4-tuned.cmd and shim.js from $PSScriptRoot"
-    Write-Host "     into $LaunchersDir."
+    Write-Host "  2. Copy start-llamacpp-qwen4-tuned.cmd, qwen4-profile.ps1, qwen4-hardware.ps1 and shim.js"
+    Write-Host "     from $PSScriptRoot into $LaunchersDir."
 } else {
     Write-Host '  2. Open Appello Harness -> More -> Local Launchers and start'
     Write-Host '     "start-llamacpp-qwen4-tuned". You can also run it directly:'
     Write-Host "     $LauncherDst"
+    Write-Host '     The launcher detects the GPU on every start; override NCMOE, CTX, etc. if needed.'
 }
 Write-Host '  3. In Appello Settings -> Models, the Ollama provider should now list'
 Write-Host '     qwen4-35b-a3b-uncensored through the shim on 127.0.0.1:11434.'

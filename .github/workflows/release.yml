@@ -21,6 +21,9 @@ jobs:
       - name: Run installer copy regression
         shell: pwsh
         run: pwsh -NoProfile -File tools/test_installer_copy.ps1
+      - name: Run Qwen4 profile regression
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/test_qwen4_profile.ps1
       - name: Bootstrap pinned pi runtime and extension packages
         shell: pwsh
         run: pwsh -NoProfile -File tools/ci-bootstrap-pi.ps1 -PiVersion 1.8.0

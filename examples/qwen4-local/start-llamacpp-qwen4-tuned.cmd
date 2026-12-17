@@ -1,11 +1,20 @@
 @echo off
 setlocal EnableDelayedExpansion
 REM ===================================================================
-REM  Qwen4-35B-A3B -- TUNED launcher
+REM  Qwen4-35B-A3B -- ADAPTIVE launcher
 REM
 REM  Example configuration from the Appello Harness repository. It expects
 REM  llama.cpp, the three Qwen4 GGUF files and shim.js; see README.md in this
 REM  folder for download and install instructions.
+REM
+REM  ADAPTIVE PROFILE
+REM    qwen4-profile.ps1 detects the GPU/VRAM every time this launcher starts
+REM    and fills CTX, NCMOE, GPULAYERS, VISION, SPEC, DRAFTS, BATCH and UBATCH
+REM    unless the variable is already defined. A 24 GB NVIDIA card still gets
+REM    the tuned NCMOE=8 / 64K / q8_0 / MTP profile; 12 GB cards use more CPU
+REM    MoE layers, a smaller context and no MTP, and smaller cards fall back
+REM    further. Set NCMOE, CTX, etc. before launch (or in a wrapper .cmd) to
+REM    force a value. APPELLO_QWEN4_NO_DETECT=1 disables the adaptive step.
 REM
 REM  USAGE
 REM    double-click                              vision on  (mmproj)
@@ -59,13 +68,30 @@ set "MTPFILE=!MODELDIR!\mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
 REM ---------------- mode from the first argument ---------------------
 if /i "%~1"=="text"   set "VISION=0"
 if /i "%~1"=="vision" set "VISION=1"
+if /i "%~1"=="profile" set "PROFILE_ONLY=1"
 if /i "%~1"=="help"   goto :usage
 if /i "%~1"=="?"      goto :usage
+
+REM ---------------- adaptive profile ----------------------------------
+REM Load the VRAM-aware defaults before the static fallback defaults below.
+REM The profile script only emits variables that are not already defined,
+REM so environment overrides and the text/vision argument win.
+if not defined APPELLO_QWEN4_NO_DETECT (
+  set "QWEN4_PROFILE_TMP=%TEMP%\appello-qwen4-profile-%RANDOM%-%RANDOM%.cmd"
+  if exist "%~dp0qwen4-profile.ps1" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0qwen4-profile.ps1" -EmitCmd -OutFile "!QWEN4_PROFILE_TMP!" 2>nul
+    if exist "!QWEN4_PROFILE_TMP!" call "!QWEN4_PROFILE_TMP!"
+  ) else (
+    echo   warning: qwen4-profile.ps1 not found beside this launcher; using static defaults.
+  )
+  if exist "!QWEN4_PROFILE_TMP!" del "!QWEN4_PROFILE_TMP!" >nul 2>&1
+)
 
 REM ---------------- knobs (environment overrides win) ----------------
 if not defined PORT     set "PORT=11434"
 if not defined CTX      set "CTX=65536"
 if not defined NCMOE    set "NCMOE=8"
+if not defined GPULAYERS set "GPULAYERS=99"
 if not defined KV       set "KV=q8_0"
 if not defined DRAFTS   set "DRAFTS=1"
 if not defined SPEC     set "SPEC=1"
@@ -82,6 +108,13 @@ if not defined FIT      set "FIT=0"
 if not defined IMGMIN   set "IMGMIN=1024"
 if not defined IMGMAX   set "IMGMAX=1024"
 if not defined LOG      set "LOG=%TEMP%\appello-llama-server-qwen4-tuned.log"
+
+if defined PROFILE_ONLY (
+  echo Qwen4 adaptive profile
+  if defined QWEN4_PROFILE_NOTE echo   !QWEN4_PROFILE_NOTE!
+  echo   CTX=!CTX!  NCMOE=!NCMOE!  GPULAYERS=!GPULAYERS!  KV=!KV!  DRAFTS=!DRAFTS!  SPEC=!SPEC!  VISION=!VISION!  BATCH=!BATCH!  UBATCH=!UBATCH!
+  exit /b 0
+)
 
 set /a INTERNAL=%PORT%+1
 
@@ -135,7 +168,7 @@ if not errorlevel 1 (
 REM ---------------- flag assembly -------------------------------------
 set "COMMON=--alias qwen4-35b-a3b-uncensored --host 127.0.0.1 --port %INTERNAL%"
 set "COMMON=!COMMON! --ctx-size %CTX% --parallel 1 --no-context-shift"
-set "COMMON=!COMMON! --n-gpu-layers 99"
+set "COMMON=!COMMON! --n-gpu-layers %GPULAYERS%"
 if !NCMOE! gtr 0 set "COMMON=!COMMON! --n-cpu-moe %NCMOE%"
 set "COMMON=!COMMON! --batch-size %BATCH% --ubatch-size %UBATCH%"
 set "COMMON=!COMMON! --flash-attn on --cache-type-k %KV% --cache-type-v %KV%"
@@ -156,7 +189,8 @@ if "!FIT!"=="1" set "COMMON=!COMMON! --fit off"
 set "MMARG="
 if "!VISION!"=="1" set "MMARG=--mmproj %MMPROJ% --image-min-tokens %IMGMIN% --image-max-tokens %IMGMAX%"
 
-echo Starting Qwen4-35B-A3B  [TUNED launcher]
+echo Starting Qwen4-35B-A3B  [ADAPTIVE launcher]
+if defined QWEN4_PROFILE_NOTE echo   profile : !QWEN4_PROFILE_NOTE!
 if "!VISION!"=="1" (echo   mode    : vision + text) else (echo   mode    : text only)
 echo   model   : 33.5 GB Q4_K_M   context %CTX%   n-cpu-moe !NCMOE!
 echo   cache   : KV %KV%   drafts !DRAFTS!   MTP !SPEC!   reason-budget !REASON!
@@ -275,11 +309,15 @@ goto :eof
 
 :usage
 echo.
-echo   start-llamacpp-qwen4-tuned.cmd [text^|vision^|help]
+echo   start-llamacpp-qwen4-tuned.cmd [text^|vision^|profile^|help]
 echo.
-echo   Defaults: NCMOE=8  KV=q8_0  DRAFTS=1  CTX=65536  REASON=0  VISION=1
+echo   The GPU/VRAM profile is chosen on every start. 24 GB NVIDIA:
+echo       NCMOE=8  KV=q8_0  DRAFTS=1  CTX=65536  REASON=0  VISION=1
+echo   12 GB cards use more CPU MoE layers and no MTP; smaller cards step down.
 echo   Override any of them in the environment before launching, e.g.
 echo       set "NCMOE=2" ^&^& start-llamacpp-qwen4-tuned.cmd
+echo   Set APPELLO_QWEN4_NO_DETECT=1 to skip the adaptive profile.
+echo   Use "profile" to print the detected settings without starting the model.
 echo.
 echo   Notes
 echo     --fit off is NOT passed by default. Some newer builds enable fit

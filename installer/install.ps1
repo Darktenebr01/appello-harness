@@ -170,6 +170,46 @@ if (-not (Test-Path -LiteralPath $desktopExe)) {
   throw "desktop app missing from payload: desktop\AppelloHarness.exe"
 }
 
+# Upgrade an existing Appello-managed old Qwen4 launcher in place. This runs
+# during normal app updates too, so Local Launchers cards become adaptive
+# without the user having to re-tick the optional launcher download.
+function Get-LauncherSetting([string]$text, [string]$name) {
+  $pattern = '(?im)^\s*if not defined ' + [regex]::Escape($name) + ' set "' + [regex]::Escape($name) + '=([^"]*)"'
+  $m = [regex]::Match($text, $pattern)
+  if ($m.Success) { return $m.Groups[1].Value }
+  return $null
+}
+$existingLauncher = Join-Path $AgentDir "launchers\start-llamacpp-qwen4-tuned.cmd"
+$launcherSetup = Join-Path $RemoteDir "examples\qwen4-local\setup-qwen4.ps1"
+if ((Test-Path -LiteralPath $existingLauncher) -and (Test-Path -LiteralPath $launcherSetup)) {
+  try {
+    $existingLauncherText = Get-Content -LiteralPath $existingLauncher -Raw
+    if (($existingLauncherText -match 'Qwen4-35B-A3B -- TUNED launcher') -and
+        ($existingLauncherText -notmatch 'ADAPTIVE launcher')) {
+      $launcherArgs = @(
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $launcherSetup,
+        '-SkipDownload', '-SkipLlamaCpp', '-NoProgress',
+        '-LaunchersDir', (Join-Path $AgentDir "launchers")
+      )
+      $llamaCppDir = Get-LauncherSetting $existingLauncherText 'LLAMACPP'
+      $modelDir = Get-LauncherSetting $existingLauncherText 'MODELDIR'
+      if ($llamaCppDir) { $llamaCppDir = [Environment]::ExpandEnvironmentVariables($llamaCppDir) }
+      if ($modelDir) { $modelDir = [Environment]::ExpandEnvironmentVariables($modelDir) }
+      if ($llamaCppDir) { $launcherArgs += @('-LlamaCppDir', $llamaCppDir) }
+      if ($modelDir) { $launcherArgs += @('-ModelDir', $modelDir) }
+      $migrationOutput = & powershell.exe @launcherArgs 2>&1
+      if ($LASTEXITCODE -eq 0) {
+        Say "  adaptive Qwen4 launcher migrated (old file kept as .bak)"
+      } else {
+        Say "  warning: Qwen4 launcher migration exited with code $LASTEXITCODE"
+        $migrationOutput | Select-Object -Last 3 | ForEach-Object { Say "    $_" }
+      }
+    }
+  } catch {
+    Say "  warning: Qwen4 launcher migration skipped: $($_.Exception.Message)"
+  }
+}
+
 $authFile = Join-Path $AgentDir "auth.json"
 if (-not (Test-Path -LiteralPath $authFile)) {
   [IO.File]::WriteAllText($authFile, "{}\n", (New-Object Text.UTF8Encoding($false)))
