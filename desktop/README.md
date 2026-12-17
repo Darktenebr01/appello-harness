@@ -28,6 +28,8 @@ Microsoft Edge WebView2, instead of opening a browser tab.
   app, SHA-256 verified against the release checksum, installed silently and
   followed by an automatic restart.
 - Only top-level links that open a new window are sent to the default browser.
+- The hosted web UI includes the full **Automation tasks** page; schedules run inside the
+  connected pi process and are visible from this window or any browser using the bridge.
 
 Environment overrides match the bridge: `PI_CODING_AGENT_DIR`, `PI_REMOTE_PORT`,
 `PI_REMOTE_TOKEN` and `PI_LAUNCHERS_DIR`. `--folder <path>` skips the folder

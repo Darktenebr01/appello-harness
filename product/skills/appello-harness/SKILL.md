@@ -1,6 +1,6 @@
 ---
 name: appello-harness
-description: Orientation for Appello Harness — a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, a live browser demo, dynamic Ollama discovery, background jobs, and the Agent teamwork switch. Use when editing `pi-remote.ts` or `web/index.html`, changing the docs site or live demo, debugging bridge/SSE/reload/jobs/settings/teamwork, building a release or Android APK, or sharing the project through pi.dev/Pi packages.
+description: Orientation for Appello Harness — a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, a live browser demo, dynamic Ollama discovery, background jobs, scheduled Automation tasks, and the Agent teamwork switch. Use when editing `pi-remote.ts` or `web/index.html`, changing the docs site or live demo, debugging bridge/SSE/reload/jobs/settings/teamwork, building a release or Android APK, or sharing the project through pi.dev/Pi packages.
 ---
 
 # Appello Harness
@@ -65,7 +65,8 @@ asset, website edit or demo change. The non-negotiables:
   `compact`, `new_session`, `switch_session`, `fork`, `get_state`, `get_messages`,
   `get_available_models`, `set_model`, `set_thinking_level`, `set_teamwork`, `crew_list`,
   `crew_clear`, `job_start`, `job_list`, `job_kill`, `job_clear`,
-  `get_goal`/`set_goal`/`pause_goal`/`clear_goal`, `get_skills`, `get_memory`, `get_tree`,
+  `get_goal`/`set_goal`/`pause_goal`/`clear_goal`, `get_automations`, `create_automation`,
+  `update_automation`, `delete_automation`, `run_automation`, `get_skills`, `get_memory`, `get_tree`,
   `navigate_tree`, `rename_session`, `open_url`, `open_folder`, and the settings commands
   below.
 - The HTTP server is per-instance, but `globalThis.__piRemoteServers` lets a reloaded
@@ -129,6 +130,31 @@ The web UI's model menu has Agent teamwork On/Off. State is read from `settings.
   tools are active.
 - Jobs survive reloads (shared registry above); `job_clear` drops finished ones. The
   Environment card sorts by start time, expands command output, and exposes Copy/Stop.
+
+## Automation tasks
+
+- **Sidebar -> Automations** opens a full-page Automation tasks view over the chat (right tools panel
+  hidden while open). It has Enabled/Paused/Ended/All tabs, search, recommended templates, and
+  **+ New -> Create manually / Create in a session**.
+- Manual form: name, instruction, Run in (`reuse` one dedicated session or `new` each run), linked
+  workspace, repeat (`once`, `daily`, `weekdays`, `weekly`), date/weekday, HH:MM time, IANA time zone.
+- Tasks persist in `~/.pi/agent/automations.json`. Bridge commands: `get_automations`,
+  `create_automation`, `update_automation` (also status pause/resume), `delete_automation`,
+  `run_automation`. Each response carries `automations`; changes also broadcast
+  `automations_changed`. Cards expose Pause/Resume, Run now, Edit, Delete.
+- `automation_create` tool lets the agent create a task from a session. Create in a session opens a
+  new chat with a prepared prompt; recommended templates prefill the same prompt.
+- The scheduler ticks every 15s. Due tasks run in a headless child pi process in the linked workspace
+  with `--session-id automation-<task-id> --approve -p -- <instruction>`. `reuse` keeps that session
+  id; `new` makes a fresh id per run. One-time tasks become `ended`; repeating tasks reschedule;
+  overdue tasks catch up when the bridge starts. The open chat is not switched.
+- The child gets `APPELLO_AUTOMATION_CHILD=1`; `piRemote` returns immediately when that is set so the
+  child does not start a second bridge/server. The child still loads local-models etc.
+- Task `lastStatus`/`lastError`/`lastDurationMs`/`runCount` record results. Runs need Appello/pi
+  running and a reachable model provider. `automationRunning` + the interval timer live in
+  `globalThis.__piRemoteShared` so reloads can clear the old interval and adopt in-flight runs.
+- Demo mock supports all automation commands plus seeded tasks (`tools/demo-mock.js`). `docs/demo.html`
+  must be rebuilt after UI/mock changes.
 
 ## Crew panel (pi-crew runs)
 

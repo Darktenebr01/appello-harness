@@ -450,13 +450,19 @@ const FORWARDED = [
 ] as const;
 
 export default function piRemote(pi: ExtensionAPI) {
+  // Headless pi processes spawned by the automation scheduler must not start
+  // a second bridge/server; the interactive instance owns the web UI.
+  if (process.env.APPELLO_AUTOMATION_CHILD === "1") return;
   const startedAt = Date.now();
   // A /reload (the Agent teamwork switch, the reload button) swaps this
   // extension instance inside the same Node process. The SSE clients, the
   // replay buffer and the background-job table live in a process-wide registry
   // so the next instance adopts them instead of dropping the phone and killing
   // whatever background tasks the user started.
-  const SHARED: { replay: string[]; clients: Set<(line: string) => void>; jobs: Map<string, any> } =
+  const SHARED: {
+    replay: string[]; clients: Set<(line: string) => void>; jobs: Map<string, any>;
+    automationTimer?: any; automationRunning?: Set<string>;
+  } =
     ((globalThis as any).__piRemoteShared ??= { replay: [], clients: new Set(), jobs: new Map() });
   const replay: string[] = SHARED.replay;
   const clients = SHARED.clients;
@@ -1595,6 +1601,389 @@ export default function piRemote(pi: ExtensionAPI) {
     flushTeamworkReload();
   }
 
+  // ---------- automation tasks (scheduled agent runs) ----------
+  // Each task owns a stable pi session id (reused on every run) and executes
+  // through a headless child pi process in its linked workspace, so scheduled
+  // work never hijacks or switches the interactive TUI session.
+  type AutomationTask = {
+    id: string;
+    name: string;
+    instruction: string;
+    workspace: string;
+    sessionMode: "reuse" | "new";
+    sessionId?: string | null;
+    repeat: "once" | "daily" | "weekdays" | "weekly";
+    date?: string;
+    time: string;
+    weekday?: number;
+    timezone: string;
+    status: "enabled" | "paused" | "ended";
+    createdAt: number;
+    updatedAt: number;
+    nextRunAt?: number | null;
+    lastRunAt?: number | null;
+    lastStatus?: string;
+    lastError?: string;
+    lastDurationMs?: number;
+    runCount: number;
+  };
+  const AUTOMATIONS_FILE = join(AGENT_DIR, "automations.json");
+  const AUTOMATION_TICK_MS = 15000;
+  const AUTOMATION_RUN_TIMEOUT_MS = 30 * 60 * 1000;
+  const automationRunning: Set<string> = (SHARED.automationRunning ??= new Set());
+  let automationTasks: AutomationTask[] = [];
+
+  function automationTzValid(tz: string): boolean {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: tz }).format(new Date());
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function localPartsInTz(ms: number, tz: string) {
+    const fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz, hourCycle: "h23",
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+    });
+    const out: Record<string, string> = {};
+    for (const p of fmt.formatToParts(new Date(ms))) if (p.type !== "literal") out[p.type] = p.value;
+    return {
+      year: Number(out.year), month: Number(out.month), day: Number(out.day),
+      hour: Number(out.hour), minute: Number(out.minute), second: Number(out.second),
+    };
+  }
+  function tzOffsetMs(ms: number, tz: string): number {
+    const p = localPartsInTz(ms, tz);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+  }
+  function zonedTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, tz: string): number {
+    let guess = Date.UTC(year, month - 1, day, hour, minute, 0);
+    for (let i = 0; i < 3; i++) guess -= tzOffsetMs(guess, tz);
+    return guess;
+  }
+  function computeNextRun(task: AutomationTask, fromMs: number): number | null {
+    const tz = task.timezone || "UTC";
+    if (!automationTzValid(tz)) return null;
+    const hm = /^(\d{2}):(\d{2})$/.exec(String(task.time || ""));
+    if (!hm) return null;
+    const hour = Number(hm[1]), minute = Number(hm[2]);
+    if (task.repeat === "once") {
+      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(task.date || ""));
+      if (!dm) return null;
+      const target = zonedTimeToUtc(Number(dm[1]), Number(dm[2]), Number(dm[3]), hour, minute, tz);
+      return target > fromMs ? target : null;
+    }
+    const nowLocal = localPartsInTz(fromMs, tz);
+    const base = Date.UTC(nowLocal.year, nowLocal.month - 1, nowLocal.day);
+    for (let offset = 0; offset < 370; offset++) {
+      const d = new Date(base + offset * 86400000);
+      const dow = d.getUTCDay();
+      if (task.repeat === "weekdays" && (dow === 0 || dow === 6)) continue;
+      if (task.repeat === "weekly" && dow !== Number(task.weekday ?? 5)) continue;
+      const target = zonedTimeToUtc(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), hour, minute, tz);
+      if (target > fromMs) return target;
+    }
+    return null;
+  }
+  const publicAutomation = (t: AutomationTask) => ({ ...t, running: automationRunning.has(t.id) });
+  const publicAutomations = () => automationTasks.map(publicAutomation);
+
+  function saveAutomations() {
+    try {
+      mkdirSync(dirname(AUTOMATIONS_FILE), { recursive: true });
+      writeFileSync(AUTOMATIONS_FILE, JSON.stringify({ version: 1, tasks: automationTasks }, null, 2));
+    } catch { /* best effort */ }
+  }
+  function broadcastAutomations() {
+    broadcast({ type: "automations_changed", automations: publicAutomations() });
+  }
+  function loadAutomations() {
+    try {
+      const raw = JSON.parse(readFileSync(AUTOMATIONS_FILE, "utf-8"));
+      const list = Array.isArray(raw) ? raw : Array.isArray(raw?.tasks) ? raw.tasks : [];
+      automationTasks = [];
+      for (const x of list) {
+        if (!x || !x.id) continue;
+        const repeat = ["once", "daily", "weekdays", "weekly"].includes(x.repeat) ? x.repeat : "once";
+        const status = ["enabled", "paused", "ended"].includes(x.status) ? x.status : "paused";
+        const t: AutomationTask = {
+          id: String(x.id),
+          name: String(x.name || "Automation"),
+          instruction: String(x.instruction || ""),
+          workspace: String(x.workspace || ""),
+          sessionMode: x.sessionMode === "new" ? "new" : "reuse",
+          sessionId: x.sessionId ? String(x.sessionId) : null,
+          repeat, date: String(x.date || ""), time: String(x.time || "09:00"),
+          weekday: Number.isFinite(Number(x.weekday)) ? Number(x.weekday) : 5,
+          timezone: String(x.timezone || "UTC"), status,
+          createdAt: Number(x.createdAt) || Date.now(),
+          updatedAt: Number(x.updatedAt) || Date.now(),
+          nextRunAt: typeof x.nextRunAt === "number" ? x.nextRunAt : null,
+          lastRunAt: typeof x.lastRunAt === "number" ? x.lastRunAt : null,
+          lastStatus: String(x.lastStatus || ""),
+          lastError: String(x.lastError || ""),
+          lastDurationMs: Number(x.lastDurationMs) || 0,
+          runCount: Number(x.runCount) || 0,
+        };
+        if (t.lastStatus === "running" && !automationRunning.has(t.id)) {
+          t.lastStatus = "error";
+          t.lastError = "Interrupted before completion";
+          if (t.repeat === "once" && t.status === "enabled") { t.status = "ended"; t.nextRunAt = null; }
+        }
+        automationTasks.push(t);
+      }
+    } catch { automationTasks = []; }
+  }
+
+  function buildAutomation(input: any, existing?: AutomationTask): AutomationTask {
+    const src = input && typeof input === "object" ? input : {};
+    const pick = (key: string, fallback: any) => (src[key] !== undefined ? src[key] : fallback);
+    const name = String(pick("name", existing?.name ?? "")).trim();
+    const instruction = String(pick("instruction", existing?.instruction ?? "")).trim();
+    const repeat = String(pick("repeat", existing?.repeat ?? "once"));
+    const date = String(pick("date", existing?.date ?? "")).trim();
+    const time = String(pick("time", existing?.time ?? "09:00")).trim();
+    const weekdayRaw = Number(pick("weekday", existing?.weekday ?? 5));
+    const weekday = Number.isFinite(weekdayRaw) ? Math.max(0, Math.min(6, Math.round(weekdayRaw))) : 5;
+    const defaultTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const timezone = String(pick("timezone", existing?.timezone ?? defaultTz)).trim() || "UTC";
+    const status = String(pick("status", existing?.status ?? "enabled"));
+    const sessionMode = String(pick("sessionMode", existing?.sessionMode ?? "reuse")) === "new" ? "new" : "reuse";
+    const workspaceRaw = String(pick("workspace", existing?.workspace ?? "")).trim();
+    const workspace = workspaceRaw || ctxRef?.cwd || process.cwd();
+    if (!name) throw new Error("Automation task name is required");
+    if (name.length > 120) throw new Error("Automation task name is too long (max 120 characters)");
+    if (!instruction) throw new Error("Automation task instruction is required");
+    if (instruction.length > 12000) throw new Error("Automation task instruction is too long");
+    if (!["once", "daily", "weekdays", "weekly"].includes(repeat)) throw new Error("Invalid repeat schedule");
+    if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(time)) throw new Error("Time must be HH:MM (24-hour)");
+    if (!["enabled", "paused", "ended"].includes(status)) throw new Error("Invalid automation status");
+    if (!automationTzValid(timezone)) throw new Error("Invalid time zone: " + timezone);
+    if (repeat === "once") {
+      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+      if (!dm) throw new Error("A date is required for a one-time automation (YYYY-MM-DD)");
+      const y = Number(dm[1]), mo = Number(dm[2]), da = Number(dm[3]);
+      const check = localPartsInTz(zonedTimeToUtc(y, mo, da, 0, 0, timezone), timezone);
+      if (check.year !== y || check.month !== mo || check.day !== da) throw new Error("Invalid date: " + date);
+    }
+    try {
+      if (!existsSync(workspace) || !statSync(workspace).isDirectory()) throw new Error("not a directory");
+    } catch {
+      throw new Error("Workspace folder not found: " + workspace);
+    }
+    const now = Date.now();
+    const task: AutomationTask = existing ? { ...existing } : {
+      id: "auto_" + randomBytes(4).toString("hex"),
+      name: "", instruction: "", workspace: "", sessionMode: "reuse", sessionId: null,
+      repeat: "once", date: "", time: "09:00", weekday: 5, timezone: "UTC", status: "enabled",
+      createdAt: now, updatedAt: now, nextRunAt: null, lastRunAt: null, lastStatus: "", lastError: "", lastDurationMs: 0, runCount: 0,
+    };
+    task.name = name;
+    task.instruction = instruction;
+    task.workspace = workspace;
+    task.sessionMode = sessionMode as "reuse" | "new";
+    task.repeat = repeat as AutomationTask["repeat"];
+    task.date = repeat === "once" ? date : "";
+    task.time = time;
+    task.weekday = weekday;
+    task.timezone = timezone;
+    task.status = status as AutomationTask["status"];
+    task.updatedAt = now;
+    if (task.status === "enabled") {
+      const next = computeNextRun(task, now);
+      if (!next) throw new Error(repeat === "once" ? "That date and time are in the past" : "Could not compute the next run time");
+      task.nextRunAt = next;
+    } else {
+      task.nextRunAt = null;
+    }
+    return task;
+  }
+  function createAutomationFromInput(input: any): AutomationTask {
+    const task = buildAutomation(input);
+    automationTasks.push(task);
+    saveAutomations();
+    broadcastAutomations();
+    return task;
+  }
+  function updateAutomationFromInput(input: any): AutomationTask {
+    const id = String((input && input.id) || "");
+    const idx = automationTasks.findIndex((t) => t.id === id);
+    if (idx < 0) throw new Error("Automation task not found");
+    const existing = automationTasks[idx];
+    const task = buildAutomation(input, existing);
+    task.id = existing.id;
+    task.createdAt = existing.createdAt;
+    task.runCount = existing.runCount;
+    task.lastRunAt = existing.lastRunAt;
+    task.lastStatus = existing.lastStatus;
+    task.lastError = existing.lastError;
+    task.lastDurationMs = existing.lastDurationMs;
+    task.sessionId = existing.sessionId;
+    automationTasks[idx] = task;
+    saveAutomations();
+    broadcastAutomations();
+    return task;
+  }
+
+  function findPiCliEntry(): string | null {
+    const candidates: string[] = [];
+    if (process.env.APPELLO_PI_CLI) candidates.push(process.env.APPELLO_PI_CLI);
+    try { if (process.argv[1]) candidates.push(process.argv[1]); } catch { /* ignore */ }
+    try {
+      const releases = join(AGENT_DIR, "install", "releases");
+      const versions = readdirSync(releases).sort();
+      for (let i = versions.length - 1; i >= 0; i--) {
+        candidates.push(join(releases, versions[i], "node_modules", "@earendil-works", "pi-coding-agent", "dist", "bundle", "cli.js"));
+      }
+    } catch { /* ignore */ }
+    for (const c of candidates) {
+      try {
+        if (!c || !existsSync(c) || !statSync(c).isFile()) continue;
+        if (/pi-coding-agent|cli\.js$/i.test(c)) return c;
+      } catch { /* ignore */ }
+    }
+    return null;
+  }
+  function tailText(s: string, max: number): string {
+    return s.length > max ? s.slice(-max) : s;
+  }
+  function runAutomationTask(task: AutomationTask, manual: boolean): boolean {
+    if (automationRunning.has(task.id)) return false;
+    automationRunning.add(task.id);
+    const started = Date.now();
+    task.lastRunAt = started;
+    task.lastStatus = "running";
+    task.lastError = "";
+    task.updatedAt = started;
+    task.runCount = (task.runCount || 0) + 1;
+    let child: any = null;
+    let settled = false;
+    let killTimer: any = null;
+    let out = "";
+    let err = "";
+    const finish = (status: "ok" | "error" | "cancelled", extra?: string) => {
+      if (settled) return;
+      settled = true;
+      if (killTimer) clearTimeout(killTimer);
+      automationRunning.delete(task.id);
+      const current = automationTasks.find((t) => t.id === task.id);
+      if (current) {
+        current.lastStatus = status;
+        current.lastError = status === "ok" ? "" : tailText((extra || err || out || "Automation failed").trim(), 2000);
+        current.lastDurationMs = Date.now() - started;
+        current.updatedAt = Date.now();
+        if (current.status === "enabled" && current.repeat === "once") {
+          current.status = "ended";
+          current.nextRunAt = null;
+        } else if (current.status === "enabled" && current.repeat !== "once" && !manual) {
+          current.nextRunAt = computeNextRun(current, Date.now()) || current.nextRunAt;
+        }
+        saveAutomations();
+        broadcastAutomations();
+      }
+      broadcast({ type: "automation_finished", id: task.id, ok: status === "ok" });
+    };
+    try {
+      const cli = findPiCliEntry();
+      if (!cli) { finish("error", "Could not locate the pi CLI for automation runs"); return false; }
+      const workspace = task.workspace || ctxRef?.cwd || process.cwd();
+      if (!existsSync(workspace)) { finish("error", "Workspace folder not found: " + workspace); return false; }
+      const sessionId = task.sessionMode === "new"
+        ? `automation-${task.id}-${Date.now()}`
+        : (task.sessionId || (task.sessionId = `automation-${task.id}`));
+      const args = [cli, "--session-id", sessionId, "--approve", "-p", "--", task.instruction];
+      const env = { ...process.env, APPELLO_AUTOMATION_CHILD: "1" };
+      child = spawn(process.execPath, args, {
+        cwd: workspace, env, windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      child.stdout?.on("data", (c: Buffer) => { out = tailText(out + c.toString("utf8"), 40000); });
+      child.stderr?.on("data", (c: Buffer) => { err = tailText(err + c.toString("utf8"), 40000); });
+      child.on("error", (e: any) => finish("error", String(e?.message ?? e)));
+      child.on("close", (code: number | null) => {
+        if (code === 0) finish("ok");
+        else finish("error", `Automation exited with code ${code}${err ? "\n" + tailText(err, 1800) : ""}`);
+      });
+      killTimer = setTimeout(() => {
+        try { child?.kill(); } catch { /* ignore */ }
+        finish("error", "Automation timed out after 30 minutes");
+      }, AUTOMATION_RUN_TIMEOUT_MS);
+      saveAutomations();
+      broadcastAutomations();
+      return true;
+    } catch (e: any) {
+      finish("error", String(e?.message ?? e));
+      return false;
+    }
+  }
+  function automationTick() {
+    const now = Date.now();
+    for (const task of automationTasks) {
+      if (task.status !== "enabled" || automationRunning.has(task.id)) continue;
+      if (!task.nextRunAt) {
+        const next = computeNextRun(task, now);
+        if (next) { task.nextRunAt = next; task.updatedAt = now; saveAutomations(); }
+        continue;
+      }
+      if (task.nextRunAt <= now) {
+        if (task.repeat === "once") task.nextRunAt = null;
+        else task.nextRunAt = computeNextRun(task, now);
+        task.updatedAt = now;
+        saveAutomations();
+        runAutomationTask(task, false);
+      }
+    }
+  }
+  function startAutomationScheduler() {
+    if (SHARED.automationTimer) { try { clearInterval(SHARED.automationTimer); } catch { /* ignore */ } }
+    SHARED.automationTimer = setInterval(() => { try { automationTick(); } catch { /* ignore */ } }, AUTOMATION_TICK_MS);
+    try { (SHARED.automationTimer as any).unref?.(); } catch { /* ignore */ }
+    setTimeout(() => { try { automationTick(); } catch { /* ignore */ } }, 2500);
+  }
+  loadAutomations();
+  try {
+    const anyPi = pi as any;
+    if (typeof anyPi.registerTool === "function") {
+      anyPi.registerTool({
+        name: "automation_create",
+        label: "Create automation task",
+        description:
+          "Create a scheduled automation task that runs the given instruction in a workspace at a chosen local time. Use this when the user asks to create an automation task in a session.",
+        promptSnippet: "Create a scheduled automation task for the user",
+        promptGuidelines: [
+          "When the user asks to create an automation task, call automation_create with a clear name, instruction, schedule, and workspace.",
+          "Use the workspace path the user linked; if unspecified, omit workspace to use the current workspace.",
+          "Interpret natural schedules like 'every Friday at 16:00' as repeat=weekly, weekday=5 (Sunday=0), time=16:00, and pass the user's time zone when known.",
+        ],
+        parameters: {
+          type: "object",
+          properties: {
+            name: { type: "string", description: "Short task name." },
+            instruction: { type: "string", description: "What the automation should do each time it runs." },
+            repeat: { type: "string", enum: ["once", "daily", "weekdays", "weekly"], description: "How often to run." },
+            date: { type: "string", description: "Date YYYY-MM-DD for a once task." },
+            time: { type: "string", description: "Local time HH:MM (24-hour)." },
+            weekday: { type: "integer", description: "Weekday for weekly tasks, Sunday=0 through Saturday=6." },
+            timezone: { type: "string", description: "IANA time zone, e.g. America/Chicago." },
+            workspace: { type: "string", description: "Workspace folder path; defaults to the current workspace." },
+            sessionMode: { type: "string", enum: ["reuse", "new"], description: "Reuse one dedicated session (default) or create a new session each run." },
+          },
+          required: ["name", "instruction", "repeat", "time"],
+          additionalProperties: false,
+        },
+        async execute(_toolCallId: string, params: any) {
+          const task = createAutomationFromInput(params || {});
+          return {
+            content: [{ type: "text", text: `Created automation task "${task.name}" (${task.id}). Next run: ${task.nextRunAt ? new Date(task.nextRunAt).toLocaleString() : "not scheduled"}.` }],
+            details: { task: publicAutomation(task) },
+          };
+        },
+      });
+    }
+  } catch { /* host without registerTool */ }
+
   // ---------- /cmd dispatch ----------
   function handleCmd(rec: any) {
     const ctx = ctxRef;
@@ -2315,6 +2704,47 @@ export default function piRemote(pi: ExtensionAPI) {
         }
         if (removed.length) broadcast({ type: "job_cleared", ids: removed });
         return respond("job_clear", { jobs: [...jobs.values()].map(publicJob) });
+      }
+
+      case "get_automations":
+        return respond(rec.type, {
+          ok: true,
+          automations: publicAutomations(),
+          now: Date.now(),
+          currentCwd: ctxRef?.cwd || "",
+          workspaces: readWorkspaces(),
+        });
+      case "create_automation": {
+        try {
+          const task = createAutomationFromInput(rec.task || rec);
+          return respond(rec.type, { ok: true, task: publicAutomation(task), automations: publicAutomations() });
+        } catch (e: any) {
+          return respond(rec.type, { ok: false, error: String(e?.message ?? e) }, false);
+        }
+      }
+      case "update_automation": {
+        try {
+          const task = updateAutomationFromInput(rec.task || rec);
+          return respond(rec.type, { ok: true, task: publicAutomation(task), automations: publicAutomations() });
+        } catch (e: any) {
+          return respond(rec.type, { ok: false, error: String(e?.message ?? e) }, false);
+        }
+      }
+      case "delete_automation": {
+        const id = String(rec.id || "");
+        const before = automationTasks.length;
+        automationTasks = automationTasks.filter((t) => t.id !== id);
+        if (automationTasks.length === before) return respond(rec.type, { ok: false, error: "Automation task not found" }, false);
+        saveAutomations();
+        broadcastAutomations();
+        return respond(rec.type, { ok: true, automations: publicAutomations() });
+      }
+      case "run_automation": {
+        const task = automationTasks.find((t) => t.id === String(rec.id || ""));
+        if (!task) return respond(rec.type, { ok: false, error: "Automation task not found" }, false);
+        if (automationRunning.has(task.id)) return respond(rec.type, { ok: false, error: "Automation is already running" }, false);
+        const started = runAutomationTask(task, true);
+        return respond(rec.type, { ok: started, error: started ? "" : "Could not start automation", automations: publicAutomations() }, started);
       }
 
       default:
@@ -3122,6 +3552,8 @@ export default function piRemote(pi: ExtensionAPI) {
       if (req) await cmdCtx.fork(req.id, { position: req.position });
     },
   });
+
+  startAutomationScheduler();
 }
 
 const MIME_BY_EXT: Record<string, string> = {

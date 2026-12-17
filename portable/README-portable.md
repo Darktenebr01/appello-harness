@@ -1,6 +1,6 @@
 # Appello Harness - portable bundle
 
-This zip is a complete, sanitized snapshot of Appello's pi harness:
+This zip is a complete, sanitized snapshot of Appello's pi harness, including the pi-remote web UI and its scheduled Automation tasks feature:
 
 | Part | Where it lands after restore |
 |---|---|
@@ -46,6 +46,14 @@ launcher plus `shim.js` into `%USERPROFILE%\.pi\agent\launchers`. The model and
 `llama.cpp` downloads are resumable; use `-SkipLlamaCpp` to keep your own build. Start the
 launcher from **More -> Local Launchers**. See the README in that example folder for
 options and the tuned NCMOE/KV/MTP settings.
+
+## Automation tasks
+
+The restored bridge extension and web UI include the Automation tasks page. Open **Automations** in
+the sidebar to create recurring tasks manually, from templates, or in a chat via the
+`automation_create` tool. Schedules are stored in `%USERPROFILE%\.pi\agent\automations.json` and
+checked while Appello/pi is running; due runs start a headless child pi session in the linked
+workspace with a dedicated session id. A reachable model provider is required when a task runs.
 
 ## What was stripped (safe to hand out)
 

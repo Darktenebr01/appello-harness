@@ -1,6 +1,6 @@
 # Appello Harness
 
-> Appello Harness is a portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, dynamic Ollama local model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and a one-file Windows installer.
+> Appello Harness is a portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, scheduled Automation tasks, dynamic Ollama local model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and a one-file Windows installer.
 
 ## Main links
 
@@ -14,6 +14,7 @@
 ## What it does
 
 - Self-hosted desktop, web and phone UI for the pi coding agent (pi-remote extension): streaming chat, tool blocks, thinking, token usage, sessions drawer, collapsible workspace folders, resizable panels, pi themes, Read Only / Workspace Write / Full access modes, a To-dos panel, Local Launchers, and a Settings dialog for API keys, custom model providers and model definitions.
+- Scheduled Automation tasks: open Automations in the sidebar for Enabled / Paused / Ended / All tabs, search, eight recommended templates, Create manually and Create in a session. Tasks store a name, instruction, linked workspace, session mode, repeat (Once, Daily, Weekdays, Weekly), date or weekday, time and IANA time zone in ~/.pi/agent/automations.json. Cards offer Pause/Resume, Run now, Edit and Delete. The bridge checks due tasks every 15 seconds and runs them in a headless child pi session with a stable session id, so the open chat is not interrupted. The agent can create tasks with the automation_create tool.
 - Embedded terminal and split workspace: cmd.exe, PowerShell and pi terminals with xterm.js, browser tabs, image tabs, side-by-side panes, draggable tabs, a resizable divider, a floating browser window and Quick Actions on the + button.
 - Native browser tabs in the desktop app: real WebView2 views for external sites with Back/Forward, reload, address/title sync, open-on-PC and a floating window; the browser/phone UI keeps a proxy fallback.
 - Native maximized desktop app included in the installer: starts the connected pi inside the harness in a hidden pseudo-console (no extra console window), automatically opens that same session as a pi terminal tab, and receives the Desktop and Start Menu shortcuts.
@@ -24,7 +25,7 @@
 - Auto-continue: resumes a task interrupted by automatic context compaction or pi-crew's compaction guard.
 - GitHub update checks in Settings -> General (startup toggle and Check for updates now). When a newer release exists, the client downloads the installer, verifies its SHA-256 checksum, runs it silently and restarts the app.
 - Reinstalling refreshes the bridge extension, terminal runtime, web UI and desktop app while preserving user settings, credentials and the bridge token; a running pre-1.4 bridge is restarted automatically so the terminal asset routes load.
-- Windows installer (AppelloHarness-Setup-1.6.3.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
+- Windows installer (AppelloHarness-Setup-1.7.0.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
 - Qwen4-35B-A3B local setup example (examples/qwen4-local): a resumable downloader, GPU-aware llama.cpp backend selection (CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA, Vulkan for AMD/Intel, CPU fallback), an adaptive launcher that builds a VRAM profile on every start (24 GB keeps the tuned profile; smaller cards use more CPU MoE layers, smaller context and disable MTP/vision) and the Ollama shim for OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, also included under remote/examples/qwen4-local in the portable archive.
 - Android WebView client and responsive 9:16 phone layout.
 

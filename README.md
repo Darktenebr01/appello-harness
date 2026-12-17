@@ -1,20 +1,20 @@
-# Appello Harness — Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
+# Appello Harness — Pi Remote web UI, scheduled automation tasks, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.6.3-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.7.0-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-15%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.6.3` now, `1.6.x` for small changes, `1.7` and above for major changes.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.7.0` now, `1.7.x` for small changes, `1.8` and above for major changes.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
 API and model-provider settings, local model discovery, pi themes, access modes, multi-agent teamwork,
-background jobs that survive reloads, an embedded terminal and split workspace, native browser tabs,
-To-dos, a goal loop that keeps the agent working, auto-continue after context compaction and a
-one-file Windows installer.
+background jobs that survive reloads, scheduled automation tasks, an embedded terminal and split workspace,
+native browser tabs, To-dos, a goal loop that keeps the agent working, auto-continue after context
+compaction and a one-file Windows installer.
 
 **Website:** [darktenebr01.github.io/appello-harness](https://darktenebr01.github.io/appello-harness/) ·
 **Live demo:** [Try the UI in your browser](https://darktenebr01.github.io/appello-harness/demo.html) ·
@@ -39,6 +39,14 @@ one-file Windows installer.
   progress, verify the installer's SHA-256 checksum, install it silently and restart Appello
   Harness automatically. The app and its pi bridge restart; saved sessions and settings are kept.
   Updating from 1.4.1 or earlier still needs the 1.5 installer once; later updates use the in-app flow.
+- **Scheduled automation tasks.** The **Automations** sidebar entry opens a full-page Automation tasks
+  view with Enabled, Paused, Ended and All tabs, search, eight ready templates and a **+ New** menu.
+  Create tasks manually with a name, instruction, linked workspace, repeat schedule, time, time zone
+  and session mode, or use **Create in a session** to open a new chat with a prepared prompt for the
+  agent's `automation_create` tool. Tasks persist in `~/.pi/agent/automations.json`; the bridge
+  checks due work every 15 seconds and runs it in a headless child pi session in the linked
+  workspace, reusing one dedicated session per task or creating a new one each run. One-time tasks
+  move to Ended, repeating tasks reschedule, and your open chat is never switched or interrupted.
 - **Embedded terminal and split workspace.** Add cmd, PowerShell or pi terminals, browser tabs and image
   tabs to the right-side workspace; split panes side by side, drag tabs between panes, resize the
   divider, and open a browser in a floating window. The connected host pi TUI and the left chat share
@@ -83,13 +91,17 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 | --- | --- |
 | ![Model picker listing configured providers and local Ollama models discovered from a running server](docs/models.png) | ![Agent teamwork toggle menu with Off and On options](docs/teamwork.png) |
 
+| Scheduled automation tasks | Create manually or in a session |
+| --- | --- |
+| ![Automation tasks page with Enabled, Paused, Ended and All tabs, search and scheduled Daily brief and Weekly review cards](docs/automation.png) | ![Create manually panel with automation task name, instruction, linked workspace, repeat, time and time zone fields](docs/automation-create.png) |
+
 <p align="center">
   <img src="docs/mobile.png" width="300" alt="Appello Harness phone layout with a chat, background jobs, goal bar and composer">
 </p>
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.6.3.exe`** from the
+Download **`AppelloHarness-Setup-1.7.0.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. The setup is a native Windows wizard with
 Next/Back pages, the Appello logo, a live progress log with download percentages and optional
@@ -115,7 +127,8 @@ Then:
    tab. Sign in with `/login` if your provider needs a key, then open the URL the bridge prints in
    any browser if you prefer. Use **Settings → Models** to add API keys or custom providers. The
    bridge creates a fresh token in
-   `%USERPROFILE%\.pi\agent\pi-remote-token` on first run.
+   `%USERPROFILE%\.pi\agent\pi-remote-token` on first run. Open **Automations** in the sidebar to
+   schedule tasks; due runs execute in their own headless pi sessions while Appello/pi is running.
 
 ### Install from the portable archive
 
@@ -194,6 +207,28 @@ automatically use more CPU MoE layers, a smaller context and (where needed) disa
 any knob can still be overridden; see
 [`examples/qwen4-local/README.md`](examples/qwen4-local/README.md) for the table and manual commands.
 
+## Scheduled automation tasks
+
+**Automations** in the sidebar opens the scheduler as a full-page view over the chat. The right-side
+tools panel is hidden while it is open, so the task list has the whole stage.
+
+- **Find and filter:** Enabled, Paused, Ended and All tabs, free-text search, and cards that show the
+  schedule, time zone, workspace, session mode, next/last run and instruction.
+- **Create manually:** name, instruction, **Run in** (reuse one dedicated session or create a new
+  session each run), linked workspace, Repeat (Once, Daily, Weekdays or Weekly), date or weekday,
+  time and IANA time zone.
+- **Create in a session:** opens a new chat with a prepared prompt. The agent uses the bundled
+  `automation_create` tool to save the task; recommended templates such as Daily brief, Weekly review
+  and Issue scan prefill the same prompt.
+- **Manage:** Pause/Resume, Run now, Edit and Delete. One-time tasks move to Ended after running;
+  repeating tasks compute their next run. Tasks persist in `~/.pi/agent/automations.json`.
+- **Isolated runs:** each due task starts a headless child pi process in its linked workspace with a
+  stable `--session-id` (`automation-<task-id>`), so the open TUI chat is not switched or interrupted.
+  Overdue tasks run when Appello/pi next starts. Automation runs need Appello/pi running and a
+  reachable model provider.
+
+![Recommended automation templates including Daily brief, Weekly review, Issue scan, Plugin compatibility check, Topic and paper tracking, Branch and worktree cleanup, Weather and travel and Weekly workout plan](docs/automation-templates.png)
+
 ## Agent teamwork
 
 The **Agent teamwork** row in the web UI model menu is the on/off switch for `pi-crew` +
@@ -209,10 +244,10 @@ shows each step's model, duration and summary, and lets you clear finished runs.
 
 | What | Where in this repo |
 | --- | --- |
-| Bridge extension (web UI, SSE, `/cmd`, jobs, crew panel, goal loop, teamwork switch) | `product/extensions/pi-remote.ts` |
+| Bridge extension (web UI, SSE, `/cmd`, jobs, Automation tasks scheduler, crew panel, goal loop, teamwork switch) | `product/extensions/pi-remote.ts` |
 | Auto-continue after automatic compaction | `product/extensions/auto-continue.ts` |
 | Dynamic local model discovery (Ollama `refreshModels`) | `product/extensions/local-models.ts` |
-| Web UI (single file) | `web/index.html`, fallback bridge `server.mjs`, launcher `run.bat` |
+| Web UI (single file, including the Automation tasks page) | `web/index.html`, fallback bridge `server.mjs`, launcher `run.bat` |
 | Pi package manifest (extensions + skill + web UI) | `package.json` |
 | Sanitized config shipped in the product | `product/config/` |
 | Skill for agents working on this project | `product/skills/appello-harness/SKILL.md` |
@@ -224,6 +259,8 @@ shows each step's model, duration and summary, and lets you clear finished runs.
 Appello Harness is a handful of extensions around the pi runtime:
 
 - **`pi-remote.ts`** serves `GET /` (the UI), `GET /events` (SSE), `POST /cmd` (JSON commands),
+  including automation commands (`get_automations`, `create_automation`, `update_automation`,
+  `delete_automation`, `run_automation`) and the `automation_create` tool,
   `/sessions`, `/version`, `/files`, `/file`, `/upload-file` and more. It authenticates with one
   token (query string, bearer header or the `pi_remote` cookie) and keeps jobs, SSE clients and the
   replay buffer in a process-wide registry so reloading extensions adopts them instead of dropping
@@ -235,7 +272,7 @@ Appello Harness is a handful of extensions around the pi runtime:
   `willRetry` are skipped.
 - **`web/index.html`** is the single-file UI: sessions drawer, resizable panels, tools panel
   (workspace files, terminal, browser), queued replies with steer controls, goal bar, crew panel,
-  jobs panel and model menu.
+  jobs panel, model menu and the Automation tasks page with recommended templates and a create panel.
 - **`AppelloHarness-Setup.exe`** embeds the portable zip built by `export_harness.py`, which strips
   secrets, sessions, tokens and machine paths, replaces them with restore-time placeholders, scans
   the payload for secret patterns and writes a SHA-256 manifest.
@@ -301,8 +338,8 @@ SDK and APK outputs stay out of the repo. Release builds attach the debug-signed
 
 **What is Appello Harness?**
 A Windows distribution of the pi coding agent with the pi-remote web and phone bridge, dynamic
-Ollama model discovery, pi-crew and pi-dev-team agent teamwork, background jobs, a goal loop and a
-one-click installer.
+Ollama model discovery, scheduled Automation tasks, pi-crew and pi-dev-team agent teamwork,
+background jobs, a goal loop and a one-click installer.
 
 **Is it free and open source?**
 Yes. MIT licensed; the installer and portable zip are free downloads from the releases page.
@@ -312,6 +349,13 @@ Yes. The `local-models` extension registers the Ollama provider and queries `OLL
 refresh. No model ids are hardcoded. A ready-made Qwen4-35B-A3B downloader and tuned `llama.cpp`
 launcher live in [`examples/qwen4-local`](examples/qwen4-local); the launcher detects the GPU and
 uses an adaptive VRAM profile (24 GB, 12 GB, 11 GB, 8 GB or CPU fallback) on every start.
+
+**Can I schedule tasks to run automatically?**
+Yes. Open **Automations** in the sidebar, then use **+ New → Create manually** for a full schedule form
+or **Create in a session** to have the agent create the task from chat. Tasks appear under Enabled,
+Paused, Ended and All with search, and can be paused, resumed, run now, edited or deleted. Schedules
+live in `~/.pi/agent/automations.json`; due runs execute in dedicated headless pi sessions while
+Appello/pi is running with a reachable model provider.
 
 **How do I turn Agent teamwork on or off?**
 Model menu → Agent teamwork → Off or On. Off removes `npm:pi-crew` and `npm:pi-dev-team` from

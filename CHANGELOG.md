@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0
+
+- **New Automation tasks feature:** a full-page Automation tasks view in the sidebar for scheduling recurring pi agent work. It includes Enabled / Paused / Ended / All tabs, search, eight recommended templates (Daily brief, Weekly review, Issue scan, Plugin compatibility check, Topic and paper tracking, Branch and worktree cleanup, Weather and travel, Weekly workout plan), and a + New menu with Create manually and Create in a session.
+- **Manual scheduling form:** task name, instruction, Run in (reuse one dedicated session or create a new session each run), linked workspace, repeat (Once, Daily, Weekdays, Weekly), date or weekday, time and an IANA time zone.
+- **Task management:** cards show status, schedule, next/last run, workspace, session mode and instruction, with Pause/Resume, Run now, Edit and Delete. Tasks persist in `~/.pi/agent/automations.json`.
+- **Scheduler and headless execution:** pi-remote checks due tasks every 15 seconds and starts a headless child pi process in the linked workspace using a stable `--session-id` to reuse one session per task (or a fresh one for new-session tasks). One-time tasks move to Ended after running, repeating tasks reschedule, and overdue tasks run when Appello/pi starts. The interactive chat session is not switched or interrupted.
+- **Agent tool and chat creation:** the `automation_create` tool lets the agent create scheduled tasks from a conversation. Create in a session opens a new chat with a prepared prompt, and recommended templates prefill the composer.
+- **Demo, docs and site:** the live demo mock supports automation commands and seeded tasks; the website adds an automation feature section, three new screenshots, updated SEO metadata, JSON-LD feature/screenshot/FAQ entries and llms.txt; all README files document the feature.
+
 ## 1.6.3
 
 - **macOS local Qwen4 support:** added `examples/qwen4-local/setup-qwen4-macos.sh` and `examples/qwen4-local/start-llamacpp-qwen4-macos.command`. The setup script downloads the same three GGUF files with resumable `curl`, finds or downloads a macOS `llama.cpp` build (`--brew` supported), and installs the launcher, `shim.js` and `qwen4-macos.env` into `~/.pi/agent/launchers`. The launcher detects Apple Silicon and unified memory, uses Metal (`GPULAYERS=99`) with RAM-based context/batch defaults, loads the mmproj projector for vision, starts the Ollama shim on `11434`, and falls back to CPU layers on Intel Macs. MTP speculative decoding stays off by default on macOS. The Windows installer and desktop shell remain Windows-only; macOS uses pi + pi-remote manually with these scripts.

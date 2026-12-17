@@ -1542,6 +1542,94 @@
   .launch-cmd .sname { font-size: 12px; }
   .launch-cmd .sdesc { font-size: 11.5px; line-height: 1.4; }
 
+  /* ---------- automation tasks page (overlays the chat panel) ---------- */
+  #automationPage { position: absolute; inset: 0; z-index: 30; background: var(--panel); min-height: 0; }
+  #automationPage[hidden] { display: none; }
+  body.automation-open #right { display: none; }
+  .autos-shell { display: flex; width: 100%; height: 100%; min-height: 0; }
+  .autos-main { flex: 1 1 0; min-width: 0; overflow-y: auto; padding: 36px clamp(22px, 5vw, 84px) 64px; }
+  .autos-content { width: 100%; max-width: 820px; margin: 0 auto; }
+  .autos-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  .autos-titlewrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .autos-back { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--dim); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .autos-back:hover { background: var(--s4); color: var(--fg); filter: none; }
+  .autos-back svg { width: 16px; height: 16px; }
+  .autos-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.1px; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .autos-new { position: relative; flex: none; }
+  .autos-newbtn { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 10px; background: var(--t5); color: var(--bg); padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+  .autos-newbtn:hover { background: var(--t6); filter: none; }
+  .autos-newbtn .chev { color: inherit; font-size: 9px; opacity: .75; }
+  .autos-menu { position: absolute; right: 0; top: calc(100% + 6px); width: 226px; padding: 6px; background: var(--panel2); border: 1px solid var(--s5); border-radius: 12px; box-shadow: 0 12px 34px var(--shadow); z-index: 5; }
+  .autos-menu[hidden] { display: none; }
+  .autos-menu button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; color: var(--fg); padding: 10px 10px; border-radius: 8px; text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
+  .autos-menu button:hover { background: var(--s4); filter: none; }
+  .autos-menu button svg { width: 16px; height: 16px; color: var(--t2); flex: none; }
+  .autos-tabs { display: flex; align-items: center; gap: 20px; margin: 0 0 12px; }
+  .autos-tab { border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dim); padding: 6px 1px; font: inherit; font-size: 13px; cursor: pointer; }
+  .autos-tab:hover { color: var(--t4); filter: none; }
+  .autos-tab.on { color: var(--fg); border-bottom-color: var(--fg); font-weight: 650; }
+  .autos-search input { width: 100%; box-sizing: border-box; background: var(--panel2); border: 1px solid var(--s5); border-radius: 10px; color: var(--fg); padding: 10px 12px; font: inherit; font-size: 13px; outline: none; }
+  .autos-search input::placeholder { color: var(--t1); }
+  .autos-search input:focus { border-color: var(--accent-dim); }
+  .autos-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  .autos-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 68px 12px 24px; color: var(--dim); }
+  .autos-empty svg { width: 64px; height: 64px; margin-bottom: 16px; color: var(--t2); opacity: .55; }
+  .autos-empty p { margin: 0 0 16px; font-size: 13px; }
+  .autos-empty button { border: 1px solid var(--s6); border-radius: 8px; background: var(--panel2); color: var(--t4); padding: 8px 14px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .autos-empty button:hover { border-color: var(--accent-dim); color: var(--fg); filter: none; }
+  .autos-card { border: 1px solid var(--s5); border-radius: 12px; padding: 14px 16px; background: var(--panel2); }
+  .autos-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .autos-card h3 { margin: 0; font-size: 14px; font-weight: 650; color: var(--fg); overflow-wrap: anywhere; }
+  .autos-badge { flex: none; font-size: 11px; border: 1px solid var(--s5); border-radius: 999px; padding: 2px 9px; color: var(--t2); white-space: nowrap; }
+  .autos-badge.enabled { color: var(--green-soft); border-color: var(--green-border); background: var(--green-bg); }
+  .autos-badge.paused { color: var(--yellow-soft); border-color: var(--yellow-border); background: var(--yellow-bg); }
+  .autos-badge.running { color: var(--accent-soft); border-color: var(--accent-border); background: var(--accent-bg); }
+  .autos-badge.ended { color: var(--t2); }
+  .autos-meta { font-size: 11.5px; line-height: 1.55; color: var(--t1); margin-top: 6px; overflow-wrap: anywhere; }
+  .autos-instr { font-size: 12.5px; line-height: 1.5; color: var(--t2); margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .autos-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .autos-actions button { border: 1px solid var(--s5); border-radius: 8px; background: var(--panel); color: var(--t3); padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .autos-actions button:hover { border-color: var(--accent-dim); color: var(--fg); filter: none; }
+  .autos-actions button.danger:hover { border-color: var(--red-border); color: var(--red-soft); }
+  .autos-recommend { margin-top: 40px; }
+  .autos-recommend[hidden] { display: none; }
+  .autos-recommend h4 { margin: 0 0 12px; font-size: 12px; font-weight: 600; color: var(--dim); }
+  .autos-recgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .autos-rec { display: flex; align-items: flex-start; gap: 12px; border: 0; border-radius: 10px; background: none; padding: 10px; text-align: left; color: var(--fg); cursor: pointer; font: inherit; }
+  .autos-rec:hover { background: var(--s3); filter: none; }
+  .autos-recicon { width: 32px; height: 32px; flex: none; border-radius: 8px; background: var(--s4); color: var(--accent-soft); display: flex; align-items: center; justify-content: center; }
+  .autos-recicon svg { width: 16px; height: 16px; }
+  .autos-rectext { min-width: 0; }
+  .autos-rec h5 { margin: 0 0 3px; font-size: 12.5px; font-weight: 600; color: var(--fg); }
+  .autos-rec p { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--dim); }
+  .autos-sched { font-size: 10.5px; color: var(--t0); margin-top: 4px; }
+  .autos-panel { width: min(46%, 620px); flex: none; min-height: 0; border-left: 1px solid var(--s4); background: var(--panel2); display: flex; flex-direction: column; }
+  .autos-panel[hidden] { display: none; }
+  .autos-panel-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 18px 22px 14px; border-bottom: 1px solid var(--s4); font-size: 14px; font-weight: 600; color: var(--fg); }
+  .autos-panel-head button { border: 0; background: none; color: var(--dim); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 4px; }
+  .autos-panel-head button:hover { color: var(--fg); filter: none; }
+  .autos-form { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 22px 24px; }
+  .autos-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .autos-field label { font-size: 12px; font-weight: 600; color: var(--t3); }
+  .autos-field input, .autos-field textarea, .autos-field select { width: 100%; box-sizing: border-box; border: 1px solid var(--s5); border-radius: 8px; background: var(--panel); color: var(--fg); padding: 9px 10px; font: inherit; font-size: 13px; outline: none; }
+  .autos-field textarea { resize: vertical; min-height: 112px; line-height: 1.45; }
+  .autos-field input:focus, .autos-field textarea:focus, .autos-field select:focus { border-color: var(--accent-dim); }
+  .autos-field select option { background: var(--panel); color: var(--fg); }
+  .autos-row { display: flex; gap: 12px; }
+  .autos-row .autos-field { flex: 1; }
+  .autos-row[hidden] { display: none; }
+  .autos-section-title { font-size: 13px; font-weight: 650; color: var(--fg); margin-top: 4px; }
+  .autos-section-sub { margin: -8px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--dim); }
+  .autos-form-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 10px; }
+  .autos-form-foot button { border: 1px solid var(--s5); border-radius: 8px; background: var(--panel); color: var(--t3); padding: 8px 16px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .autos-form-foot button[type="submit"] { background: var(--t5); color: var(--bg); border-color: transparent; }
+  .autos-form-foot button:hover { filter: brightness(1.06); }
+  @media (max-width: 760px) {
+    .autos-main { padding: 22px 16px 50px; }
+    .autos-recgrid { grid-template-columns: 1fr; }
+    .autos-panel { position: absolute; inset: 0; width: 100%; z-index: 4; border-left: 0; }
+  }
+
   /* ---------- live demo chrome (generated by tools/build_demo.py) ---------- */
   :root { --demo-h: 44px; }
   body.demo-mode { padding-top: var(--demo-h); }
@@ -1740,6 +1828,107 @@
     <div id="cmdmenu"></div>
   </form>
   <div id="understats" hidden></div>
+  <div id="automationPage" hidden>
+    <div class="autos-shell">
+      <section class="autos-main">
+        <div class="autos-content">
+          <div class="autos-head">
+            <div class="autos-titlewrap">
+              <button id="autosBack" class="autos-back" type="button" title="Back to chat" aria-label="Back to chat"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 3.4L5 8l4.6 4.6"/></svg></button>
+              <h2 class="autos-title">Automation tasks</h2>
+            </div>
+            <div class="autos-new">
+              <button id="autosNewBtn" class="autos-newbtn" type="button">+ New <span class="chev">&#9662;</span></button>
+              <div id="autosNewMenu" class="autos-menu" hidden>
+                <button type="button" data-autos="session"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.2h10a1.3 1.3 0 0 1 1.3 1.3v6.2A1.3 1.3 0 0 1 13 12H7.2L4.4 14v-2H3a1.3 1.3 0 0 1-1.3-1.3V4.5A1.3 1.3 0 0 1 3 3.2z"/><path d="M5.2 6.5h5.6M5.2 9h3.4"/></svg>Create in a session</button>
+                <button type="button" data-autos="manual"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 2.4l4 4L6 14H2v-4z"/><path d="M8.2 3.8l4 4"/></svg>Create manually</button>
+              </div>
+            </div>
+          </div>
+          <div class="autos-tabs" id="autosTabs">
+            <button type="button" class="autos-tab on" data-autos-filter="enabled">Enabled</button>
+            <button type="button" class="autos-tab" data-autos-filter="paused">Paused</button>
+            <button type="button" class="autos-tab" data-autos-filter="ended">Ended</button>
+            <button type="button" class="autos-tab" data-autos-filter="all">All</button>
+          </div>
+          <div class="autos-search"><input id="autosSearch" type="search" placeholder="Search automation tasks" autocomplete="off"></div>
+          <div id="autosList" class="autos-list"></div>
+          <div id="autosRecommend" class="autos-recommend" hidden></div>
+        </div>
+      </section>
+      <aside id="autosPanel" class="autos-panel" hidden>
+        <div class="autos-panel-head">
+          <span id="autosPanelTitle">Create manually</span>
+          <button id="autosPanelClose" type="button" title="Close" aria-label="Close">&#10005;</button>
+        </div>
+        <form id="autosForm" class="autos-form" autocomplete="off">
+          <div class="autos-field">
+            <label for="autosName">Automation task name</label>
+            <input id="autosName" type="text" maxlength="120" placeholder="E.g. Daily reading digest" required>
+          </div>
+          <div class="autos-field">
+            <label for="autosInstruction">Automation task instruction</label>
+            <textarea id="autosInstruction" maxlength="12000" placeholder="Describe the task and result.&#10;E.g. Summarize my reading list with source links." required></textarea>
+          </div>
+          <div class="autos-field">
+            <label for="autosSessionMode">Run in</label>
+            <select id="autosSessionMode">
+              <option value="reuse">Create a session and reuse it</option>
+              <option value="new">Create a new session each run</option>
+            </select>
+          </div>
+          <div class="autos-field">
+            <label for="autosWorkspace">Linked workspace</label>
+            <select id="autosWorkspace"></select>
+          </div>
+          <div class="autos-section-title">Run time</div>
+          <div class="autos-field">
+            <label for="autosRepeat">Repeat</label>
+            <select id="autosRepeat">
+              <option value="once">Once</option>
+              <option value="daily">Daily</option>
+              <option value="weekdays">Weekdays</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </div>
+          <div class="autos-row" id="autosDateRow">
+            <div class="autos-field">
+              <label for="autosDate">Date</label>
+              <input id="autosDate" type="date">
+            </div>
+          </div>
+          <div class="autos-row" id="autosWeekdayRow" hidden>
+            <div class="autos-field">
+              <label for="autosWeekday">Day of week</label>
+              <select id="autosWeekday">
+                <option value="0">Sunday</option>
+                <option value="1">Monday</option>
+                <option value="2">Tuesday</option>
+                <option value="3">Wednesday</option>
+                <option value="4">Thursday</option>
+                <option value="5">Friday</option>
+                <option value="6">Saturday</option>
+              </select>
+            </div>
+          </div>
+          <div class="autos-row">
+            <div class="autos-field">
+              <label for="autosTime">Time</label>
+              <input id="autosTime" type="time" required>
+            </div>
+            <div class="autos-field">
+              <label for="autosTimezone">Time zone</label>
+              <select id="autosTimezone"></select>
+            </div>
+          </div>
+          <div class="autos-form-foot">
+            <button id="autosDiscard" type="button">Discard</button>
+            <button id="autosSubmit" type="submit">Create</button>
+          </div>
+        </form>
+      </aside>
+    </div>
+  </div>
 </div>
 <aside id="right">
   <div id="rzright" class="rz" title="Drag to resize"></div>
@@ -1813,7 +2002,7 @@
   "use strict";
   window.__APPELLO_DEMO__ = true;
 
-  const VERSION = "appello-demo-1.6.3";
+  const VERSION = "appello-demo-1.7.0";
   const NOW = Date.now();
   const AGENT_DIR = "C:\\Users\\demo\\.pi\\agent";
   const WORKSPACE_PATH = "C:\\Users\\demo\\projects\\health-api";
@@ -1860,6 +2049,36 @@
 
   function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
   function uid(prefix) { return prefix + "_" + Math.random().toString(36).slice(2, 9); }
+  // Seeded scheduled automation tasks for the live demo's Automation tasks page.
+  const demoAutomations = [
+    {
+      id: "auto_demo_daily", name: "Daily brief",
+      instruction: "Review recent changes in the workspace and list what needs follow-up, with what to do first today. Keep the brief short.",
+      workspace: WORKSPACE_PATH, sessionMode: "reuse", sessionId: "automation-auto_demo_daily",
+      repeat: "weekdays", date: "", time: "09:00", weekday: 1, timezone: "America/Chicago",
+      status: "enabled", createdAt: NOW - 4 * 86400000, updatedAt: NOW - 3600000,
+      nextRunAt: NOW + 18 * 3600000, lastRunAt: NOW - 22 * 3600000,
+      lastStatus: "ok", lastError: "", lastDurationMs: 38000, runCount: 5, running: false,
+    },
+    {
+      id: "auto_demo_weekly", name: "Weekly review",
+      instruction: "Review what I did in the workspace this week and list what is still unfinished and what to do first next week; when the workspace is a code repository, look only at my commits this week and the pull requests I opened that were merged this week or are still open. Summarize here only; do not change files in the workspace.",
+      workspace: WORKSPACE_PATH, sessionMode: "reuse", sessionId: "automation-auto_demo_weekly",
+      repeat: "weekly", date: "", time: "16:00", weekday: 5, timezone: "America/Chicago",
+      status: "enabled", createdAt: NOW - 10 * 86400000, updatedAt: NOW - 7200000,
+      nextRunAt: NOW + 3 * 86400000, lastRunAt: NOW - 7 * 86400000,
+      lastStatus: "ok", lastError: "", lastDurationMs: 92000, runCount: 2, running: false,
+    },
+  ];
+  function demoNextRun(rec) {
+    if (rec.repeat === "once") {
+      const t = Date.parse((rec.date || "") + "T" + (rec.time || "09:00"));
+      return Number.isFinite(t) && t > Date.now() ? t : Date.now() + 3600000;
+    }
+    return Date.now() + 24 * 3600000;
+  }
+  function demoAutomationsPayload() { return demoAutomations.map((t) => ({ ...t })); }
+  function broadcastAutomations() { broadcast({ type: "automations_changed", automations: demoAutomationsPayload() }); }
   function broadcast(ev) {
     const data = JSON.stringify(ev);
     for (const client of [...clients]) {
@@ -2631,16 +2850,71 @@
       case "crew_clear": return respond("crew_clear", null);
       case "get_goal": return respond("get_goal", { goal: buildGoal() });
       case "get_commands": return respond("get_commands", { commands: demoCommands });
+      case "get_automations":
+        return respond("get_automations", {
+          ok: true, automations: demoAutomationsPayload(), now: Date.now(),
+          currentCwd: WORKSPACE_PATH, workspaces: [{ name: "health-api", path: WORKSPACE_PATH }],
+        });
+      case "create_automation": {
+        const name = String(rec.name || "").trim();
+        const instruction = String(rec.instruction || "").trim();
+        if (!name || !instruction) return respond("create_automation", { ok: false, error: "Name and instruction are required" }, false);
+        const task = {
+          id: uid("auto"), name, instruction, workspace: String(rec.workspace || WORKSPACE_PATH),
+          sessionMode: rec.sessionMode === "new" ? "new" : "reuse", sessionId: null,
+          repeat: String(rec.repeat || "once"), date: String(rec.date || ""), time: String(rec.time || "09:00"),
+          weekday: Number.isFinite(Number(rec.weekday)) ? Number(rec.weekday) : 5,
+          timezone: String(rec.timezone || "UTC"), status: "enabled",
+          createdAt: Date.now(), updatedAt: Date.now(), nextRunAt: demoNextRun(rec),
+          lastRunAt: null, lastStatus: "", lastError: "", lastDurationMs: 0, runCount: 0, running: false,
+        };
+        demoAutomations.push(task);
+        broadcastAutomations();
+        return respond("create_automation", { ok: true, task: { ...task }, automations: demoAutomationsPayload() });
+      }
+      case "update_automation": {
+        const task = demoAutomations.find((t) => t.id === String(rec.id || ""));
+        if (!task) return respond("update_automation", { ok: false, error: "Automation task not found" }, false);
+        for (const k of ["name", "instruction", "workspace", "sessionMode", "repeat", "date", "time", "weekday", "timezone", "status"]) {
+          if (rec[k] !== undefined) task[k] = rec[k];
+        }
+        task.weekday = Number.isFinite(Number(task.weekday)) ? Number(task.weekday) : 5;
+        task.updatedAt = Date.now();
+        task.nextRunAt = task.status === "enabled" ? demoNextRun(task) : null;
+        broadcastAutomations();
+        return respond("update_automation", { ok: true, task: { ...task }, automations: demoAutomationsPayload() });
+      }
+      case "delete_automation": {
+        const idx = demoAutomations.findIndex((t) => t.id === String(rec.id || ""));
+        if (idx < 0) return respond("delete_automation", { ok: false, error: "Automation task not found" }, false);
+        demoAutomations.splice(idx, 1);
+        broadcastAutomations();
+        return respond("delete_automation", { ok: true, automations: demoAutomationsPayload() });
+      }
+      case "run_automation": {
+        const task = demoAutomations.find((t) => t.id === String(rec.id || ""));
+        if (!task) return respond("run_automation", { ok: false, error: "Automation task not found" }, false);
+        if (task.running) return respond("run_automation", { ok: false, error: "Automation is already running" }, false);
+        task.running = true; task.lastStatus = "running"; task.lastRunAt = Date.now();
+        broadcastAutomations();
+        setTimeout(() => {
+          task.running = false; task.lastStatus = "ok"; task.lastError = "";
+          task.lastDurationMs = 1200; task.runCount = (task.runCount || 0) + 1; task.updatedAt = Date.now();
+          if (task.status === "enabled" && task.repeat === "once") { task.status = "ended"; task.nextRunAt = null; }
+          broadcastAutomations();
+        }, 1200);
+        return respond("run_automation", { ok: true, automations: demoAutomationsPayload() });
+      }
       case "get_skills": return respond("get_skills", { skills: [], roots: [], at: Date.now(), cwd: WORKSPACE_PATH });
       case "get_memory": return respond("get_memory", { files: [], searched: [], at: Date.now(), cwd: WORKSPACE_PATH });
-      case "get_changelog": return respond("get_changelog", { text: "# Changelog\n\n## 1.6.3\n\n- **macOS local Qwen4 support:** added `examples/qwen4-local/setup-qwen4-macos.sh` and `examples/qwen4-local/start-llamacpp-qwen4-macos.command`. The setup script downloads the same three GGUF files with resumable `curl`, finds or downloads a macOS `llama.cpp` build (`--brew` supported), and installs the launcher, `shim.js` and `qwen4-macos.env` into `~/.pi/agent/launchers`. The launcher detects Apple Silicon and unified memory, uses Metal (`GPULAYERS=99`) with RAM-based context/batch defaults, loads the mmproj projector for vision, starts the Ollama shim on `11434`, and falls back to CPU layers on Intel Macs. MTP speculative decoding stays off by default on macOS. The Windows installer and desktop shell remain Windows-only; macOS uses pi + pi-remote manually with these scripts.\n- **Message rendering, follow-scroll, session-scoped background jobs, tray/single-instance desktop shell and local-model vision detection** from 1.6.2 remain included.\n\n## 1.6.2\n\n- **Fixed chat and code rendering:** streaming, final and restored messages now use the same markdown renderer, so fenced code blocks always get the proper code block (header, copy/collapse, syntax colors). Tool results and user prompts are no longer rendered twice as plain assistant messages, ANSI escape garbage in code blocks is gone, and fenced blocks now accept language tags like `c++`, CRLF and unclosed fences.\n- **Fixed follow-scroll and Jump to latest:** the button now snaps to the newest message and re-arms auto-follow. Only deliberate user scrolling (mouse wheel up, scrollbar drag, touch drag toward older messages, scroll keys) pauses following; reaching the bottom or pressing the button resumes it. Streaming keeps following the latest message.\n- **Session-scoped background jobs:** job cards, the session bar count, the jobs popover and the Environment card only show background jobs started in the current chat. New Session starts clean; old jobs keep running and reappear when switching back to their chat. Clear finished only clears finished jobs for the current session.\n- **Cleaner empty chat:** the floating usage pill is hidden on the welcome screen so it no longer covers the \"What are we building?\" heading.\n- **Local model vision detection:** the local-models extension now reads Ollama `/api/show` `capabilities` (e.g. `vision`), so Qwen4 with the mmproj projector is advertised with image input on fresh installs instead of being reported as text-only.\n- **Desktop shell tray behavior:** closing the window with X now hides the app to the system tray so generation keeps running; the tray menu has Open Appello Harness and Quit Appello Harness. Quit (and the updater) still exits fully.\n- **Single-instance desktop app:** launching Appello Harness again activates/restores the existing window (including from the tray) instead of opening a second window.\n\n## 1.6.1\n\n- Fixed automatic Qwen4 launcher migration for older launchers that set LLAMACPP/MODELDIR directly; custom paths are now preserved when the adaptive launcher replaces the TUNED one.\n\n## 1.6\n\n- Adaptive Qwen4 launcher: a GPU/VRAM profile helper runs at every start, keeping the tuned 24 GB profile and stepping down CPU MoE layers, context, MTP and vision for 12 GB, 11 GB and 8 GB cards. `profile` prints the chosen settings.\n- GPU-aware setup: auto backend selection uses CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA (including Pascal), Vulkan for AMD/Intel and CPU fallback. Existing Appello Qwen4 launchers are migrated with a .bak backup.\n- Installer optional downloads now install the adaptive launcher and profile helpers.\n\n## 1.5\n\n- In-app updates: Appello Harness downloads the Windows installer from GitHub, shows progress, verifies its SHA-256 checksum, installs it silently and restarts the app and its pi bridge; saved sessions and settings are kept.\n- The setup exe supports --wait-pid and --launch-app so the updater can wait for the desktop app to exit and reopen it after installing.\n- Settings -> General explains that updates are downloaded, checksum-verified and installed by the client.\n\n## 1.4.1\n\n- Fixed reinstalls keeping stale runtime files: the installer now refreshes the extension, terminal runtime, web UI and desktop app while preserving user settings, credentials and the bridge token. This fixes `Terminal unavailable: Could not load /vendor/xterm.js` after an in-place reinstall.\n- Older running pre-1.4 pi bridges are now detected and restarted automatically when the desktop app opens, so the new terminal routes are available after an update.\n- /version now advertises terminal, host-terminal and native-browser capabilities.\n\n## 1.4\n\n- Embedded terminal and split workspace: cmd.exe, PowerShell, pi terminals, browser tabs and image tabs with xterm.js, node-pty, side-by-side panes, draggable tabs, a resizable divider and a floating browser window.\n- Native WebView2 browser tabs in the desktop app, with Back/Forward, reload, address/title sync and open-on-PC; browser/phone UI keeps a proxy fallback.\n- The desktop app opens maximized and starts the connected pi in a hidden pseudo-console; the workspace auto-opens a pi tab sharing the same session as the chat.\n- Cleaner Settings with GitHub update checks in Settings -> General, a centered usage pill with one-second hold-to-move, and updated uninstaller shortcuts.\n\n## 1.3.5\n\n- Fixed the installer crash that showed `Split-Path : Cannot bind argument to parameter 'Path' because it is null` and exited with code 1 before copying any files. The stale `$MyInvocation.MyCommand.Path` call was removed from `installer\\install.ps1`.\n- Added a live download percentage beside the installer progress bar. Optional Qwen4/llama.cpp downloads now stream percentage updates and show `0%` / progress / `100%` while they run; the setup script uses `-ReportProgress` for a direct HTTP downloader with resume support.\n- Added `-SkipSystemChanges` to `install.ps1` for safe temporary-directory testing without touching PATH, shortcuts or the Windows uninstall entry.\n- Kept the 1.3.4 Windows setup wizard, logo, optional-download picker and fixed `install.ps1` behavior.\n\n## 1.3.4\n\n- Replaced the console bootstrap with a native Windows setup wizard (WinForms, no console window). It has the Appello logo and icon, Welcome -> Options -> Optional downloads -> Progress -> Finish pages, Next/Back/Cancel buttons, a live install log, and a Launch Appello Harness checkbox.\n- The optional downloads page offers tick boxes for the Qwen4-35B-A3B GGUF files (about 38 GB), the llama.cpp Windows x64 runtime, and the tuned launcher plus Ollama shim. The chosen items run through `examples\\qwen4-local\\setup-qwen4.ps1` after the core install, and a failure leaves the core installation intact and shows the log.\n- Installer options include a custom pi-remote folder and an automatic Node.js install check. The setup manifest requests `asInvoker` and uses the bundled Appello icon/logo; the compiler stamps the file/product version.\n- `setup-qwen4.ps1` accepts `-NoProgress` so installer-driven downloads keep the log readable.\n\n## 1.3.3\n\n- The Qwen4 setup script now acquires `llama.cpp` automatically when `llama-server.exe` is missing. It selects a Windows x64 build from `ggml-org/llama.cpp` releases: CUDA 12.4 when an NVIDIA GPU is detected, Vulkan for other GPUs and CPU otherwise, extracting the matching CUDA runtime DLL archive for CUDA builds.\n- Added `-LlamaCppBackend` (`auto`, `cuda12`, `cuda13`, `vulkan`, `cpu`), `-LlamaCppTag` (pin a release such as `b13360`), `-SkipLlamaCpp` and `-ForceLlamaCpp` options. Existing `llama-server.exe` builds are reused by default.\n- Updated the main README, example README, portable README and website Local models card with the automatic llama.cpp setup and its options.\n\n## 1.3.2\n\n- Fixed the Qwen4 example packaging: `start-llamacpp-qwen4-tuned.cmd` was covered by the repository's `start-*.cmd` ignore rule, so it was missing from the v1.3.1 tag and portable archive. The launcher is now unignored for `examples/qwen4-local` and is included in the repo, npm package and portable archive.\n\n## 1.3.1\n\n- Added [`examples/qwen4-local`](examples/qwen4-local): a ready-made local setup for `OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF` with a resumable downloader for `Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`, `mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` and `mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`, the tuned `start-llamacpp-qwen4-tuned.cmd` launcher (NCMOE=8, q8_0 KV, 64K context, MTP drafts and vision) and the `shim.js` Ollama API bridge. `setup-qwen4.ps1` (or `setup-qwen4.cmd`) checks disk space, downloads with `hf` when available or resumable `curl.exe`, verifies the file sizes and installs the launcher and shim into `%USERPROFILE%\\.pi\\agent\\launchers` for **More → Local Launchers**.\n- The portable archive now includes `remote/examples/qwen4-local`; README, the portable README and the website's Local models card point to the example.\n\n## 1.3\n\n- Native **Appello Harness desktop app**: a self-contained WebView2 window that opens the pi-remote UI directly, or asks for a working folder, starts pi and waits for the bridge when it is not running. It reads the normal bridge token and sends external links to the default browser.\n- The Windows installer and portable archive now embed `desktop/AppelloHarness.exe`; Desktop and Start Menu shortcuts launch the desktop app, and the installer reports an error if the app is missing from the payload. The prebuilt single-file EXE is committed to the repository in compressed form.\n- **pi themes across the UI**: More → Theme applies any installed pi theme (system, light, dark and the crew palettes) to the whole desktop and web UI, while also switching the pi TUI theme and persisting the choice.\n- **Access modes and approval prompts**: the composer chip switches between **Read Only**, **Workspace Write** and **Full access**, with Allow/Deny prompts for commands and actions outside the current mode; the mode is saved with the session.\n- **To-dos panel** above the composer with collapse and close controls, plus collapsible sidebar workspace folders with persisted state.\n- **Local Launchers** for running custom `.cmd` and `.bat` files as background jobs.\n- The **Appello logo mark now forms the A** in the Appello wordmark in the sidebar and tools panel header.\n- Layout and polish: roomier, centered chat and tool output with aligned composer, queue, goal and To-dos bars; removed the Scoped models and Session tree entries from the More menu and slash commands; the Changelog dialog now loads the Appello Harness `CHANGELOG.md` from GitHub with a local fallback.\n- Website and docs refreshed: new screenshots for the desktop UI, updated logo and favicon, rebuilt Open Graph card, new feature sections, sanitized demo crew runs and updated README images.\n- Android WebView client attached as `AppelloHarness-1.3.apk` (debug-signed, Android 8.0+).\n\n## 1.2\n\n- Settings dialog with **Account**, **General**, **Models** and **Agent presets** tabs. The Models tab lists configured providers, supports API keys and model management, and opens the local config files.\n- Add model provider wizard: third-party providers from the pi catalog, or a **Custom model API** with provider ID, display name, OpenAI Chat Completions / OpenAI Responses / Anthropic Messages / Gemini API protocol, base URL, API key, and model definitions (context window, max output tokens, Text/Image inputs, reasoning levels).\n- Model-provider actions: add/edit providers, set or clear API keys, fetch available models from the endpoint, and delete custom providers. Provider changes refresh the live model registry without restarting pi, and `models.json`/`auth.json` preserve unrelated fields and handle UTF-8 BOMs.\n- Redesigned background jobs as the **Environment** card: workspace name/path, collapsible Background jobs count, single status-sorted list with running/success/failed icons, relative ages, and expandable command/output panels with Copy and Stop. The right tools panel and the jobs popover share the same card, and the card stays in sync with the current workspace.\n- New **`background_job`** tool so the agent can start long-running shell commands that appear in the Environment card and keep running after the turn. Agent-started jobs run with pi's configured Bash shell (including Git Bash on Windows); the UI's New background command remains available.\n- Added a `get_tools` bridge diagnostic command for active/registered tool names.\n- The Android WebView client is now attached to the v1.2 release as `AppelloHarness-1.2.apk` (debug-signed, Android 8.0+), with a SHA-256 sidecar.\n\n## 1.1\n\n- Long sessions stay responsive: the newest 60 messages render initially with a **Load earlier messages** button, repeated history broadcasts from other tabs are ignored, history rendering is batched, and embedded images lazy-load. The 4.3 MB test session dropped from 38,370 DOM nodes with a 9 s stall to about 1,100 nodes with a max 80 ms long task.\n- Conversation timeline: small ticks down the left edge of the chat mark user turns. Hovering or focusing a tick shows a preview card with the prompt and assistant reply excerpt; clicking jumps to that turn, and the active tick is highlighted.\n- Queue panel upgrades: multiple queued messages now live in one collapsible **N queued messages** panel with image thumbnails, inline edit (Enter saves, Esc cancels), delete and steer/send actions. Auto-send continues through the queue in order, and the usage pill sits above the queue instead of overlapping it.\n\n## 1.0\n\n- Web composer queue: replies sent while a turn is running are queued above the composer; steer one (↑), steer all (Ctrl/Cmd+Enter), delete one, or let them run automatically after the current turn. Resizing panels is also throttled to animation frames and GPU-heavy blur/shadow/gradient effects were removed. The usage pill now always shows the full set of counters, using zeros until a session records usage, so its layout no longer collapses in fresh sessions.\n- Rebranded to Appello Harness: new Appello logo mark, refreshed wordmark and badge, redesigned quick-tools panel, Appello Android launcher icon and APK label. Tagline is now \"Remote Harness for Pi Coding Agent\"; the brain emoji was removed from thinking blocks.\n- Dynamic local model discovery: `product/extensions/local-models.ts` registers\n  the Ollama provider with `refreshModels`; `models.json` ships empty and the\n  bridge refreshes catalogs before listing models in the web UI.\n- Sanitized portable export (`portable/export_harness.py`) with secret scanning,\n  path/username placeholders, manifest + SHA-256 sidecar, optional AES-256 zip.\n- Windows installer: PowerShell installer/uninstaller + single-file\n  `AppelloHarness-Setup-<version>.exe` with embedded payload.\n- Git repository layout (README, LICENSE, VERSION, `.gitignore`, release workflow).\n- Release workflow bootstraps a pinned pi runtime (1.8.0) and the pinned\n  extension packages (`tools/ci-bootstrap-pi.ps1`), so tags build the installer\n  on GitHub Actions. Sanitized config templates (settings, pi-crew, compactor)\n  live in `product/config/`.\n- GitHub Pages landing page in `docs/` (SEO meta tags, Open Graph card,\n  SoftwareApplication + FAQPage JSON-LD, robots.txt, sitemap.xml, llms.txt)\n  and sanitized product screenshots rendered from a demo bridge with sample data.\n- Earlier work included in 1.0: pi-remote bridge with SSE, background jobs\n  that survive reloads, crew panel with clear, Agent teamwork on/off switch,\n  auto-continue extension, 9:16 Android WebView client.\n\n## 0.1.0\n\n- Initial pi-remote bridge, web UI and Android client.\n", source: "https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md" });
+      case "get_changelog": return respond("get_changelog", { text: "# Changelog\n\n## 1.7.0\n\n- **New Automation tasks feature:** a full-page Automation tasks view in the sidebar for scheduling recurring pi agent work. It includes Enabled / Paused / Ended / All tabs, search, eight recommended templates (Daily brief, Weekly review, Issue scan, Plugin compatibility check, Topic and paper tracking, Branch and worktree cleanup, Weather and travel, Weekly workout plan), and a + New menu with Create manually and Create in a session.\n- **Manual scheduling form:** task name, instruction, Run in (reuse one dedicated session or create a new session each run), linked workspace, repeat (Once, Daily, Weekdays, Weekly), date or weekday, time and an IANA time zone.\n- **Task management:** cards show status, schedule, next/last run, workspace, session mode and instruction, with Pause/Resume, Run now, Edit and Delete. Tasks persist in `~/.pi/agent/automations.json`.\n- **Scheduler and headless execution:** pi-remote checks due tasks every 15 seconds and starts a headless child pi process in the linked workspace using a stable `--session-id` to reuse one session per task (or a fresh one for new-session tasks). One-time tasks move to Ended after running, repeating tasks reschedule, and overdue tasks run when Appello/pi starts. The interactive chat session is not switched or interrupted.\n- **Agent tool and chat creation:** the `automation_create` tool lets the agent create scheduled tasks from a conversation. Create in a session opens a new chat with a prepared prompt, and recommended templates prefill the composer.\n- **Demo, docs and site:** the live demo mock supports automation commands and seeded tasks; the website adds an automation feature section, three new screenshots, updated SEO metadata, JSON-LD feature/screenshot/FAQ entries and llms.txt; all README files document the feature. The free-text test suite and browser checks cover the new flow.\n\n## 1.6.3\n\n- **macOS local Qwen4 support:** added `examples/qwen4-local/setup-qwen4-macos.sh` and `examples/qwen4-local/start-llamacpp-qwen4-macos.command`. The setup script downloads the same three GGUF files with resumable `curl`, finds or downloads a macOS `llama.cpp` build (`--brew` supported), and installs the launcher, `shim.js` and `qwen4-macos.env` into `~/.pi/agent/launchers`. The launcher detects Apple Silicon and unified memory, uses Metal (`GPULAYERS=99`) with RAM-based context/batch defaults, loads the mmproj projector for vision, starts the Ollama shim on `11434`, and falls back to CPU layers on Intel Macs. MTP speculative decoding stays off by default on macOS. The Windows installer and desktop shell remain Windows-only; macOS uses pi + pi-remote manually with these scripts.\n- **Message rendering, follow-scroll, session-scoped background jobs, tray/single-instance desktop shell and local-model vision detection** from 1.6.2 remain included.\n\n## 1.6.2\n\n- **Fixed chat and code rendering:** streaming, final and restored messages now use the same markdown renderer, so fenced code blocks always get the proper code block (header, copy/collapse, syntax colors). Tool results and user prompts are no longer rendered twice as plain assistant messages, ANSI escape garbage in code blocks is gone, and fenced blocks now accept language tags like `c++`, CRLF and unclosed fences.\n- **Fixed follow-scroll and Jump to latest:** the button now snaps to the newest message and re-arms auto-follow. Only deliberate user scrolling (mouse wheel up, scrollbar drag, touch drag toward older messages, scroll keys) pauses following; reaching the bottom or pressing the button resumes it. Streaming keeps following the latest message.\n- **Session-scoped background jobs:** job cards, the session bar count, the jobs popover and the Environment card only show background jobs started in the current chat. New Session starts clean; old jobs keep running and reappear when switching back to their chat. Clear finished only clears finished jobs for the current session.\n- **Cleaner empty chat:** the floating usage pill is hidden on the welcome screen so it no longer covers the \"What are we building?\" heading.\n- **Local model vision detection:** the local-models extension now reads Ollama `/api/show` `capabilities` (e.g. `vision`), so Qwen4 with the mmproj projector is advertised with image input on fresh installs instead of being reported as text-only.\n- **Desktop shell tray behavior:** closing the window with X now hides the app to the system tray so generation keeps running; the tray menu has Open Appello Harness and Quit Appello Harness. Quit (and the updater) still exits fully.\n- **Single-instance desktop app:** launching Appello Harness again activates/restores the existing window (including from the tray) instead of opening a second window.\n\n## 1.6.1\n\n- Fixed automatic Qwen4 launcher migration for older launchers that set LLAMACPP/MODELDIR directly; custom paths are now preserved when the adaptive launcher replaces the TUNED one.\n\n## 1.6\n\n- Adaptive Qwen4 launcher: a GPU/VRAM profile helper runs at every start, keeping the tuned 24 GB profile and stepping down CPU MoE layers, context, MTP and vision for 12 GB, 11 GB and 8 GB cards. `profile` prints the chosen settings.\n- GPU-aware setup: auto backend selection uses CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA (including Pascal), Vulkan for AMD/Intel and CPU fallback. Existing Appello Qwen4 launchers are migrated with a .bak backup.\n- Installer optional downloads now install the adaptive launcher and profile helpers.\n\n## 1.5\n\n- In-app updates: Appello Harness downloads the Windows installer from GitHub, shows progress, verifies its SHA-256 checksum, installs it silently and restarts the app and its pi bridge; saved sessions and settings are kept.\n- The setup exe supports --wait-pid and --launch-app so the updater can wait for the desktop app to exit and reopen it after installing.\n- Settings -> General explains that updates are downloaded, checksum-verified and installed by the client.\n\n## 1.4.1\n\n- Fixed reinstalls keeping stale runtime files: the installer now refreshes the extension, terminal runtime, web UI and desktop app while preserving user settings, credentials and the bridge token. This fixes `Terminal unavailable: Could not load /vendor/xterm.js` after an in-place reinstall.\n- Older running pre-1.4 pi bridges are now detected and restarted automatically when the desktop app opens, so the new terminal routes are available after an update.\n- /version now advertises terminal, host-terminal and native-browser capabilities.\n\n## 1.4\n\n- Embedded terminal and split workspace: cmd.exe, PowerShell, pi terminals, browser tabs and image tabs with xterm.js, node-pty, side-by-side panes, draggable tabs, a resizable divider and a floating browser window.\n- Native WebView2 browser tabs in the desktop app, with Back/Forward, reload, address/title sync and open-on-PC; browser/phone UI keeps a proxy fallback.\n- The desktop app opens maximized and starts the connected pi in a hidden pseudo-console; the workspace auto-opens a pi tab sharing the same session as the chat.\n- Cleaner Settings with GitHub update checks in Settings -> General, a centered usage pill with one-second hold-to-move, and updated uninstaller shortcuts.\n\n## 1.3.5\n\n- Fixed the installer crash that showed `Split-Path : Cannot bind argument to parameter 'Path' because it is null` and exited with code 1 before copying any files. The stale `$MyInvocation.MyCommand.Path` call was removed from `installer\\install.ps1`.\n- Added a live download percentage beside the installer progress bar. Optional Qwen4/llama.cpp downloads now stream percentage updates and show `0%` / progress / `100%` while they run; the setup script uses `-ReportProgress` for a direct HTTP downloader with resume support.\n- Added `-SkipSystemChanges` to `install.ps1` for safe temporary-directory testing without touching PATH, shortcuts or the Windows uninstall entry.\n- Kept the 1.3.4 Windows setup wizard, logo, optional-download picker and fixed `install.ps1` behavior.\n\n## 1.3.4\n\n- Replaced the console bootstrap with a native Windows setup wizard (WinForms, no console window). It has the Appello logo and icon, Welcome -> Options -> Optional downloads -> Progress -> Finish pages, Next/Back/Cancel buttons, a live install log, and a Launch Appello Harness checkbox.\n- The optional downloads page offers tick boxes for the Qwen4-35B-A3B GGUF files (about 38 GB), the llama.cpp Windows x64 runtime, and the tuned launcher plus Ollama shim. The chosen items run through `examples\\qwen4-local\\setup-qwen4.ps1` after the core install, and a failure leaves the core installation intact and shows the log.\n- Installer options include a custom pi-remote folder and an automatic Node.js install check. The setup manifest requests `asInvoker` and uses the bundled Appello icon/logo; the compiler stamps the file/product version.\n- `setup-qwen4.ps1` accepts `-NoProgress` so installer-driven downloads keep the log readable.\n\n## 1.3.3\n\n- The Qwen4 setup script now acquires `llama.cpp` automatically when `llama-server.exe` is missing. It selects a Windows x64 build from `ggml-org/llama.cpp` releases: CUDA 12.4 when an NVIDIA GPU is detected, Vulkan for other GPUs and CPU otherwise, extracting the matching CUDA runtime DLL archive for CUDA builds.\n- Added `-LlamaCppBackend` (`auto`, `cuda12`, `cuda13`, `vulkan`, `cpu`), `-LlamaCppTag` (pin a release such as `b13360`), `-SkipLlamaCpp` and `-ForceLlamaCpp` options. Existing `llama-server.exe` builds are reused by default.\n- Updated the main README, example README, portable README and website Local models card with the automatic llama.cpp setup and its options.\n\n## 1.3.2\n\n- Fixed the Qwen4 example packaging: `start-llamacpp-qwen4-tuned.cmd` was covered by the repository's `start-*.cmd` ignore rule, so it was missing from the v1.3.1 tag and portable archive. The launcher is now unignored for `examples/qwen4-local` and is included in the repo, npm package and portable archive.\n\n## 1.3.1\n\n- Added [`examples/qwen4-local`](examples/qwen4-local): a ready-made local setup for `OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF` with a resumable downloader for `Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`, `mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` and `mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`, the tuned `start-llamacpp-qwen4-tuned.cmd` launcher (NCMOE=8, q8_0 KV, 64K context, MTP drafts and vision) and the `shim.js` Ollama API bridge. `setup-qwen4.ps1` (or `setup-qwen4.cmd`) checks disk space, downloads with `hf` when available or resumable `curl.exe`, verifies the file sizes and installs the launcher and shim into `%USERPROFILE%\\.pi\\agent\\launchers` for **More → Local Launchers**.\n- The portable archive now includes `remote/examples/qwen4-local`; README, the portable README and the website's Local models card point to the example.\n\n## 1.3\n\n- Native **Appello Harness desktop app**: a self-contained WebView2 window that opens the pi-remote UI directly, or asks for a working folder, starts pi and waits for the bridge when it is not running. It reads the normal bridge token and sends external links to the default browser.\n- The Windows installer and portable archive now embed `desktop/AppelloHarness.exe`; Desktop and Start Menu shortcuts launch the desktop app, and the installer reports an error if the app is missing from the payload. The prebuilt single-file EXE is committed to the repository in compressed form.\n- **pi themes across the UI**: More → Theme applies any installed pi theme (system, light, dark and the crew palettes) to the whole desktop and web UI, while also switching the pi TUI theme and persisting the choice.\n- **Access modes and approval prompts**: the composer chip switches between **Read Only**, **Workspace Write** and **Full access**, with Allow/Deny prompts for commands and actions outside the current mode; the mode is saved with the session.\n- **To-dos panel** above the composer with collapse and close controls, plus collapsible sidebar workspace folders with persisted state.\n- **Local Launchers** for running custom `.cmd` and `.bat` files as background jobs.\n- The **Appello logo mark now forms the A** in the Appello wordmark in the sidebar and tools panel header.\n- Layout and polish: roomier, centered chat and tool output with aligned composer, queue, goal and To-dos bars; removed the Scoped models and Session tree entries from the More menu and slash commands; the Changelog dialog now loads the Appello Harness `CHANGELOG.md` from GitHub with a local fallback.\n- Website and docs refreshed: new screenshots for the desktop UI, updated logo and favicon, rebuilt Open Graph card, new feature sections, sanitized demo crew runs and updated README images.\n- Android WebView client attached as `AppelloHarness-1.3.apk` (debug-signed, Android 8.0+).\n\n## 1.2\n\n- Settings dialog with **Account**, **General**, **Models** and **Agent presets** tabs. The Models tab lists configured providers, supports API keys and model management, and opens the local config files.\n- Add model provider wizard: third-party providers from the pi catalog, or a **Custom model API** with provider ID, display name, OpenAI Chat Completions / OpenAI Responses / Anthropic Messages / Gemini API protocol, base URL, API key, and model definitions (context window, max output tokens, Text/Image inputs, reasoning levels).\n- Model-provider actions: add/edit providers, set or clear API keys, fetch available models from the endpoint, and delete custom providers. Provider changes refresh the live model registry without restarting pi, and `models.json`/`auth.json` preserve unrelated fields and handle UTF-8 BOMs.\n- Redesigned background jobs as the **Environment** card: workspace name/path, collapsible Background jobs count, single status-sorted list with running/success/failed icons, relative ages, and expandable command/output panels with Copy and Stop. The right tools panel and the jobs popover share the same card, and the card stays in sync with the current workspace.\n- New **`background_job`** tool so the agent can start long-running shell commands that appear in the Environment card and keep running after the turn. Agent-started jobs run with pi's configured Bash shell (including Git Bash on Windows); the UI's New background command remains available.\n- Added a `get_tools` bridge diagnostic command for active/registered tool names.\n- The Android WebView client is now attached to the v1.2 release as `AppelloHarness-1.2.apk` (debug-signed, Android 8.0+), with a SHA-256 sidecar.\n\n## 1.1\n\n- Long sessions stay responsive: the newest 60 messages render initially with a **Load earlier messages** button, repeated history broadcasts from other tabs are ignored, history rendering is batched, and embedded images lazy-load. The 4.3 MB test session dropped from 38,370 DOM nodes with a 9 s stall to about 1,100 nodes with a max 80 ms long task.\n- Conversation timeline: small ticks down the left edge of the chat mark user turns. Hovering or focusing a tick shows a preview card with the prompt and assistant reply excerpt; clicking jumps to that turn, and the active tick is highlighted.\n- Queue panel upgrades: multiple queued messages now live in one collapsible **N queued messages** panel with image thumbnails, inline edit (Enter saves, Esc cancels), delete and steer/send actions. Auto-send continues through the queue in order, and the usage pill sits above the queue instead of overlapping it.\n\n## 1.0\n\n- Web composer queue: replies sent while a turn is running are queued above the composer; steer one (↑), steer all (Ctrl/Cmd+Enter), delete one, or let them run automatically after the current turn. Resizing panels is also throttled to animation frames and GPU-heavy blur/shadow/gradient effects were removed. The usage pill now always shows the full set of counters, using zeros until a session records usage, so its layout no longer collapses in fresh sessions.\n- Rebranded to Appello Harness: new Appello logo mark, refreshed wordmark and badge, redesigned quick-tools panel, Appello Android launcher icon and APK label. Tagline is now \"Remote Harness for Pi Coding Agent\"; the brain emoji was removed from thinking blocks.\n- Dynamic local model discovery: `product/extensions/local-models.ts` registers\n  the Ollama provider with `refreshModels`; `models.json` ships empty and the\n  bridge refreshes catalogs before listing models in the web UI.\n- Sanitized portable export (`portable/export_harness.py`) with secret scanning,\n  path/username placeholders, manifest + SHA-256 sidecar, optional AES-256 zip.\n- Windows installer: PowerShell installer/uninstaller + single-file\n  `AppelloHarness-Setup-<version>.exe` with embedded payload.\n- Git repository layout (README, LICENSE, VERSION, `.gitignore`, release workflow).\n- Release workflow bootstraps a pinned pi runtime (1.8.0) and the pinned\n  extension packages (`tools/ci-bootstrap-pi.ps1`), so tags build the installer\n  on GitHub Actions. Sanitized config templates (settings, pi-crew, compactor)\n  live in `product/config/`.\n- GitHub Pages landing page in `docs/` (SEO meta tags, Open Graph card,\n  SoftwareApplication + FAQPage JSON-LD, robots.txt, sitemap.xml, llms.txt)\n  and sanitized product screenshots rendered from a demo bridge with sample data.\n- Earlier work included in 1.0: pi-remote bridge with SSE, background jobs\n  that survive reloads, crew panel with clear, Agent teamwork on/off switch,\n  auto-continue extension, 9:16 Android WebView client.\n\n## 0.1.0\n\n- Initial pi-remote bridge, web UI and Android client.\n", source: "https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md" });
       case "get_theme": return respond("get_theme", demoTheme());
       case "get_themes": return respond("get_themes", { themes: DEMO_THEMES, current: demoTheme() });
       case "get_scoped_models": return respond("get_scoped_models", { scoped: [] });
       case "get_tree": return respond("get_tree", { entries: [] });
       case "get_settings": return respond("get_settings", { settings: settingsObject() });
       case "get_settings_state": return respond("get_settings_state", settingsSnapshot());
-      case "get_tools": return respond("get_tools", { active: ["bash", "read", "write", "edit", "background_job", "goal_complete"], all: ["bash", "read", "write", "edit", "background_job", "goal_complete"] });
+      case "get_tools": return respond("get_tools", { active: ["bash", "read", "write", "edit", "background_job", "goal_complete", "automation_create"], all: ["bash", "read", "write", "edit", "background_job", "goal_complete", "automation_create"] });
       case "get_available_models": return respond("get_available_models", { models: availableModels() });
       case "get_available_thinking_levels": return respond("get_available_thinking_levels", { levels: ["off", "minimal", "low", "medium", "high", "xhigh"] });
       case "get_session_stats": return respond("get_session_stats", { stats: { contextTokens: state.usage.contextTokens, contextWindow: state.usage.contextWindow } });
@@ -3476,6 +3750,12 @@ function handleEvent(ev) {
     case "pi_exit": setStreaming(false); statusEl.textContent = " \u2014 pi exited"; break;
     case "teamwork": teamworkOn = !!ev.enabled; break;
     case "teamwork_error": toast("Agent teamwork: " + (ev.message || "failed")); break;
+    case "automations_changed": {
+      if (Array.isArray(ev.automations)) automationTasks = ev.automations;
+      renderAutomations();
+      fetchSessions();
+      break;
+    }
     case "session_switched": {
       // The drawer (or a new-session tap) moved pi to another session:
       // rebuild the chat from scratch once the new ctx is bound.
@@ -3485,6 +3765,7 @@ function handleEvent(ev) {
       clearQueued();
       statusEl.textContent = "";
       setTimeout(requestHistory, 250);
+      if (pendingAutomationPrompt != null) setTimeout(applyPendingAutomationPrompt, 300);
       askCmd("get_todos").then((d) => {
         if (d && Array.isArray(d.todos)) applyTodos(d.todos);
       }).catch(() => {});
@@ -6475,7 +6756,7 @@ function paintDrawer(filter) {
       });
     };
     row.append(nm, tm, del);
-    row.onclick = () => { cmd({ type: "switch_session", file: s.file }); closeDrawer(); };
+    row.onclick = () => { closeAutomationPage(); cmd({ type: "switch_session", file: s.file }); closeDrawer(); };
     return row;
   };
 
@@ -6535,7 +6816,7 @@ function paintDrawer(filter) {
   invalidateJobSurfaces();
   renderJobSurfaces();
 }
-$("dnewsess").onclick = () => { cmd({ type: "new_session" }); closeDrawer(); };
+$("dnewsess").onclick = () => { closeAutomationPage(); cmd({ type: "new_session" }); closeDrawer(); };
 $("dsearchbtn").onclick = () => {
   const i = $("dfilter");
   i.hidden = !i.hidden;
@@ -6755,15 +7036,406 @@ function pluginsDialog() {
     });
   });
 }
-function automationDialog() {
-  askCmd("get_commands").then((d) => openDialog((card) => {
-    dlgHeader(card, "Automations");
-    const list = dlgList(card);
-    const auto = (d?.commands || []).filter((c) => c.source === "extension");
-    for (const c of auto) dlgOpt(list, c.name, c.description || "", null);
-    if (!auto.length) dlgOpt(list, "(none \u2014 extension commands appear here)", "", null);
-  }));
+// ---------- Automation tasks page ----------
+let automationTasks = [];
+let automationWorkspaces = [];
+let automationFilter = "enabled";
+let automationSearch = "";
+let automationEditingId = null;
+let automationCwd = "";
+let pendingAutomationPrompt = null;
+
+const AUTOMATION_TEMPLATES = [
+  { name: "Daily brief", desc: "Recent changes in the workspace and what needs follow-up, with what to do first today.", instruction: "review recent changes in the workspace and list what needs follow-up, with what to do first today. Keep the brief short.", repeat: "weekdays", weekday: 1, time: "09:00" },
+  { name: "Weekly review", desc: "Your work in the workspace this week, with loose ends and what to do first next week.", instruction: "review what I did in the workspace this week and list what is still unfinished and what to do first next week; when the workspace is a code repository, look only at my commits this week and the pull requests I opened that were merged this week or are still open. Summarize here only; do not change files in the workspace.", repeat: "weekly", weekday: 5, time: "16:00" },
+  { name: "Issue scan", desc: "Sort new issues into bugs, requests, and questions, and flag duplicates and ones that need a reply.", instruction: "scan new issues, sort them into bugs, requests and questions, flag duplicates, and highlight the ones that need a reply.", repeat: "weekdays", weekday: 1, time: "10:00" },
+  { name: "Plugin compatibility check", desc: "When a new pi/Appello version ships, check whether installed extensions need changes.", instruction: "check whether the installed pi extensions are compatible with the latest pi/Appello version and list any that need updates or changes.", repeat: "daily", weekday: 1, time: "10:00" },
+  { name: "Topic and paper tracking", desc: "Search for news and new arXiv papers on chosen topics and list the key points.", instruction: "search for news and new arXiv papers about the workspace's main topics and list the most important points with sources.", repeat: "daily", weekday: 1, time: "09:00" },
+  { name: "Branch and worktree cleanup", desc: "List local branches and worktrees whose pull requests merged or closed, and delete them after confirmation.", instruction: "list local git branches and worktrees whose pull requests were merged or closed, and suggest which ones can be deleted after I confirm.", repeat: "weekly", weekday: 5, time: "17:00" },
+  { name: "Weather and travel", desc: "Weather for today and the next three days, with a note when an umbrella or warmer clothes are needed.", instruction: "get the weather for today and the next three days for my location, with a note when an umbrella or warmer clothes are needed.", repeat: "daily", weekday: 1, time: "07:30" },
+  { name: "Weekly workout plan", desc: "Plan next week's workouts around your goals and training days.", instruction: "plan next week's workouts around my goals and training days and summarize the plan.", repeat: "weekly", weekday: 0, time: "20:00" },
+];
+const AUTOMATION_ICONS = [
+  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.4 5.2h11.2v8.4H2.4z"/><path d="M5 2.6v4M11 2.6v4M2.4 8.4h11.2"/></svg>',
+  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.8"/><path d="M8 4.6V8l2.5 1.5"/></svg>',
+  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.8"/><path d="M8 5.2v3.2M8 10.9v.1"/></svg>',
+  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2l1.8 3.7 4.1.6-3 2.9.7 4.1L8 11.6 4.4 13.5 5.1 9.4 2.1 6.5l4.1-.6z"/></svg>',
+  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3.4h10v9.2H3z"/><path d="M5.2 6h5.6M5.2 8.4h5.6M5.2 10.6h3.4"/></svg>',
+  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.4" cy="4.6" r="1.8"/><circle cx="11.6" cy="11.4" r="1.8"/><path d="M4.4 6.4v5M11.6 9.6v-5M4.4 11.4h5.4"/></svg>',
+  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.8"/><path d="M8 3.8v4.4l2.6 1.7"/></svg>',
+  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M5.6 3.2v6.2a2.2 2.2 0 1 0 1.5 2.1V5.6h3.3V3.2z"/></svg>',
+];
+const AUTOMATION_EMPTY_ICON = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="18" width="28" height="32" rx="4"/><path d="M20 18v-4M36 18v-4M19 27h18M19 33h14"/><circle cx="44" cy="43" r="9" fill="var(--panel)"/><path d="M44 38.6V43l3 1.8"/></svg>';
+
+function autosLocalTimezone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; }
 }
+function autosWeekdayName(n) {
+  return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][Number(n) || 0] || "Friday";
+}
+function autosBaseName(p) {
+  return String(p || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop() || String(p || "");
+}
+function autosDateString(d) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+function autosScheduleText(t) {
+  const when = t.time || "09:00";
+  if (t.repeat === "once") return (t.date || "Once") + " at " + when;
+  if (t.repeat === "daily") return "Daily at " + when;
+  if (t.repeat === "weekdays") return "Weekdays at " + when;
+  if (t.repeat === "weekly") return "Every " + autosWeekdayName(t.weekday) + " at " + when;
+  return when;
+}
+function autosTemplateSchedule(t) {
+  const when = t.time || "09:00";
+  if (t.repeat === "daily") return "Daily at " + when;
+  if (t.repeat === "weekdays") return "Weekdays at " + when;
+  if (t.repeat === "weekly") return "Every " + autosWeekdayName(t.weekday) + " at " + when;
+  return when;
+}
+function autosFormatTime(ms) {
+  if (!ms) return "";
+  try { return new Date(ms).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); }
+  catch { return new Date(ms).toLocaleString(); }
+}
+function autosTemplatePrompt(t) {
+  const when = t.repeat === "weekdays"
+    ? "every weekday at " + t.time
+    : t.repeat === "weekly"
+      ? "every " + autosWeekdayName(t.weekday) + " at " + t.time
+      : t.repeat === "daily"
+        ? "every day at " + t.time
+        : "on " + (t.date || "") + " at " + t.time;
+  return 'Create an automation task named "' + t.name + '": ' + when + ", " + t.instruction +
+    " Use the automation_create tool with time zone " + autosLocalTimezone() + ".";
+}
+function autosCurrentCwd() {
+  const cur = (drawerData.sessions || []).find((s) => s.current);
+  return (cur && cur.cwd) || automationCwd || "";
+}
+function autosWorkspaceOptions(selected) {
+  const list = [], seen = new Set();
+  const add = (name, path) => {
+    if (!path) return;
+    const key = String(path).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    list.push({ name: name || autosBaseName(path), path });
+  };
+  for (const w of automationWorkspaces || []) add(w.name, w.path);
+  for (const w of drawerData.workspaces || []) add(w.name, w.path);
+  add("", autosCurrentCwd());
+  if (selected) add("", selected);
+  return list;
+}
+function populateAutomationWorkspaces(selected) {
+  const sel = $("autosWorkspace");
+  const prev = selected || sel.value;
+  sel.innerHTML = "";
+  const list = autosWorkspaceOptions(prev);
+  for (const w of list) {
+    const o = document.createElement("option");
+    o.value = w.path;
+    o.textContent = w.name;
+    o.title = w.path;
+    sel.appendChild(o);
+  }
+  if (prev) sel.value = prev;
+  if (!sel.value && list.length) sel.value = list[0].path;
+}
+function populateAutomationTimezones(selected) {
+  const sel = $("autosTimezone");
+  const local = autosLocalTimezone();
+  let zones = [];
+  try { if (typeof Intl.supportedValuesOf === "function") zones = Intl.supportedValuesOf("timeZone"); } catch { /* ignore */ }
+  if (!Array.isArray(zones) || !zones.length) {
+    zones = ["UTC", "America/Chicago", "America/New_York", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Asia/Tokyo", "Australia/Sydney"];
+  }
+  if (zones.indexOf(local) < 0) zones = [local].concat(zones);
+  const want = selected || local;
+  if (zones.indexOf(want) < 0) zones = [want].concat(zones);
+  sel.innerHTML = "";
+  for (const z of zones) {
+    const o = document.createElement("option");
+    o.value = z;
+    o.textContent = z === local ? z + " (local)" : z;
+    sel.appendChild(o);
+  }
+  sel.value = want;
+}
+function syncAutomationScheduleFields() {
+  const repeat = $("autosRepeat").value;
+  $("autosDateRow").hidden = repeat !== "once";
+  $("autosWeekdayRow").hidden = repeat !== "weekly";
+}
+function renderAutomationRecommendations(filteredCount) {
+  const rec = $("autosRecommend");
+  if (automationFilter !== "enabled" || filteredCount > 0) {
+    rec.hidden = true;
+    rec.innerHTML = "";
+    return;
+  }
+  rec.hidden = false;
+  rec.innerHTML = "";
+  const h = document.createElement("h4");
+  h.textContent = "Recommended";
+  rec.appendChild(h);
+  const grid = document.createElement("div");
+  grid.className = "autos-recgrid";
+  AUTOMATION_TEMPLATES.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "autos-rec";
+    b.innerHTML = '<span class="autos-recicon">' + AUTOMATION_ICONS[i % AUTOMATION_ICONS.length] + "</span>" +
+      '<span class="autos-rectext"><h5>' + esc(t.name) + "</h5><p>" + esc(t.desc) + '</p><div class="autos-sched">' + esc(autosTemplateSchedule(t)) + "</div></span>";
+    b.onclick = () => automationPrefillComposer(autosTemplatePrompt(t));
+    grid.appendChild(b);
+  });
+  rec.appendChild(grid);
+}
+function renderAutomations() {
+  const page = $("automationPage");
+  if (!page || page.hidden) return;
+  document.querySelectorAll("#autosTabs .autos-tab").forEach((b) => b.classList.toggle("on", b.dataset.autosFilter === automationFilter));
+  const q = automationSearch.trim().toLowerCase();
+  const filtered = automationTasks.filter((t) => {
+    const statusOk = automationFilter === "all" || t.status === automationFilter;
+    if (!statusOk) return false;
+    if (!q) return true;
+    const hay = [t.name, t.instruction, autosScheduleText(t), t.workspace || ""].join(" ").toLowerCase();
+    return hay.indexOf(q) >= 0;
+  }).slice().sort((a, b) => {
+    if (!!b.running !== !!a.running) return b.running ? 1 : -1;
+    const an = a.nextRunAt || Number.MAX_SAFE_INTEGER, bn = b.nextRunAt || Number.MAX_SAFE_INTEGER;
+    return an - bn || (b.updatedAt || 0) - (a.updatedAt || 0);
+  });
+  const list = $("autosList");
+  list.innerHTML = "";
+  if (!filtered.length) {
+    const empty = document.createElement("div");
+    empty.className = "autos-empty";
+    const msg = automationFilter === "enabled" ? "No active automation tasks"
+      : automationFilter === "paused" ? "No paused automation tasks"
+        : automationFilter === "ended" ? "No ended automation tasks"
+          : "No automation tasks yet";
+    empty.innerHTML = AUTOMATION_EMPTY_ICON + "<p>" + msg + '</p><button type="button" id="autosEmptyNew">New automation task</button>';
+    empty.querySelector("#autosEmptyNew").onclick = () => openAutomationPanel(null);
+    list.appendChild(empty);
+  } else {
+    const wsName = (path) => {
+      const w = (autosWorkspaceOptions("")).find((x) => x.path === path)
+        || (drawerData.workspaces || []).find((x) => x.path === path);
+      return (w && w.name) || autosBaseName(path);
+    };
+    for (const t of filtered) {
+      const card = document.createElement("div");
+      card.className = "autos-card";
+      const statusKey = t.running ? "running" : t.status;
+      const statusLabel = t.running ? "Running" : t.status === "enabled" ? "Enabled" : t.status === "paused" ? "Paused" : "Ended";
+      let meta = esc(autosScheduleText(t)) + " \u00b7 " + esc(t.timezone || "UTC");
+      if (t.status === "enabled" && t.nextRunAt) meta += " \u00b7 Next: " + esc(autosFormatTime(t.nextRunAt));
+      const lastBits = [];
+      if (t.lastRunAt) lastBits.push("Last run: " + autosFormatTime(t.lastRunAt));
+      if (t.lastStatus === "ok") lastBits.push("OK");
+      else if (t.lastStatus === "error") lastBits.push("Failed" + (t.lastError ? ": " + t.lastError.split("\n")[0].slice(0, 120) : ""));
+      else if (t.lastStatus === "running") lastBits.push("Running\u2026");
+      card.innerHTML =
+        '<div class="autos-card-top"><h3>' + esc(t.name) + '</h3><span class="autos-badge ' + statusKey + '">' + statusLabel + "</span></div>" +
+        '<div class="autos-meta">' + meta + "</div>" +
+        '<div class="autos-meta">Workspace: ' + esc(wsName(t.workspace)) + " \u00b7 " + esc(t.sessionMode === "new" ? "New session each run" : "Reuses one session") + "</div>" +
+        (lastBits.length ? '<div class="autos-meta">' + esc(lastBits.join(" \u00b7 ")) + "</div>" : "") +
+        '<div class="autos-instr">' + esc(t.instruction) + "</div>";
+      const actions = document.createElement("div");
+      actions.className = "autos-actions";
+      const addBtn = (label, cls, fn) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        if (cls) b.className = cls;
+        b.textContent = label;
+        b.onclick = fn;
+        actions.appendChild(b);
+      };
+      if (t.status === "enabled") addBtn("Pause", "", () => automationUpdateStatus(t, "paused"));
+      else if (t.status === "paused") addBtn("Resume", "", () => automationUpdateStatus(t, "enabled"));
+      if (t.status !== "ended" && !t.running) addBtn("Run now", "", () => automationRunNow(t));
+      addBtn("Edit", "", () => openAutomationPanel(t));
+      addBtn("Delete", "danger", () => {
+        confirmDialog('Delete automation "' + t.name + '"?', (yes) => { if (yes) automationDelete(t); });
+      });
+      card.appendChild(actions);
+      list.appendChild(card);
+    }
+  }
+  renderAutomationRecommendations(filtered.length);
+}
+async function loadAutomations() {
+  const d = await askCmdRec({ type: "get_automations" }, 8000);
+  if (!d) return;
+  if (Array.isArray(d.automations)) automationTasks = d.automations;
+  if (Array.isArray(d.workspaces)) automationWorkspaces = d.workspaces;
+  if (d.currentCwd) automationCwd = d.currentCwd;
+  renderAutomations();
+}
+async function automationUpdateStatus(t, status) {
+  const d = await askCmdRec({ type: "update_automation", id: t.id, status }, 15000);
+  if (!d || !d.ok) { toast((d && d.error) || "Could not update automation task"); return; }
+  if (Array.isArray(d.automations)) automationTasks = d.automations;
+  renderAutomations();
+  toast(status === "paused" ? "Automation paused" : "Automation enabled");
+}
+async function automationRunNow(t) {
+  const d = await askCmdRec({ type: "run_automation", id: t.id }, 15000);
+  if (!d || !d.ok) { toast((d && d.error) || "Could not start automation"); return; }
+  if (Array.isArray(d.automations)) automationTasks = d.automations;
+  renderAutomations();
+  toast("Automation started");
+}
+async function automationDelete(t) {
+  const d = await askCmdRec({ type: "delete_automation", id: t.id }, 15000);
+  if (!d || !d.ok) { toast((d && d.error) || "Could not delete automation task"); return; }
+  if (Array.isArray(d.automations)) automationTasks = d.automations;
+  renderAutomations();
+  toast("Automation deleted");
+}
+function closeAutomationPanel() {
+  $("autosPanel").hidden = true;
+  automationEditingId = null;
+}
+function openAutomationPanel(task) {
+  automationEditingId = task ? task.id : null;
+  $("autosPanelTitle").textContent = task ? "Edit automation task" : "Create manually";
+  $("autosSubmit").textContent = task ? "Save" : "Create";
+  $("autosName").value = task ? task.name || "" : "";
+  $("autosInstruction").value = task ? task.instruction || "" : "";
+  $("autosSessionMode").value = task && task.sessionMode === "new" ? "new" : "reuse";
+  const ws = task ? task.workspace || "" : autosCurrentCwd();
+  populateAutomationWorkspaces(ws || undefined);
+  $("autosRepeat").value = task ? task.repeat || "once" : "once";
+  $("autosDate").value = task && task.date ? task.date : autosDateString(new Date());
+  $("autosWeekday").value = String(task && Number.isFinite(Number(task.weekday)) ? task.weekday : 5);
+  $("autosTime").value = task && task.time ? task.time : "12:00";
+  populateAutomationTimezones(task ? task.timezone || "" : autosLocalTimezone());
+  syncAutomationScheduleFields();
+  $("autosPanel").hidden = false;
+  setTimeout(() => { try { $("autosName").focus(); } catch { /* ignore */ } }, 30);
+}
+function closeAutomationPage() {
+  const page = $("automationPage");
+  if (page) page.hidden = true;
+  document.body.classList.remove("automation-open");
+  const menu = $("autosNewMenu");
+  if (menu) menu.hidden = true;
+  closeAutomationPanel();
+}
+function openAutomationPage() {
+  closeDialog();
+  closeMenuPop();
+  if (typeof closeAllPopovers === "function") closeAllPopovers();
+  closeDrawer();
+  const page = $("automationPage");
+  if (!page) return;
+  page.hidden = false;
+  document.body.classList.add("automation-open");
+  $("autosPanel").hidden = true;
+  $("autosNewMenu").hidden = true;
+  automationEditingId = null;
+  renderAutomations();
+  fetchSessions();
+  loadAutomations();
+}
+function applyPendingAutomationPrompt() {
+  if (pendingAutomationPrompt == null) return;
+  const text = pendingAutomationPrompt;
+  pendingAutomationPrompt = null;
+  try {
+    setInputText(text);
+    if (typeof onInputChange === "function") onInputChange();
+    input.focus();
+  } catch { /* ignore */ }
+}
+function automationPrefillComposer(text) {
+  pendingAutomationPrompt = text;
+  closeAutomationPage();
+  closeDialog();
+  try { cmd({ type: "new_session" }); } catch { /* ignore */ }
+  // session_switched applies it as soon as the new session is bound; this is
+  // only a fallback if the bridge does not emit that event.
+  setTimeout(applyPendingAutomationPrompt, 3000);
+}
+function automationDialog() { openAutomationPage(); }
+
+$("autosBack").onclick = closeAutomationPage;
+$("autosPanelClose").onclick = closeAutomationPanel;
+$("autosDiscard").onclick = closeAutomationPanel;
+$("autosNewBtn").onclick = (e) => {
+  e.stopPropagation();
+  const m = $("autosNewMenu");
+  m.hidden = !m.hidden;
+};
+$("autosNewMenu").addEventListener("click", (e) => {
+  const b = e.target && e.target.closest ? e.target.closest("button[data-autos]") : null;
+  if (!b) return;
+  $("autosNewMenu").hidden = true;
+  if (b.dataset.autos === "manual") openAutomationPanel(null);
+  else if (b.dataset.autos === "session") {
+    automationPrefillComposer("Create an automation task for me in this workspace. Ask me for the name, instruction and schedule if I haven't specified them, then use the automation_create tool.");
+  }
+});
+$("autosTabs").addEventListener("click", (e) => {
+  const b = e.target && e.target.closest ? e.target.closest("button[data-autos-filter]") : null;
+  if (!b) return;
+  automationFilter = b.dataset.autosFilter || "enabled";
+  renderAutomations();
+});
+$("autosSearch").addEventListener("input", () => {
+  automationSearch = $("autosSearch").value || "";
+  renderAutomations();
+});
+$("autosRepeat").addEventListener("change", syncAutomationScheduleFields);
+$("autosForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const id = automationEditingId;
+  const payload = {
+    name: $("autosName").value.trim(),
+    instruction: $("autosInstruction").value.trim(),
+    sessionMode: $("autosSessionMode").value,
+    workspace: $("autosWorkspace").value,
+    repeat: $("autosRepeat").value,
+    time: $("autosTime").value,
+    weekday: Number($("autosWeekday").value),
+    timezone: $("autosTimezone").value,
+  };
+  if (payload.repeat === "once") payload.date = $("autosDate").value;
+  if (id) payload.id = id;
+  const btn = $("autosSubmit");
+  btn.disabled = true;
+  try {
+    const req = Object.assign({ type: id ? "update_automation" : "create_automation" }, payload);
+    const d = await askCmdRec(req, 15000);
+    if (!d || !d.ok) { toast((d && d.error) || "Could not save automation task"); return; }
+    if (Array.isArray(d.automations)) automationTasks = d.automations;
+    closeAutomationPanel();
+    renderAutomations();
+    toast(id ? "Automation task updated" : "Automation task created");
+  } finally {
+    btn.disabled = false;
+  }
+};
+document.addEventListener("mousedown", (e) => {
+  const menu = $("autosNewMenu");
+  if (!menu || menu.hidden) return;
+  if (menu.contains(e.target) || $("autosNewBtn").contains(e.target)) return;
+  menu.hidden = true;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const page = $("automationPage");
+  if (!page || page.hidden) return;
+  if (!$("autosPanel").hidden) { e.preventDefault(); closeAutomationPanel(); }
+  else { e.preventDefault(); closeAutomationPage(); }
+});
 function moreDialog(anchor) {
   if (!anchor) return;
   openMenuPop(anchor);
@@ -9571,6 +10243,7 @@ es.onopen = () => {
   // reload shows what is still running (and can still be cancelled), and drop
   // anything the bridge no longer has.
   askCmd("job_list").then((d) => syncJobs((d && d.jobs) || [])).catch(() => {});
+  if ($("automationPage") && !$("automationPage").hidden) loadAutomations();
   refreshCrew();
   // The goal also lives in the bridge (it drives the auto-continue loop).
   askCmd("get_goal").then((d) => {

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Appello Harness — Desktop, Web &amp; Phone UI for the Pi Coding Agent</title>
-<meta name="description" content="Desktop, web &amp; phone UI for the pi coding agent: embedded terminal, split workspace, native browser, live Ollama models, teamwork and a Windows installer.">
-<meta name="keywords" content="Appello Harness, pi-remote, pi coding agent, pi web UI, pi remote, remote coding agent, embedded terminal, split workspace, native browser, xterm.js, WebView2, Ollama, local LLM, local coding agent, offline coding agent, multi-agent coding, agent teamwork, pi-crew, pi-dev-team, agent orchestration, background jobs, goal loop, auto-continue, Windows installer, portable AI agent, self-hosted AI agent, open source coding agent">
+<title>Appello Harness — Desktop, Web &amp; Phone UI with Scheduled Automations for Pi</title>
+<meta name="description" content="Desktop, web &amp; phone UI for the pi coding agent with scheduled automation tasks, embedded terminal, split workspace, native browser, live Ollama models, teamwork and a Windows installer.">
+<meta name="keywords" content="Appello Harness, pi-remote, pi coding agent, pi web UI, pi remote, remote coding agent, embedded terminal, split workspace, native browser, xterm.js, WebView2, Ollama, local LLM, local coding agent, offline coding agent, multi-agent coding, agent teamwork, pi-crew, pi-dev-team, agent orchestration, automation tasks, scheduled coding tasks, recurring AI tasks, background jobs, goal loop, auto-continue, Windows installer, portable AI agent, self-hosted AI agent, open source coding agent">
 <meta name="author" content="Darktenebr01">
 <meta name="application-name" content="Appello Harness">
 <link rel="canonical" href="https://darktenebr01.github.io/appello-harness/">
@@ -16,20 +16,20 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Appello Harness">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Appello Harness — Desktop, Web &amp; Phone UI for the Pi Coding Agent">
-<meta property="og:description" content="A self-hosted desktop, web and phone UI for the pi coding agent with an embedded terminal, split workspace, native browser, live Ollama models, agent teamwork and a one-file Windows installer.">
+<meta property="og:title" content="Appello Harness — Desktop, Web &amp; Phone UI with Scheduled Automations for Pi">
+<meta property="og:description" content="A self-hosted desktop, web and phone UI for the pi coding agent with scheduled automation tasks, an embedded terminal, split workspace, native browser, live Ollama models, agent teamwork and a one-file Windows installer.">
 <meta property="og:url" content="https://darktenebr01.github.io/appello-harness/">
 <meta property="og:image" content="https://darktenebr01.github.io/appello-harness/og.png">
 <meta property="og:image:secure_url" content="https://darktenebr01.github.io/appello-harness/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Appello Harness desktop UI with a coding chat, split workspace with terminal and browser tabs, background jobs, and the local Ollama model selector">
+<meta property="og:image:alt" content="Appello Harness desktop UI with the Automation tasks page, a coding chat with background jobs, workspace tools and the local Ollama model selector">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Appello Harness — Desktop, Web &amp; Phone UI for the Pi Coding Agent">
-<meta name="twitter:description" content="Self-hosted desktop, web and phone UI for pi: embedded terminal, split workspace, native browser, live Ollama models, agent teamwork, background jobs and a Windows installer.">
+<meta name="twitter:title" content="Appello Harness — Desktop, Web &amp; Phone UI with Scheduled Automations for Pi">
+<meta name="twitter:description" content="Self-hosted desktop, web and phone UI for pi: scheduled automation tasks, embedded terminal, split workspace, native browser, live Ollama models, agent teamwork, background jobs and a Windows installer.">
 <meta name="twitter:image" content="https://darktenebr01.github.io/appello-harness/og.png">
-<meta name="twitter:image:alt" content="Appello Harness desktop UI with a coding chat, split workspace with terminal and browser tabs, background jobs, and the local Ollama model selector">
+<meta name="twitter:image:alt" content="Appello Harness desktop UI with the Automation tasks page, a coding chat with background jobs, workspace tools and the local Ollama model selector">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
   :root {
@@ -154,6 +154,7 @@
     <a class="brand" href="./" aria-label="Appello Harness home"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="apSunset" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8a6bf5"/><stop offset="1" stop-color="#ff8f6e"/></linearGradient></defs><rect x="0.5" y="0.5" width="31" height="31" rx="9.5" fill="#26262c"/><path d="M9.9 22.9 15.2 9.9a.85.85 0 0 1 1.6 0l5.3 13" fill="none" stroke="url(#apSunset)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.7 18.2h6.6" fill="none" stroke="url(#apSunset)" stroke-width="2.6" stroke-linecap="round"/><circle cx="23.1" cy="9.5" r="2.05" fill="#86a4ff"/></svg>Appello Harness</a>
     <nav aria-label="Primary">
       <a href="#features">Features</a>
+      <a href="#automation">Automation</a>
       <a href="demo.html">Live demo</a>
       <a href="#screens">Screens</a>
       <a href="#how">How it works</a>
@@ -172,7 +173,7 @@
     <div>
       <p class="eyebrow">Remote Harness for Pi Coding Agent</p>
       <h1 id="hero-title">Appello Harness <span class="sub">Desktop, web and phone UI for your pi agent</span></h1>
-      <p class="lead">Run long coding tasks from the native Windows desktop app or any browser on your network. Appello Harness bundles the pi coding agent with the pi-remote bridge, an embedded terminal and split workspace, native browser tabs, live Ollama model discovery, pi themes, access modes, multi-agent teamwork, background jobs and a one-step Windows installer.</p>
+      <p class="lead">Run long coding tasks from the native Windows desktop app or any browser on your network. Appello Harness bundles the pi coding agent with the pi-remote bridge, an embedded terminal and split workspace, native browser tabs, live Ollama model discovery, scheduled automation tasks, pi themes, access modes, multi-agent teamwork, background jobs and a one-step Windows installer.</p>
       <div class="cta">
         <a class="btn primary" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Download for Windows</a>
         <a class="btn" href="demo.html">Try the live demo</a>
@@ -181,6 +182,7 @@
       <ul class="chips" aria-label="Highlights">
         <li>Free and open source (MIT)</li>
         <li>Windows 10 / 11</li>
+        <li>Scheduled automation tasks</li>
         <li>pi 1.8.0 runtime bundled</li>
         <li>Desktop app + web UI + Android client</li>
         <li>Embedded terminal + native browser</li>
@@ -199,6 +201,11 @@
     <h2 id="features-title">Everything a long pi session needs, on desktop and in the browser</h2>
     <p class="section-lead">The bridge extension drives the same pi session that runs in your terminal. Prompts typed in the desktop app or web UI appear in the TUI, and tool calls, thinking, token usage and background jobs stream back over Server-Sent Events.</p>
     <div class="grid">
+      <article class="card">
+        <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M8 14h3M8 18h8"/></svg></div>
+        <h3>Scheduled automation tasks</h3>
+        <p>Schedule prompts to run on their own with Once, Daily, Weekdays or Weekly repeats in any linked workspace. Tabs for Enabled, Paused, Ended and All, search, eight ready templates, Create manually or Create in a session, and Pause/Resume, Run now, Edit and Delete actions. Tasks persist in <code>~/.pi/agent/automations.json</code> and run in isolated headless pi sessions so your open chat is never interrupted; the agent can create tasks too with the <code>automation_create</code> tool.</p>
+      </article>
       <article class="card">
         <div class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
         <h3>Web and phone bridge</h3>
@@ -257,6 +264,27 @@
     </div>
   </section>
 
+  <section id="automation" class="wrap" aria-labelledby="automation-title">
+    <p class="eyebrow">Scheduled automation</p>
+    <h2 id="automation-title">Automation tasks for work that should happen without you</h2>
+    <p class="section-lead">Open <b>Automations</b> from the sidebar to schedule recurring pi agent work. Tasks live in the bridge process, not in a browser tab, and each run gets its own headless pi session so your active chat keeps running untouched.</p>
+    <div class="split reverse" style="margin-top:24px">
+      <div>
+        <ul class="checklist">
+          <li>Create tasks manually with a name, instruction, linked workspace, repeat schedule, time, IANA time zone and session mode: reuse one dedicated session or start a fresh session every run.</li>
+          <li>Use <b>Create in a session</b> to open a new chat with a prepared prompt, or start from one of eight templates such as Daily brief, Weekly review, Issue scan and Weather and travel.</li>
+          <li>Manage tasks from Enabled, Paused, Ended and All tabs with search, status badges, next and last run details, and Pause / Resume, Run now, Edit and Delete actions.</li>
+          <li>Task definitions persist in <code>~/.pi/agent/automations.json</code>; repeating tasks reschedule and overdue tasks run when Appello/pi starts, as long as a model provider is reachable.</li>
+        </ul>
+        <p class="note" style="margin-top:18px">Automations follow the same access modes and tool permissions as normal pi sessions. Their dedicated <code>automation-...</code> sessions appear in the sidebar, so you can read each run's result later.</p>
+      </div>
+      <figure class="shotframe">
+        <img src="automation-templates.png" width="1920" height="1080" loading="lazy" alt="Appello Harness Automation tasks page in the empty Enabled state with recommended templates including Daily brief, Weekly review, Issue scan, Plugin compatibility check, Topic and paper tracking, Branch and worktree cleanup, Weather and travel and Weekly workout plan">
+        <figcaption>Recommended automation templates prefill a new chat prompt, so the agent can create the scheduled task with the <code>automation_create</code> tool.</figcaption>
+      </figure>
+    </div>
+  </section>
+
   <section id="screens" class="wrap" aria-labelledby="screens-title">
     <p class="eyebrow">Screens</p>
     <h2 id="screens-title">A look at the interface</h2>
@@ -277,6 +305,14 @@
       <figure>
         <img src="teamwork.png" width="1920" height="1080" loading="lazy" alt="Appello Harness Agent teamwork toggle menu with Off and On options; On is selected and the hint says Off unloads pi-crew and pi-dev-team, then reloads">
         <figcaption><b>Agent teamwork switch.</b> On loads pi-crew and pi-dev-team. Off unloads both packages and reloads the extension runtime so only your selected model answers.</figcaption>
+      </figure>
+      <figure>
+        <img src="automation.png" width="1920" height="1080" loading="lazy" alt="Appello Harness Automation tasks page with Enabled, Paused, Ended and All tabs, a search box, and scheduled Daily brief and Weekly review cards with Pause, Run now, Edit and Delete actions">
+        <figcaption><b>Scheduled automation tasks.</b> Enabled, Paused, Ended and All views show each task's schedule, workspace, session reuse, next and last run, and status. Run a task now without waiting for its next scheduled time.</figcaption>
+      </figure>
+      <figure>
+        <img src="automation-create.png" width="1920" height="1080" loading="lazy" alt="Appello Harness Create manually panel with fields for automation task name, instruction, Run in, linked workspace, repeat schedule, weekday, time and time zone">
+        <figcaption><b>Create manually.</b> Name the task, write the instruction, choose a workspace, repeat cadence, time and time zone, and whether to reuse one dedicated session or create a new session each run.</figcaption>
       </figure>
     </div>
   </section>
@@ -308,10 +344,10 @@
       <table>
         <thead><tr><th>Part</th><th>What it does</th></tr></thead>
         <tbody>
-          <tr><td>pi-remote.ts</td><td>Bridge extension. Serves the web UI, the <code>/events</code> SSE stream, <code>POST /cmd</code> commands and endpoints for sessions, files, uploads and versions. Owns background jobs, the crew panel, settings/model-provider commands, the goal loop, the Agent teamwork switch and the agent <code>background_job</code> tool.</td></tr>
+          <tr><td>pi-remote.ts</td><td>Bridge extension. Serves the web UI, the <code>/events</code> SSE stream, <code>POST /cmd</code> commands and endpoints for sessions, files, uploads and versions. Owns background jobs, the crew panel, the Automation tasks scheduler and <code>automation_create</code> tool, settings/model-provider commands, the goal loop, the Agent teamwork switch and the agent <code>background_job</code> tool.</td></tr>
           <tr><td>local-models.ts</td><td>Registers the <code>ollama</code> provider with a <code>refreshModels</code> callback. Reads <code>OLLAMA_HOST</code> (default <code>http://127.0.0.1:11434</code>) and turns the running server's catalog into pi model definitions. <code>models.json</code> ships with empty providers.</td></tr>
           <tr><td>auto-continue.ts</td><td>Listens for compaction events and sends a continuation message when automatic compaction interrupted a task. Skips manual <code>/compact</code>, retried turns and already-continued branches.</td></tr>
-          <tr><td>web/index.html</td><td>Single-file UI with streaming markdown and syntax highlighting, tool blocks, thinking blocks, token and context stats, a sessions drawer, collapsible workspace folders, resizable panels, the split workspace (terminal, browser and image tabs), the tools panel, a To-dos panel, pi theme support and the Read Only / Workspace Write / Full access modes. The Settings dialog manages API keys, model providers, themes and update checks; the Environment card shows background jobs and the agent's <code>background_job</code> tool.</td></tr>
+          <tr><td>web/index.html</td><td>Single-file UI with streaming markdown and syntax highlighting, tool blocks, thinking blocks, token and context stats, a sessions drawer, collapsible workspace folders, resizable panels, the split workspace (terminal, browser and image tabs), the tools panel, a To-dos panel, pi theme support and the Read Only / Workspace Write / Full access modes. The Settings dialog manages API keys, model providers, themes and update checks; the Environment card shows background jobs and the agent's <code>background_job</code> tool, and the Automation tasks page schedules recurring headless pi sessions.</td></tr>
           <tr><td>product/terminal</td><td>Embedded terminal runtime: vendored node-pty and xterm.js plus <code>terminal.mjs</code> for cmd.exe, PowerShell and pi shells. <code>host-pty.mjs</code> runs the connected pi in a hidden pseudo-console for the desktop app and streams that same TUI to the workspace pi tab.</td></tr>
           <tr><td>desktop/AppelloHarness.exe</td><td>Self-contained native WebView2 desktop shell included in the installer and portable archive. It opens maximized, starts the connected pi in a hidden pseudo-console when the bridge is not running, auto-opens the same session in the workspace, renders browser tabs with native WebView2 views, and receives the Desktop and Start Menu shortcuts.</td></tr>
           <tr><td>AppelloHarness-Setup.exe</td><td>One-file Windows installer with the portable payload and desktop app embedded. Verifies <code>manifest.json</code> SHA-256 hashes, copies the runtime to <code>%USERPROFILE%\.pi\agent</code>, extracts the remote project and desktop shell, checks Node.js 22.19+, adds the pi bin folder to PATH, creates shortcuts and registers an uninstaller.</td></tr>
@@ -327,14 +363,14 @@
     <h2 id="install-title">Install on Windows</h2>
     <p class="section-lead">Download the setup exe or the portable archive from the latest release. Both are built by the repository's GitHub Actions workflow from tagged commits.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Get AppelloHarness-Setup-1.6.3.exe</a>
+      <a class="btn primary" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Get AppelloHarness-Setup-1.7.0.exe</a>
       <a class="btn" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Portable zip + checksums</a>
     </div>
     <ol class="steps">
-      <li><b>Run the installer.</b> <code>AppelloHarness-Setup-1.6.3.exe</code> is a native Windows wizard with Next/Back pages and the Appello logo. It embeds the sanitized payload and desktop shell, verifies every file against <code>manifest.json</code>, refreshes the app runtime files (extension, terminal, web UI and desktop app) while keeping your settings and credentials, then copies the pi runtime, extensions, npm packages and themes into <code>%USERPROFILE%\.pi\agent</code>, the skill into <code>%USERPROFILE%\.agents\skills</code>, and the remote project with <code>desktop\AppelloHarness.exe</code> into <code>%USERPROFILE%\pi-remote</code>.</li>
+      <li><b>Run the installer.</b> <code>AppelloHarness-Setup-1.7.0.exe</code> is a native Windows wizard with Next/Back pages and the Appello logo. It embeds the sanitized payload and desktop shell, verifies every file against <code>manifest.json</code>, refreshes the app runtime files (extension, terminal, web UI and desktop app) while keeping your settings and credentials, then copies the pi runtime, extensions, npm packages and themes into <code>%USERPROFILE%\.pi\agent</code>, the skill into <code>%USERPROFILE%\.agents\skills</code>, and the remote project with <code>desktop\AppelloHarness.exe</code> into <code>%USERPROFILE%\pi-remote</code>.</li>
       <li><b>Node.js 22.19 or newer.</b> The installer checks for it and can offer <code>winget install OpenJS.NodeJS.LTS</code> if it is missing. Node is the only external requirement.</li>
       <li><b>Start the agent.</b> The installer creates Desktop and Start Menu shortcuts for the <b>Appello Harness</b> desktop app. On first launch pick a working folder; the app opens maximized, starts the connected pi in a hidden pseudo-console, waits for the bridge, opens the UI, and shows that same pi session in the workspace <b>pi</b> tab. You can also launch <code>pi</code> from the Start Menu or run <code>run.bat</code> in your pi-remote folder. If your provider needs a key, sign in once with <code>/login</code>. The bridge prints its URL; the token is created on first run in <code>%USERPROFILE%\.pi\agent\pi-remote-token</code>.</li>
-      <li><b>Open the web UI.</b> Browse to the printed URL, open the <b>Model</b> menu and pick a model. With Ollama running, the models you have pulled appear automatically. Toggle <b>Agent teamwork</b> to move between a single agent and the pi-crew team.</li>
+      <li><b>Open the web UI.</b> Browse to the printed URL, open the <b>Model</b> menu and pick a model. With Ollama running, the models you have pulled appear automatically. Toggle <b>Agent teamwork</b> to move between a single agent and the pi-crew team, and open <b>Automations</b> to schedule tasks that run in their own sessions while Appello/pi is running.</li>
     </ol>
     <p class="note">The setup wizard can also tick optional downloads for the Qwen4-35B-A3B model files (about 38 GB), a llama.cpp Windows runtime selected for your GPU (CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA, Vulkan for AMD/Intel, CPU fallback) and the adaptive Local Launchers setup. The launcher profiles VRAM on every start: 24 GB cards keep the tuned settings, while 12 GB/11 GB/8 GB cards automatically use more CPU MoE layers, smaller context and fewer extras. During downloads the progress bar shows a live percentage, with a final 100% when the files are complete.</p>
     <h3 style="margin-top:28px">Portable archive</h3>
@@ -346,7 +382,7 @@
   <section id="faq" class="wrap" aria-labelledby="faq-title">
     <p class="eyebrow">FAQ</p>
     <h2 id="faq-title">Questions people ask before installing</h2>
-    <details open><summary>What is Appello Harness?</summary><p>Appello Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, the native Appello Harness desktop app, an embedded terminal and split workspace, native browser tabs, dynamic Ollama model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and a one-click installer. Everything runs locally on your machine.</p></details>
+    <details open><summary>What is Appello Harness?</summary><p>Appello Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, the native Appello Harness desktop app, an embedded terminal and split workspace, native browser tabs, dynamic Ollama model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, scheduled Automation tasks, To-dos, a goal loop and a one-click installer. Everything runs locally on your machine.</p></details>
     <details><summary>Is there a desktop app?</summary><p>Yes. The setup exe installs the Appello Harness desktop shell and points the Desktop and Start Menu shortcuts at it. It is a native WebView2 window that opens maximized, starts the connected pi in a hidden pseudo-console when the bridge is not running, auto-opens that same pi session in the workspace, and can also be used from any browser over the bridge URL.</p></details>
     <details><summary>How do updates work?</summary><p>Open <b>Settings → General</b> and choose <b>Check for updates now</b> (or leave the startup check enabled). If a newer GitHub release exists, Appello Harness downloads the Windows installer, shows progress, verifies its SHA-256 checksum, runs the installer silently and restarts itself. The app and its pi bridge restart; saved settings, credentials and sessions are kept.</p></details>
     <details><summary>Does it have a terminal and an in-app browser?</summary><p>Yes. The desktop workspace includes cmd.exe, PowerShell and pi terminal tabs with xterm.js, image tabs and browser tabs. Browser tabs use native WebView2 views so external sites render normally, and support Back/Forward, reload, open-on-PC and a floating window. Terminal and browser tabs can be split side by side and dragged between panes; the regular web UI keeps a proxy fallback for browsers.</p></details>
@@ -357,6 +393,7 @@
     <details><summary>How do I turn Agent teamwork on or off?</summary><p>Open the model menu in the web UI and choose <b>Agent teamwork</b>. Off removes <code>npm:pi-crew</code> and <code>npm:pi-dev-team</code> from <code>settings.json</code> and reloads the extension runtime, returning to single-model mode. On puts them back. The reload is deferred while a turn is streaming.</p></details>
     <details><summary>Do background jobs survive an extension reload?</summary><p>Yes. Jobs, SSE clients and the replay buffer live in a process-wide registry that a reloaded extension instance adopts. Only a real pi exit or session switch stops background jobs.</p></details>
     <details><summary>What happens when context compaction interrupts a task?</summary><p>The auto-continue extension notices that compaction interrupted unfinished work (including pi-crew's compaction guard) and sends a continuation so the agent picks up where it stopped. A manual <code>/compact</code> does not trigger it.</p></details>
+    <details><summary>Can I schedule tasks to run automatically?</summary><p>Yes. Open <b>Automations</b> in the sidebar to create recurring Automation tasks. Choose a name, instruction, linked workspace, run mode, repeat schedule, time and time zone, or start from a recommended template. Tasks appear under Enabled, Paused, Ended and All, and can be paused, resumed, run now, edited or deleted. Each run uses a dedicated headless pi session so your open chat is not interrupted, and schedules persist in <code>~/.pi/agent/automations.json</code> while Appello/pi is running with a reachable model provider.</p></details>
     <details><summary>Can I use the web UI from my phone?</summary><p>Yes. The bridge serves a responsive 9:16 layout at the same URL, and the repository includes an Android WebView client. Protect the bridge with its token and only expose it on trusted networks.</p></details>
     <details><summary>What are the requirements?</summary><p>Windows 10 or 11 x64 and Node.js 22.19 or newer. Ollama is optional (needed only for local models). Python 3.10+ is needed only for the portable restore script and the exporter.</p></details>
     <details><summary>How do I uninstall it?</summary><p>Run <code>installer\uninstall.ps1</code> (or the uninstaller registered by the setup exe). It removes shortcuts, PATH entries and the payload. Your data in <code>.pi\agent</code> and your skills stay unless you pass <code>-Purge</code>.</p></details>
@@ -381,14 +418,14 @@
       "alternateName": ["Remote Harness", "Pi Remote"],
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "Windows 10, Windows 11",
-      "description": "Portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, embedded terminal and split workspace, native browser tabs, dynamic Ollama local model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and an installer.",
+      "description": "Portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, scheduled Automation tasks, embedded terminal and split workspace, native browser tabs, dynamic Ollama local model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and an installer.",
       "url": "https://darktenebr01.github.io/appello-harness/",
       "downloadUrl": "https://github.com/Darktenebr01/appello-harness/releases/latest",
-      "softwareVersion": "1.6.3",
+      "softwareVersion": "1.7.0",
       "dateModified": "2026-12-17",
       "inLanguage": "en-US",
       "isAccessibleForFree": true,
-      "keywords": "Appello Harness, pi coding agent, pi-remote, embedded terminal, split workspace, native browser, WebView2, Ollama, local models, agent teamwork, background jobs, Windows installer",
+      "keywords": "Appello Harness, pi coding agent, pi-remote, scheduled automation tasks, recurring AI tasks, embedded terminal, split workspace, native browser, WebView2, Ollama, local models, agent teamwork, background jobs, Windows installer",
       "releaseNotes": "https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md",
       "license": "https://github.com/Darktenebr01/appello-harness/blob/main/LICENSE",
       "softwareRequirements": "Windows 10/11 x64; Node.js 22.19 or newer; optional Ollama for local models",
@@ -403,6 +440,9 @@
         "Pi themes applied across the desktop and web UI, with Read Only, Workspace Write and Full access modes",
         "Live Ollama local model discovery without hardcoded model ids",
         "Adaptive Qwen4-35B-A3B launcher with GPU/VRAM profiles for 24 GB, 12 GB, 11 GB and 8 GB cards",
+        "Scheduled Automation tasks page with Enabled, Paused, Ended and All views, search and eight recommended templates",
+        "Manual or chat-driven automation creation with reusable or per-run dedicated headless pi sessions",
+        "Persistent automation schedules in ~/.pi/agent/automations.json with Pause/Resume, Run now, Edit and Delete",
         "Agent teamwork switch for pi-crew and pi-dev-team",
         "Settings dialog for API keys, custom model providers and model definitions",
         "Environment card with background jobs that stream output and survive extension reloads",
@@ -420,6 +460,9 @@
         "https://darktenebr01.github.io/appello-harness/jobs.png",
         "https://darktenebr01.github.io/appello-harness/models.png",
         "https://darktenebr01.github.io/appello-harness/teamwork.png",
+        "https://darktenebr01.github.io/appello-harness/automation-templates.png",
+        "https://darktenebr01.github.io/appello-harness/automation.png",
+        "https://darktenebr01.github.io/appello-harness/automation-create.png",
         "https://darktenebr01.github.io/appello-harness/mobile.png"
       ],
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -430,7 +473,7 @@
     {
       "@type": "FAQPage",
       "mainEntity": [
-        { "@type": "Question", "name": "What is Appello Harness?", "acceptedAnswer": { "@type": "Answer", "text": "Appello Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, the native Appello Harness desktop app, an embedded terminal and split workspace, native browser tabs, dynamic Ollama model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, To-dos, a goal loop and a one-click installer. Everything runs locally on your machine." } },
+        { "@type": "Question", "name": "What is Appello Harness?", "acceptedAnswer": { "@type": "Answer", "text": "Appello Harness is a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, the native Appello Harness desktop app, an embedded terminal and split workspace, native browser tabs, dynamic Ollama model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, background jobs, scheduled Automation tasks, To-dos, a goal loop and a one-click installer. Everything runs locally on your machine." } },
         { "@type": "Question", "name": "Is there a desktop app?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The setup exe installs the Appello Harness desktop shell and points the Desktop and Start Menu shortcuts at it. It is a native WebView2 window that opens maximized, starts the connected pi in a hidden pseudo-console when the bridge is not running, auto-opens that same pi session in the workspace, and can also be used from any browser over the bridge URL." } },
         { "@type": "Question", "name": "How do updates work?", "acceptedAnswer": { "@type": "Answer", "text": "Open Settings -> General and choose Check for updates now, or leave the startup check enabled. If a newer GitHub release exists, Appello Harness downloads the Windows installer, shows progress, verifies its SHA-256 checksum, runs the installer silently and restarts itself. The app and its pi bridge restart; saved settings, credentials and sessions are kept." } },
         { "@type": "Question", "name": "Does it have a terminal and an in-app browser?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The desktop workspace includes cmd.exe, PowerShell and pi terminal tabs with xterm.js, image tabs and browser tabs. Browser tabs use native WebView2 views so external sites render normally, and support Back/Forward, reload, open-on-PC and a floating window. Terminal and browser tabs can be split side by side and dragged between panes; the regular web UI keeps a proxy fallback for browsers." } },
@@ -442,6 +485,7 @@
         { "@type": "Question", "name": "Do background jobs survive an extension reload?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Jobs, SSE clients and the replay buffer live in a process-wide registry that a reloaded extension instance adopts. Only a real pi exit or session switch stops background jobs." } },
         { "@type": "Question", "name": "What happens when context compaction interrupts a task?", "acceptedAnswer": { "@type": "Answer", "text": "The auto-continue extension notices that compaction interrupted unfinished work (including pi-crew's compaction guard) and sends a continuation so the agent picks up where it stopped. A manual /compact does not trigger it." } },
         { "@type": "Question", "name": "Can I use the web UI from my phone?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The bridge serves a responsive 9:16 layout at the same URL, and the repository includes an Android WebView client. Protect the bridge with its token and only expose it on trusted networks." } },
+        { "@type": "Question", "name": "Can I schedule tasks to run automatically?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Open Automations in the sidebar to create recurring Automation tasks. Choose a name, instruction, linked workspace, run mode, repeat schedule, time and time zone, or start from a recommended template. Tasks appear under Enabled, Paused, Ended and All, and can be paused, resumed, run now, edited or deleted. Each run uses a dedicated headless pi session so your open chat is not interrupted, and schedules persist in ~/.pi/agent/automations.json while Appello/pi is running with a reachable model provider." } },
         { "@type": "Question", "name": "What are the requirements?", "acceptedAnswer": { "@type": "Answer", "text": "Windows 10 or 11 x64 and Node.js 22.19 or newer. Ollama is optional (needed only for local models). Python 3.10+ is needed only for the portable restore script and the exporter." } },
         { "@type": "Question", "name": "How do I uninstall it?", "acceptedAnswer": { "@type": "Answer", "text": "Run installer\\uninstall.ps1 (or the uninstaller registered by the setup exe). It removes shortcuts, PATH entries and the payload. Your data in .pi\\agent and your skills stay unless you pass -Purge." } },
         { "@type": "Question", "name": "How do I build the installer from source?", "acceptedAnswer": { "@type": "Answer", "text": "Clone the repository, run tools\\ci-bootstrap-pi.ps1 to stage the pinned pi runtime and packages, then run installer\\build-installer.ps1. Requirements are Python 3 and .NET Framework 4.x csc.exe, plus the Node.js runtime. Pushing a v* tag runs the same build in GitHub Actions." } }
@@ -452,7 +496,7 @@
       "name": "Install Appello Harness on Windows",
       "description": "Download and run the Windows installer for Appello Harness.",
       "step": [
-        { "@type": "HowToStep", "position": 1, "name": "Download the installer", "text": "Download AppelloHarness-Setup-1.6.3.exe from the latest GitHub release." },
+        { "@type": "HowToStep", "position": 1, "name": "Download the installer", "text": "Download AppelloHarness-Setup-1.7.0.exe from the latest GitHub release." },
         { "@type": "HowToStep", "position": 2, "name": "Run setup", "text": "Run the installer and choose the optional Qwen4 and llama.cpp downloads if needed." },
         { "@type": "HowToStep", "position": 3, "name": "Launch Appello Harness", "text": "Open the Appello Harness shortcut and pick a working folder. The app starts the connected pi and waits for the bridge." },
         { "@type": "HowToStep", "position": 4, "name": "Choose a model", "text": "Pick a configured provider or running Ollama model, and optionally toggle Agent teamwork." }
