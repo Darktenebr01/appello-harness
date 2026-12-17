@@ -10,6 +10,8 @@ Links to use:
 - Guides: https://darktenebr01.github.io/appello-harness/guides/
 - Release post: https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.8.html
 - npm package: https://www.npmjs.com/package/appello-harness
+- Qwen4 guide: https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html
+- Setup and Android client guide: https://darktenebr01.github.io/appello-harness/guides/appello-harness-setup-android-client.html
 
 ## r/LocalLLaMA
 
@@ -103,6 +105,43 @@ There is a browser demo with simulated data, a detailed release post and setup g
 Release: https://github.com/Darktenebr01/appello-harness/releases/tag/v1.8
 Demo: https://darktenebr01.github.io/appello-harness/demo.html
 Guides: https://darktenebr01.github.io/appello-harness/guides/
+
+## r/ollama
+
+**Title:** Appello Harness 1.8 — a pi coding-agent UI that discovers Ollama models and keeps long local sessions under the context limit
+
+**Body:**
+
+I use Ollama for local coding tasks and built Appello Harness around the pi coding agent so I can run it from a Windows desktop app, browser or phone. The local-models extension queries the running Ollama server for available models instead of hardcoding ids.
+
+The 1.8 release adds two features that matter with local models:
+
+- Session memory: older turns become a compact card and new chats in the same workspace carry that memory; the full transcript stays archived.
+- Context guard: caps dense shell/search output and trims oversized tool results already in the session, so one command dump does not take the whole window.
+
+There is also an optional Qwen4 35B + llama.cpp setup with adaptive VRAM profiles and an Ollama shim on port 11434. The guide explains the downloads, backend selection and the 16K output-token recommendation for a 64K context.
+
+Qwen4 guide: https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html
+Local model guide: https://darktenebr01.github.io/appello-harness/guides/local-coding-agent-windows.html
+Release: https://github.com/Darktenebr01/appello-harness/releases/tag/v1.8
+
+It is MIT licensed. I would appreciate feedback from anyone running Qwen4 or other large models on smaller GPUs.
+
+## pi community (Discord / relevant pi threads)
+
+**Short announcement:**
+
+Appello Harness 1.8 is out — a Windows installer, desktop app, web UI and Android client for pi, plus an npm package:
+
+`pi install npm:appello-harness`
+
+The 1.8 update adds automatic session memory (recent turns raw, older turns become a compact memory card, full transcript preserved), a context guard for dense tool output, an Active memory archive view, and session-level Copy/Branch actions beside the workspace folder.
+
+Release: https://github.com/Darktenebr01/appello-harness/releases/tag/v1.8
+Guides: https://darktenebr01.github.io/appello-harness/guides/
+Demo: https://darktenebr01.github.io/appello-harness/demo.html
+
+Feedback on the package install and the session-memory defaults is welcome. I am not asking for votes; just sharing a tool built on pi in case it is useful.
 
 ## Outreach checklist
 
