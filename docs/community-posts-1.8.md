@@ -18,7 +18,7 @@ Links to use:
 
 - **Hacker News (regular submission; Show HN was restricted for the new account):** https://news.ycombinator.com/item?id=50944390
 - **X / Twitter:** https://x.com/7d217f71077a406/status/2133701732329029961
-- **r/selfhosted** (Release (AI) flair): https://old.reddit.com/r/selfhosted/comments/1ynggmp/appello_harness_18_selfhosted_webphone_ui_for_the/
+- **r/selfhosted:** the standalone post was removed by a moderator and redirected to the current New Project Megathread. The project comment is now in the Week of 17 Dec 2026 thread: https://old.reddit.com/r/selfhosted/comments/1yng80p/new_project_megathread_week_of_17_dec_2026/
 - **r/ollama:** https://old.reddit.com/r/ollama/comments/1yngh22/appello_harness_18_a_pi_codingagent_ui_that/
 - **r/LocalLLaMA:** the submit form accepted the post with the Showcase flair, but it is not visible in the subreddit or the account's submitted list. The account is brand new; the subreddit's rules include a self-promotion limit and a restriction on LLM-generated copy. Use an established Reddit account or wait for the account to build history before retrying.
 
