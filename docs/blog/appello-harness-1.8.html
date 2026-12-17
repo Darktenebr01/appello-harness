@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appello Harness 1.8 — Session Memory, Context Guard and Composer Updates</title>
+<meta name="description" content="Appello Harness 1.8 release notes: automatic session memory for long pi coding chats, a context guard for dense local-model tool output, the Active memory archive, and cleaner composer actions.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.8.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Appello Harness 1.8 — Session Memory, Context Guard and Composer Updates">
+<meta property="og:description" content="Long coding chats now keep the useful context, archive the rest, and stay within a local model's window.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.8.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Appello Harness 1.8: session memory, context guard, and a cleaner composer","description":"Release notes for Appello Harness 1.8.","datePublished":"2026-12-17","dateModified":"2026-12-17","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.8.html","image":"https://darktenebr01.github.io/appello-harness/ui-overview.png"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../blog/">Blog</a> / Appello Harness 1.8</p>
+  <p class="eyebrow">Release · 1.8</p>
+  <h1>Appello Harness 1.8: session memory, context guard, and a cleaner composer</h1>
+  <p class="meta">December 17, 2026 · by Darktenebr01</p>
+  <p class="lead">Version 1.8 is the largest change to how Appello Harness handles long chats. It keeps the newest turns intact, turns older work into a compact memory card, preserves the full transcript, and stops a single noisy command from filling a local model's context.</p>
+  <figure class="shot">
+    <img src="../ui-overview.png" width="1920" height="1080" alt="Appello Harness desktop UI with workspace sessions, a coding chat, background jobs, the tools panel, goal bar and local model selector" loading="lazy">
+    <figcaption>The desktop and web UI share the same pi session; release 1.8 adds memory and context controls above the composer.</figcaption>
+  </figure>
+
+  <h2>Session memory for long coding tasks</h2>
+  <p>Long sessions accumulate tool output, file reads and back-and-forth that is useful while it happens but expensive to keep in every request. Session memory keeps the current turn and the newest complete turns verbatim, archives older completed turns, and injects a compact hybrid memory card with the goal, requests, decisions, files, errors and open to-dos, plus an optional background model summary.</p>
+  <p>The original pi session transcript is not deleted. The card points at the memory file and the full transcript so the agent can use existing <code>read</code> and <code>grep</code> tools when it needs exact details. A new chat in the same workspace automatically loads the previous session's memory, and a <b>Session memory</b> bar shows the current state with an on/off toggle.</p>
+  <p>The terminal command is available if you prefer the keyboard: <code>/session-memory status</code>, <code>/session-memory on</code>, <code>/session-memory off</code> and <code>/session-memory refresh</code>. Memory files live under <code>~/.pi/agent/session-memory/</code>.</p>
+  <p><a class="readmore" href="../guides/session-memory.html">Read the session memory guide →</a></p>
+
+  <h2>Context guard for dense local-model output</h2>
+  <p>Session memory helps with conversation size, but one large command dump can still fill a local model's window before memory has a chance to help. The context guard caps oversized shell and search results before they are saved, trims oversized tool results already in an active session on every request, and applies an emergency cap when prior usage is still over the model input budget. It also restores the output-token budget when stale high-water usage would otherwise clamp the next request to one token.</p>
+  <p>Use <code>/context-guard</code> in the chat to see the active limits and usage. For the recommended Qwen4 local profile, keep <code>maxTokens</code> at 16,384 on a 65,536-token context.</p>
+
+  <h2>Active memory and composer changes</h2>
+  <ul>
+    <li>The composer's document icon now opens <b>Active memory</b> with the current session memory archive first, then <code>AGENTS.md</code> and <code>CLAUDE.md</code>.</li>
+    <li>Next to the workspace folder there are session-level <b>Copy</b> and <b>Branch into a new conversation</b> actions and a live local clock.</li>
+    <li>The unused Good/Bad response buttons were removed from the message footer and folder row.</li>
+    <li>The Session memory hover text explains the feature; the archive path is shown in the Active memory dialog instead of being repeated in the tooltip.</li>
+    <li>The usage strip now stays below the Session memory and goal bars instead of overlapping them.</li>
+  </ul>
+
+  <h2>Upgrade notes</h2>
+  <ul>
+    <li>Download <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.8"><code>AppelloHarness-Setup-1.8.exe</code></a> for the Windows release. Reinstalling keeps your settings, credentials, sessions and bridge token.</li>
+    <li>The optional Android client is <code>AppelloHarness-1.8.apk</code> on the same release page (debug-signed; sideload it).</li>
+    <li>The portable <code>appello-harness.zip</code> and SHA-256 sidecars are attached to the release.</li>
+    <li>The shipped pi runtime and extension configuration are aligned with 1.8; <code>pi-vcc</code>'s default compaction override is off so session memory and the normal fallback compaction do not compete.</li>
+    <li>If you were testing session memory in an earlier build, start a fresh chat or run <code>/session-memory refresh</code> to rebuild the card with the 1.8 trimming rules.</li>
+  </ul>
+
+  <h2>Try it without installing</h2>
+  <p>The <a href="../demo.html">live browser demo</a> has been updated with the session memory bar and the Active memory archive, using sample sessions and no real data. The full release notes and checksums are on <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.8">GitHub</a>.</p>
+
+  <div class="note">Appello Harness is an independent open-source project for the pi coding agent. pi is developed by pi.dev and is not affiliated with this project.</div>
+  <p><a class="readmore" href="../blog/">← All posts</a> · <a href="../guides/">Guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · MIT license</p>
+  </div>
+</footer>
+</body>
+</html>

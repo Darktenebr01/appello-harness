@@ -18,6 +18,8 @@ compaction, context guard and automatic session memory/token trimming, and a one
 
 **Website:** [darktenebr01.github.io/appello-harness](https://darktenebr01.github.io/appello-harness/) ·
 **Live demo:** [Try the UI in your browser](https://darktenebr01.github.io/appello-harness/demo.html) ·
+**Guides:** [Setup and long-session guides](https://darktenebr01.github.io/appello-harness/guides/) ·
+**Blog:** [Appello Harness 1.8 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.8.html) ·
 **Download:** [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 

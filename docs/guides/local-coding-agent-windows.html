@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Run a Local Coding Agent on Windows with Ollama and Qwen4</title>
+<meta name="description" content="Step-by-step Appello Harness setup for a local coding agent on Windows: install the pi agent UI, connect Ollama, optionally run Qwen4 35B with llama.cpp, and tune context for your GPU.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/guides/local-coding-agent-windows.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Run a Local Coding Agent on Windows with Ollama and Qwen4">
+<meta property="og:description" content="A practical setup guide for Appello Harness: local model discovery, optional Qwen4, context settings and long-session safety.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/guides/local-coding-agent-windows.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"How to Run a Local Coding Agent on Windows with Ollama and Qwen4","description":"Step-by-step Appello Harness setup for a local coding agent on Windows.","datePublished":"2026-12-17","dateModified":"2026-12-17","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/guides/local-coding-agent-windows.html"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../guides/">Guides</a> / Local coding agent on Windows</p>
+  <p class="eyebrow">Local models</p>
+  <h1>Run a local coding agent on Windows with Ollama and Qwen4</h1>
+  <p class="lead">Appello Harness wraps the pi coding agent in a desktop, web and phone UI. It can talk to local models through Ollama, or to the optional Qwen4 35B setup that ships with the installer. This guide gets you from a fresh Windows machine to a usable local coding session.</p>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>Windows 10 or 11 x64.</li>
+    <li>Node.js 22.19 or newer. The installer checks for it and can offer a winget install.</li>
+    <li>A model backend: Ollama for easy model management, or the optional Qwen4 + llama.cpp download for a large local model.</li>
+    <li>For Qwen4 35B, a GPU with enough VRAM. The adaptive launcher handles 24 GB, 12 GB, 11 GB and 8 GB profiles; smaller cards use more CPU experts and a smaller context.</li>
+  </ul>
+
+  <h2>Install Appello Harness</h2>
+  <ol>
+    <li>Download <code>AppelloHarness-Setup-1.8.exe</code> from <a href="https://github.com/Darktenebr01/appello-harness/releases/latest">GitHub Releases</a> and run it.</li>
+    <li>Leave the optional Qwen4 download unchecked if you already have Ollama models or do not want a ~38 GB download. You can run the Qwen4 setup later.</li>
+    <li>Finish setup and launch <b>Appello Harness</b>. The desktop shell starts the connected pi and the pi-remote bridge if needed.</li>
+    <li>Open the printed bridge URL in a browser if you want the web UI; the desktop app uses the same session.</li>
+  </ol>
+
+  <h2>Connect Ollama</h2>
+  <ol>
+    <li>Install Ollama and pull a model, for example <code>ollama pull qwen3-coder</code> (use whatever model you have).</li>
+    <li>Make sure the Ollama server is running on <code>http://127.0.0.1:11434</code>. A different host can be set with <code>OLLAMA_HOST</code>.</li>
+    <li>In Appello Harness open the <b>Model</b> menu. The local-models extension refreshes the Ollama model list and shows the models that are available; it does not rely on hardcoded model ids.</li>
+    <li>Pick a model. For long coding sessions, use a context size that fits your hardware and leave room for the response.</li>
+  </ol>
+
+  <h2>Qwen4 35B with the optional launcher</h2>
+  <p>If you selected the Qwen4 download during setup, or are setting it up manually, use the files in <a href="https://github.com/Darktenebr01/appello-harness/tree/main/examples/qwen4-local">examples/qwen4-local</a>. The launcher detects the GPU and rebuilds a VRAM profile on every start: a 24 GB card keeps the tuned profile, while 12 GB, 11 GB and 8 GB cards use more CPU MoE layers, a smaller context and fewer extras such as MTP or vision.</p>
+  <p>The recommended baseline for the 65,536-token local context is to keep <code>maxTokens</code> at 16,384 in the model settings. That leaves room for input without asking a smaller context window to hold an oversized response budget.</p>
+
+  <h2>Keep a local session healthy</h2>
+  <p>Local models are more sensitive to long tool output because their context and memory bandwidth are limited. Appello Harness 1.8 includes two protections that are on by default:</p>
+  <ul>
+    <li><b>Context guard</b> caps oversized shell and search results and trims dense tool results already in a session. It also fixes the output-token clamp that can happen after stale high-water usage. Run <code>/context-guard</code> in the chat to see the current limits.</li>
+    <li><b>Session memory</b> keeps recent turns verbatim and replaces older completed turns with a compact memory card; the full transcript stays archived. New chats in the same workspace inherit the previous session's memory.</li>
+  </ul>
+  <p>You can turn session memory off per workspace from the <b>Session memory</b> bar. The <b>Active memory</b> document icon shows the current session archive.</p>
+
+  <h2>Make it comfortable</h2>
+  <ul>
+    <li>Use <b>Workspace Write</b> or <b>Full access</b> only in a project folder you trust; <b>Read Only</b> is useful when you are exploring a new codebase.</li>
+    <li>Let long jobs run in the background from the Environment card instead of waiting in the chat turn.</li>
+    <li>Try the <a href="../demo.html">live demo</a> first if you want to see the layout without installing.</li>
+    <li>Read the <a href="session-memory.html">session memory guide</a> for long-running work.</li>
+  </ul>
+
+  <h2>If the model does not appear</h2>
+  <ul>
+    <li>Check Ollama is running and reachable at <code>http://127.0.0.1:11434</code>.</li>
+    <li>Open the Model menu again; the list refreshes on open.</li>
+    <li>If you see <code>ECONNREFUSED</code>, the Ollama or llama.cpp server is not listening. Start it and try again.</li>
+    <li>For Qwen4, check the launcher window for a profile or out-of-memory message; lower the context or move more layers to CPU if the GPU is full.</li>
+  </ul>
+
+  <div class="note">The Qwen4 model files are large and optional. Ollama is the smaller first step if you are not sure which backend your machine can handle.</div>
+  <p><a class="readmore" href="../guides/">← All guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>

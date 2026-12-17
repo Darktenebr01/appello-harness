@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use the Pi Coding Agent from Your Browser and Phone</title>
+<meta name="description" content="How Appello Harness and pi-remote connect the pi coding agent to a desktop app, LAN browser and Android phone, including bridge URL, access modes and same-session behavior.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/guides/remote-pi-coding-agent.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Use the Pi Coding Agent from Your Browser and Phone">
+<meta property="og:description" content="The pi-remote bridge serves the same pi session to the desktop app, a browser on your network and the Android client.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/guides/remote-pi-coding-agent.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Use the Pi Coding Agent from Your Browser and Phone","description":"How the Appello Harness pi-remote bridge connects the desktop app, browser and Android phone.","datePublished":"2026-12-17","dateModified":"2026-12-17","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/guides/remote-pi-coding-agent.html"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../guides/">Guides</a> / Remote pi coding agent</p>
+  <p class="eyebrow">Remote workflow</p>
+  <h1>Use the pi coding agent from your browser and phone</h1>
+  <p class="lead">Appello Harness bundles pi-remote, a bridge that serves the same pi session to the desktop app, a browser on your network and the Android WebView client. A prompt typed on the phone appears in the terminal session; tool calls, thinking and token usage stream back over Server-Sent Events.</p>
+
+  <h2>How the pieces connect</h2>
+  <ol>
+    <li><b>pi</b> is the coding agent running on your PC.</li>
+    <li><b>pi-remote</b> is the bridge extension loaded into pi. It serves the single-file web UI and exposes the session commands.</li>
+    <li><b>The desktop app</b> is a native WebView2 shell that opens that same UI and starts pi if needed.</li>
+    <li><b>A browser or phone</b> connects to the bridge URL. The default port is <code>8420</code>.</li>
+  </ol>
+
+  <h2>Open the web UI</h2>
+  <p>After launching Appello Harness, the bridge is reachable on the local network. Open the URL shown by the app or terminal, for example:</p>
+<pre><code>http://127.0.0.1:8420/</code></pre>
+  <p>If the UI asks for a token, use the bridge token printed or stored by your installation. Once unlocked, the browser receives an auth cookie. The same browser can then reconnect after a reload without re-entering the token.</p>
+  <p>From another device, replace <code>127.0.0.1</code> with the PC's LAN address, for example <code>http://192.168.1.20:8420/</code>. Allow the port through Windows Firewall on private networks.</p>
+
+  <h2>Phone setup</h2>
+  <ol>
+    <li>Install the optional Android APK from the <a href="https://github.com/Darktenebr01/appello-harness/releases/latest">latest release</a>. It is debug-signed, so sideload it from your browser or file manager.</li>
+    <li>Enter the same bridge URL and token. Keep the phone on the same Wi-Fi network as the PC.</li>
+    <li>Use the responsive layout to follow the chat, answer approval prompts and steer a running turn. The UI reloads itself when the bridge restarts or the web UI changes.</li>
+  </ol>
+
+  <h2>One session, several screens</h2>
+  <p>You can start a task in the desktop app, step away and read progress on the phone, then send a queued reply from the browser. Prompts go through pi's normal user-message path, so the terminal, desktop and phone stay in sync. Replies sent while a turn is running can be queued above the composer and steered into the current run.</p>
+  <div class="note"><b>Security:</b> the bridge token is the main protection for the UI. Do not expose the port to the public internet without a trusted reverse proxy and TLS. Use Read Only or Workspace Write when you do not need Full access, and respond carefully to approval prompts from remote devices.</div>
+
+  <h2>Access modes and approvals</h2>
+  <p>The composer chip switches between <b>Read Only</b>, <b>Workspace Write</b> and <b>Full access</b>. Actions outside the current mode can still produce Allow/Deny prompts. Those prompts are visible in the web UI, so a phone can approve or reject them just like the desktop.</p>
+
+  <h2>Useful controls</h2>
+  <ul>
+    <li><b>Model menu:</b> pick a provider/model, change thinking level and toggle Agent teamwork.</li>
+    <li><b>Environment card:</b> follow background jobs started by the agent; they survive extension reloads and can be stopped from the UI.</li>
+    <li><b>Session memory bar:</b> shows whether older turns are being archived and lets you turn the feature off for the workspace.</li>
+    <li><b>Composer folder row:</b> Copy the latest response, branch the session into a new conversation, and see the local time.</li>
+  </ul>
+
+  <h2>Troubleshooting</h2>
+  <ul>
+    <li><b>Connection refused from the phone:</b> confirm the PC bridge is running and Windows Firewall allows the port on a private network.</li>
+    <li><b>Unlock page returns:</b> the token may have changed after a reinstall or reset; use the current token from the installation.</li>
+    <li><b>Terminal tab does not load:</b> update to the current installer; older bridges may lack the terminal asset routes.</li>
+    <li><b>Desktop opens but phone cannot:</b> the desktop uses localhost; the phone needs the PC's LAN IP, not <code>127.0.0.1</code>.</li>
+  </ul>
+  <p><a class="readmore" href="../guides/">← All guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>
