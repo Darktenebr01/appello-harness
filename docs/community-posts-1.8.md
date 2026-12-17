@@ -9,6 +9,7 @@ Links to use:
 - Demo: https://darktenebr01.github.io/appello-harness/demo.html
 - Guides: https://darktenebr01.github.io/appello-harness/guides/
 - Release post: https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.8.html
+- npm package: https://www.npmjs.com/package/appello-harness
 
 ## r/LocalLLaMA
 
@@ -105,8 +106,8 @@ Guides: https://darktenebr01.github.io/appello-harness/guides/
 
 ## Outreach checklist
 
-1. Publish the npm package `appello-harness@1.8.0` (the GitHub release is already 1.8; the npm registry has not been updated for recent releases). This gives the package an installable listing and lets pi.dev/packages index it.
-2. Add the project to pi.dev/packages if that listing is managed separately after publishing.
+1. ~~Publish the npm package `appello-harness@1.8.0`.~~ Done: `appello-harness@1.8.0` is published on npm. The existing pi.dev/packages listing is npm-driven and will refresh to the new version automatically.
+2. Confirm the pi.dev/packages listing shows 1.8.0 once its catalog cache refreshes; there is no separate submission form.
 3. Look for relevant awesome lists (local LLMs, Ollama, AI coding agents, self-hosted tools). Read the contributing rules first and only open a pull request if the project fits the list's criteria. Do not mass-submit.
 4. Post the release to one or two communities where you are already active. r/LocalLLaMA and r/selfhosted are the closest fit; Show HN is better when you can stay around to answer comments.
 5. Keep the release notes, README and website in sync after each version. Search Console can take time to index new guide pages, so submit the updated sitemap once and let Google recrawl.
