@@ -11,8 +11,15 @@ Microsoft Edge WebView2, instead of opening a browser tab.
   then opens the UI. The workspace automatically opens a **pi** tab showing
   that same connected TUI, so the left chat and terminal share one session.
 - It reads the normal bridge token from `%USERPROFILE%\.pi\agent\pi-remote-token`.
-- Closing the window does not stop a pi process that is already running. A pi
-  started by this app keeps running in the background without a console window.
+- Closing the window with X hides the app to the notification area instead of
+  exiting, so generation keeps running in the background. Right-click the tray
+  icon and choose **Open Appello Harness** to restore it or **Quit Appello
+  Harness** to exit for real. Closing the shell itself does not stop a pi
+  process that is already running; a pi started by this app keeps running in
+  the background without a console window.
+- Only one Appello Harness window runs per signed-in user. Launching the app
+  again activates the existing window (also restoring it from the tray) instead
+  of opening a second client.
 - Browser tabs use native WebView2 views overlaid on the workspace, so external
   sites render normally; the browser/phone UI keeps a proxy fallback.
 - **Settings → General** shows "Check for updates when Appello opens" (on by

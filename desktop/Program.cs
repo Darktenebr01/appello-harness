@@ -2,12 +2,39 @@ namespace AppelloHarness.Desktop;
 
 internal static class Program
 {
+    private const string SingleInstanceMutexName = @"Local\AppelloHarness.Desktop.SingleInstance";
+    private const string ShowExistingEventName = @"Local\AppelloHarness.Desktop.Show";
+
     [STAThread]
     private static void Main(string[] args)
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+
+        // One Appello Harness window per signed-in user. A second launch just
+        // activates the existing window (even when it is hidden in the tray)
+        // and exits, instead of opening a duplicate client.
+        using var instanceMutex = new Mutex(true, SingleInstanceMutexName, out var isFirstInstance);
+        if (!isFirstInstance)
+        {
+            for (var attempt = 0; attempt < 20; attempt++)
+            {
+                try
+                {
+                    using var showExisting = EventWaitHandle.OpenExisting(ShowExistingEventName);
+                    showExisting.Set();
+                    return;
+                }
+                catch
+                {
+                    // The first instance may still be creating its event.
+                    Thread.Sleep(50);
+                }
+            }
+            return;
+        }
+        using var showExistingEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowExistingEventName);
 
         var config = new BridgeConfig();
         string? startingFolder = null;
@@ -94,7 +121,7 @@ internal static class Program
             }
         }
 
-        Application.Run(new MainForm(config, startingFolder));
+        Application.Run(new MainForm(config, startingFolder, showExistingEvent));
     }
 
     private static string? FindFolderArgument(string[] args)

@@ -23,7 +23,7 @@ import { homedir, networkInterfaces, tmpdir } from "node:os";
 import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { getMarkdownTheme, getShellConfig, SHELL_COMMAND_ENV_VAR } from "@earendil-works/pi-coding-agent";
+import { getShellConfig, SHELL_COMMAND_ENV_VAR } from "@earendil-works/pi-coding-agent";
 
 const PORT = Number(process.env.PI_REMOTE_PORT || 8420);
 const HOST = process.env.PI_REMOTE_HOST || "0.0.0.0";
@@ -990,15 +990,8 @@ export default function piRemote(pi: ExtensionAPI) {
       .map((e: any) => ({ ...e.message, ts: e.timestamp }));
   }
 
-  // ---------- HTML code highlighting for the web UI ----------
-  // The TUI colors code with ANSI escapes; the phone wants HTML spans instead.
-  // Reuse the TUI's own highlight.js + theme so colors match the terminal.
-  // Truecolor: ESC[38;2;r;g;bm. Indexed (16-color/256-color): ESC[38;5;Nm —
-  // the TUI emits indexed escapes whenever the terminal isn't truecolor.
-  const TRUECOLOR_RE = /\x1b\[38;2;(\d+);(\d+);(\d+)m/g;
-  const INDEXED_RE = /\x1b\[38;5;(\d+)m/g;
-  const ESC_ANY_RE = /\x1b\[[0-9;]*m/g;
   // The 16 basic ANSI colors (Win10-ish palette) + the 240 6x6x6 cube.
+  // Used to resolve indexed theme colors to CSS rgb() for the web UI.
   const ANSI16 = [
     [0, 0, 0], [205, 49, 49], [13, 188, 121], [229, 229, 16],
     [61, 105, 214], [206, 69, 206], [32, 172, 221], [250, 250, 250],
@@ -1016,107 +1009,6 @@ export default function piRemote(pi: ExtensionAPI) {
     const g = 8 + (n - 232) * 10;
     return [g, g, g];
   }
-  const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  function htmlColor(text: string): string {
-    // Wrap each ANSI-colored run in a span with the TUI's RGB color.
-    // Two passes: truecolor first (exact), then leftover indexed escapes.
-    const RESET = "\x1b[39m";
-    const runs: Array<{ start: number; end: number; color: string }> = [];
-    for (const [re, isTruecolor] of [[TRUECOLOR_RE, true], [INDEXED_RE, false]] as const) {
-      re.lastIndex = 0;
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(text))) {
-        let rgb: string | null;
-        if (isTruecolor) {
-          rgb = `rgb(${m[1]},${m[2]},${m[3]})`;
-        } else {
-          const c = indexedColor(Number(m[1]));
-          rgb = c ? `rgb(${c[0]},${c[1]},${c[2]})` : null;
-        }
-        if (!rgb) continue;
-        // Span covers the text up to (and consuming) the matching reset.
-        const end = text.indexOf(RESET, m.index + m[0].length);
-        const stop = end === -1 ? text.length : end + RESET.length;
-        runs.push({ start: m.index, end: stop, color: rgb });
-        re.lastIndex = stop; // skip past the consumed reset
-      }
-    }
-    if (!runs.length) return escHtml(text);
-    runs.sort((a, b) => a.start - b.start);
-    let out = "";
-    let last = 0;
-    for (const r of runs) {
-      if (r.start > last) out += stripEsc(escHtml(text.slice(last, r.start)));
-      // also strip any escapes in the trailing gap (handled after the loop)
-      // Start after the opening color escape (not before it), end before the
-      // trailing reset. The TUI emits doubled resets (ESC[39mESC[39m), so
-      // dim/bold closers arrive as ESC[22;39m, ESC[22m, or ESC[22mESC[39m.
-      const openLen = openEscapeLen(text, r.start);
-      const raw = text.slice(r.start + openLen, r.end);
-      const inner = escHtml(raw)
-        .replace(/\x1b\[39m/g, "")
-        .replace(/\x1b\[22;39m/g, "</em>")
-        .replace(/\x1b\[2m/g, "<em>")
-        .replace(/\x1b\[22m/g, "</em>")
-        .replace(/\x1b\[[0-9;]*m/g, "");
-      out += `<span style="color:${r.color}">${inner}</span>`;
-      last = r.end;
-    }
-    if (last < text.length) out += stripEsc(escHtml(text.slice(last)));
-    return out;
-  }
-  /** Remove leftover escape codes from escaped text. */
-  function stripEsc(s: string): string {
-    return s.replace(/\x1b\[[0-9;]*m/g, "");
-  }
-  /** Length of the opening color escape at a run start, if any. */
-  function openEscapeLen(text: string, start: number): number {
-    const rest = text.slice(start);
-    const tc = rest.match(/^\x1b\[38;2;\d+;\d+;\d+m/);
-    if (tc) return tc[0].length;
-    const ix = rest.match(/^\x1b\[38;5;\d+m/);
-    if (ix) return ix[0].length;
-    return 0;
-  }
-  function highlightCodeHtml(code: string, lang?: string): string {
-    try {
-      const mt = getMarkdownTheme();
-      if (typeof mt.highlightCode !== "function") return escapeHtml(code);
-      const lines = mt.highlightCode(code, lang);
-      return lines.map((l: string) => htmlColor(l)).join("\n");
-    } catch {
-      return escapeHtml(code);
-    }
-  }
-  function escapeHtml(s: string): string {
-    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-
-  function highlightText(src: string): { text: string; html: boolean } {
-    if (!src.includes("```")) return { text: src, html: false };
-    // Wrap each fence body in <pre><code>HTML</code></pre> with inline RGB
-    // colors from the TUI theme; the web UI passes html:true through verbatim.
-    const highlighted = src.replace(/```(\w*)\n([\s\S]*?)```/g, (_: any, lang: string, body: string) => {
-      return "<pre><code" + (lang ? ' class="lang-' + lang + '"' : "") + ">" + highlightCodeHtml(body.replace(/\n$/, ""), lang || undefined) + "</code></pre>";
-    });
-    return { text: highlighted, html: true };
-  }
-
-  function highlightHistory(messages: any[]) {
-    // Walk assistant messages and highlight fenced code blocks in their text.
-    return messages.map((m) => {
-      if (m.role !== "assistant" || !Array.isArray(m.content)) return m;
-      const content = m.content.map((c: any) => {
-        if (c.type === "text" && typeof c.text === "string" && c.text.includes("```")) {
-          const r = highlightText(c.text);
-          return r.html ? { ...c, text: r.text, html: true } : c;
-        }
-        return c;
-      });
-      return { ...m, content };
-    });
-  }
-
   // ---------- forward the event bus ----------
   for (const ev of FORWARDED) {
     pi.on(ev as any, (event: any, ctx) => {
@@ -1125,22 +1017,14 @@ export default function piRemote(pi: ExtensionAPI) {
         // First activity since load: push live state + history so connected
         // phones stop showing an empty chat.
         respond("get_state", stateOf(ctx));
-        respond("get_messages", { messages: highlightHistory(messagesOf(ctx)) });
+        respond("get_messages", { messages: messagesOf(ctx) });
       }
-      broadcast(ev === "message_end" ? highlightEvent(event) : event);
+      broadcast(event);
     });
-  }
-
-  function highlightEvent(event: any) {
-    // message_end carries the finished message: highlight its code blocks so
-    // the phone renders them with the TUI's exact colors.
-    if (event.message && Array.isArray(event.message.content)) {
-      return { ...event, message: highlightHistory([event.message])[0] };
-    }
-    return event;
   }
   pi.on("session_start", (_event, ctx) => {
     ctxRef = ctx;
+    tagLegacyJobs(ctx);
     syncTodosFromSession(ctx);
     publishTodos();
     permissionMode = permissionFromSession(ctx) ?? "full";
@@ -1167,6 +1051,7 @@ export default function piRemote(pi: ExtensionAPI) {
     id: string;
     command: string;
     cwd: string;
+    sessionFile?: string | null; // session that started the job; shown only in that chat
     shell: string;
     pid?: number;
     startedAt: number;
@@ -1180,6 +1065,15 @@ export default function piRemote(pi: ExtensionAPI) {
   const jobs: Map<string, BgJob> = SHARED.jobs;
   const JOB_MAX_OUTPUT = 200_000;
   const publicJob = (j: BgJob): BgJob => ({ ...j });
+  // Jobs created before session scoping (or restored from an older shared
+  // registry after a reload) have no sessionFile: attach them to the session
+  // that is active when this instance first sees them, so a new session starts
+  // with an empty job log while switching back still shows them.
+  function tagLegacyJobs(ctx?: ExtensionContext) {
+    const file = ctx?.sessionManager?.getSessionFile?.() ?? null;
+    if (!file) return;
+    for (const j of jobs.values()) if (!j.sessionFile) j.sessionFile = file;
+  }
 
   function pruneJobs() {
     const done = [...jobs.values()].filter((j) => j.status !== "running").sort((a, b) => (a.endedAt || 0) - (b.endedAt || 0));
@@ -1191,7 +1085,11 @@ export default function piRemote(pi: ExtensionAPI) {
     const dir = cwd || process.cwd();
     const useBashShell = opts?.shell === "bash";
     const shellName = useBashShell ? "bash" : (process.platform === "win32" ? "cmd" : (process.env.SHELL || "sh").split("/").pop() || "sh");
-    const job: BgJob = { id, command, cwd: dir, shell: shellName, startedAt: Date.now(), status: "running", output: "", truncated: false, launcher: opts?.launcher };
+    const job: BgJob = {
+      id, command, cwd: dir,
+      sessionFile: ctxRef?.sessionManager.getSessionFile() ?? null,
+      shell: shellName, startedAt: Date.now(), status: "running", output: "", truncated: false, launcher: opts?.launcher,
+    };
     jobs.set(id, job);
     let pending = "";
     let flushTimer: any = null;
@@ -1826,6 +1724,7 @@ export default function piRemote(pi: ExtensionAPI) {
         return respond(rec.type, { workspaces: readWorkspaces() });
 
       case "get_state":
+        tagLegacyJobs(ctx);
         return respond(
           rec.type,
           ctx
@@ -1834,7 +1733,7 @@ export default function piRemote(pi: ExtensionAPI) {
         );
 
       case "get_messages":
-        return respond(rec.type, { messages: ctx ? highlightHistory(messagesOf(ctx)) : [] });
+        return respond(rec.type, { messages: ctx ? messagesOf(ctx) : [] });
 
       case "get_tools": {
         const anyPi = pi as any;
@@ -2406,7 +2305,14 @@ export default function piRemote(pi: ExtensionAPI) {
         return respond("clear_goal", { goal: publicGoal() });
       case "job_clear": {
         const removed: string[] = [];
-        for (const j of [...jobs.values()]) if (j.status !== "running") { jobs.delete(j.id); removed.push(j.id); }
+        const hasFilter = rec.sessionFile !== undefined;
+        const want = String(rec.sessionFile || "").replace(/\\/g, "/").toLowerCase();
+        for (const j of [...jobs.values()]) {
+          if (j.status === "running") continue;
+          if (hasFilter && String(j.sessionFile || "").replace(/\\/g, "/").toLowerCase() !== want) continue;
+          jobs.delete(j.id);
+          removed.push(j.id);
+        }
         if (removed.length) broadcast({ type: "job_cleared", ids: removed });
         return respond("job_clear", { jobs: [...jobs.values()].map(publicJob) });
       }
@@ -3043,7 +2949,7 @@ export default function piRemote(pi: ExtensionAPI) {
         }
       } catch { /* missing file */ }
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      res.end(JSON.stringify({ messages: highlightHistory(messages) }));
+      res.end(JSON.stringify({ messages }));
       return;
     }
 

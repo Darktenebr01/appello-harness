@@ -15,8 +15,13 @@ internal sealed class MainForm : Form
     private readonly Label _status = new();
     private readonly string? _startingFolder;
     private readonly Dictionary<string, NativeBrowserState> _nativeBrowsers = new();
+    private readonly NotifyIcon _trayIcon = new();
+    private readonly ContextMenuStrip _trayMenu = new();
+    private readonly EventWaitHandle? _showExistingEvent;
     private CoreWebView2Environment? _environment;
     private bool _updating;
+    private bool _allowExit;
+    private bool _trayHintShown;
 
     private sealed class NativeBrowserState
     {
@@ -28,11 +33,12 @@ internal sealed class MainForm : Form
         public double Left, Top, Width, Height, ViewportWidth, ViewportHeight;
     }
 
-    public MainForm(BridgeConfig config, string? startingFolder)
+    public MainForm(BridgeConfig config, string? startingFolder, EventWaitHandle? showExistingEvent = null)
     {
         _config = config;
         _settings = DesktopSettings.Load();
         _startingFolder = startingFolder;
+        _showExistingEvent = showExistingEvent;
 
         Text = "Appello Harness";
         try
@@ -44,6 +50,18 @@ internal sealed class MainForm : Form
         {
             // Keep the default icon if the executable resource is unavailable.
         }
+        var openItem = new ToolStripMenuItem("Open Appello Harness");
+        openItem.Click += (_, _) => ShowFromTray();
+        var quitItem = new ToolStripMenuItem("Quit Appello Harness");
+        quitItem.Click += (_, _) => QuitFromTray();
+        _trayMenu.Items.Add(openItem);
+        _trayMenu.Items.Add(new ToolStripSeparator());
+        _trayMenu.Items.Add(quitItem);
+        _trayIcon.Icon = Icon ?? SystemIcons.Application;
+        _trayIcon.Text = "Appello Harness";
+        _trayIcon.ContextMenuStrip = _trayMenu;
+        _trayIcon.DoubleClick += (_, _) => ShowFromTray();
+        _trayIcon.Visible = true;
         Width = 1440;
         Height = 900;
         MinimumSize = new Size(900, 600);
@@ -69,14 +87,87 @@ internal sealed class MainForm : Form
 
         Shown += async (_, _) =>
         {
+            StartShowExistingListener();
             if (_settings.CheckUpdatesOnStartup) _ = CheckForUpdatesAsync(false);
             await LoadBridgeAsync();
         };
         FormClosed += (_, _) =>
         {
+            try { _trayIcon.Visible = false; _trayIcon.Dispose(); } catch { /* already disposed */ }
+            try { _trayMenu.Dispose(); } catch { /* already disposed */ }
             CloseAllNativeBrowsers();
             try { _web.Dispose(); } catch { /* already disposed */ }
         };
+    }
+
+    private void ShowFromTray()
+    {
+        if (IsDisposed) return;
+        if (!Visible) Show();
+        ShowInTaskbar = true;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+        BringToFront();
+    }
+
+    private void StartShowExistingListener()
+    {
+        if (_showExistingEvent is null) return;
+        var listener = new Thread(() =>
+        {
+            while (true)
+            {
+                try
+                {
+                    if (!_showExistingEvent.WaitOne()) continue;
+                    if (IsDisposed) break;
+                    BeginInvoke((Action)ShowFromTray);
+                }
+                catch
+                {
+                    break;
+                }
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "AppelloHarness single-instance activate",
+        };
+        listener.Start();
+    }
+
+    private void QuitFromTray()
+    {
+        _allowExit = true;
+        try { _trayIcon.Visible = false; } catch { /* already disposed */ }
+        Close();
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        // The X button hides the window instead of terminating the app, so an
+        // in-flight generation keeps running. Quit (tray menu) or updater
+        // shutdown sets _allowExit to close for real.
+        if (!_allowExit && e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            Hide();
+            if (!_trayHintShown)
+            {
+                _trayHintShown = true;
+                try
+                {
+                    _trayIcon.ShowBalloonTip(
+                        2500,
+                        "Appello Harness",
+                        "Still running in the background. Right-click the tray icon and choose Quit to exit.",
+                        ToolTipIcon.Info);
+                }
+                catch { /* notifications may be disabled by the OS */ }
+            }
+            return;
+        }
+        base.OnFormClosing(e);
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -180,6 +271,7 @@ internal sealed class MainForm : Form
                 }
                 await _config.StopBridgeProcessAsync();
                 await Task.Delay(2500);
+                _allowExit = true;
                 Close();
             }
             finally

@@ -104,6 +104,16 @@ export async function showOllamaModel(base: string, id: string, signal: AbortSig
     const families = String(info["general.family"] || "") + " " + hints.family;
     hints.reasoning = REASONING_RE.test(id + " " + families + " " + template);
     hints.vision = /llava|vision|vl\b|minicpm-v|moondream|pixtral|gemma3/i.test(id + " " + families);
+    // Ollama reports actual model modalities in /api/show capabilities
+    // (e.g. ["completion", "vision"]). Trust that over name/architecture
+    // guesses: a vision-capable model with a non-matching name (Qwen4 with
+    // mmproj) was previously advertised as text-only to the model picker.
+    const capabilities = Array.isArray(payload?.capabilities)
+      ? payload.capabilities.map((c: any) => String(c).toLowerCase())
+      : [];
+    if (capabilities.some((c: string) => c === "vision" || c === "image" || c.includes("vision") || c.includes("image") || c.includes("multimodal"))) {
+      hints.vision = true;
+    }
   } catch { /* metadata is optional */ }
   return hints;
 }

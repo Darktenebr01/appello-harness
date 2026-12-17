@@ -31,7 +31,7 @@ const fake = await startServer((url, body, method) => {
   if (url === "/api/show" && method === "POST") {
     const model = JSON.parse(body).model;
     if (model === "qwen4-35b-a3b-uncensored") {
-      return { body: { parameters: "num_ctx 65536\ntemperature 0.7", model_info: { "general.architecture": "qwen3" }, template: "{{ .Prompt }}" } };
+      return { body: { parameters: "num_ctx 65536\ntemperature 0.7", model_info: { "general.architecture": "qwen3" }, template: "{{ .Prompt }}", capabilities: ["completion", "vision"] } };
     }
     return { body: { model_info: { "general.architecture": "llama", "llama.context_length": 131072 } } };
   }
@@ -62,8 +62,9 @@ ok(Array.isArray(models) && models.length === 2, "discovers the two running mode
 const first = models.find((m) => m.id === "qwen4-35b-a3b-uncensored");
 const second = models.find((m) => m.id === "qwen38-uncensored:latest");
 ok(first && first.contextWindow === 65536 && first.reasoning === true, "num_ctx from /api/show becomes contextWindow; qwen3 flagged reasoning");
-ok(first.maxTokens === 16384 && first.input.join() === "text", "maxTokens capped and text-only input");
+ok(first.maxTokens === 16384 && first.input.join() === "text,image", "capabilities vision becomes image input");
 ok(second && second.contextWindow === 131072 && second.reasoning === false, "context_length read when num_ctx is absent; llama not reasoning");
+ok(second && second.input.join() === "text", "model without vision capability stays text-only");
 
 const blocked = await registered.cfg.refreshModels({ signal: new AbortController().signal, allowNetwork: false });
 ok(Array.isArray(blocked) && blocked.length === 0, "allowNetwork:false skips the network");
