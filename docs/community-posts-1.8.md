@@ -12,6 +12,7 @@ Links to use:
 - npm package: https://www.npmjs.com/package/appello-harness
 - Qwen4 guide: https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html
 - Setup and Android client guide: https://darktenebr01.github.io/appello-harness/guides/appello-harness-setup-android-client.html
+- Press kit: https://darktenebr01.github.io/appello-harness/press.html
 
 ## r/LocalLLaMA
 
