@@ -396,6 +396,10 @@
       <li><b>Open the web UI.</b> Browse to the printed URL, open the <b>Model</b> menu and pick a model. With Ollama running, the models you have pulled appear automatically. Toggle <b>Agent teamwork</b> to move between a single agent and the pi-crew team, and open <b>Automations</b> to schedule tasks that run in their own sessions while Appello/pi is running.</li>
     </ol>
     <p class="note">The setup wizard can also tick optional downloads for the Qwen4-35B-A3B model files (about 38 GB), a llama.cpp Windows runtime selected for your GPU (CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA, Vulkan for AMD/Intel, CPU fallback) and the adaptive Local Launchers setup. The launcher profiles VRAM on every start: 24 GB cards keep the tuned settings, while 12 GB/11 GB/8 GB cards automatically use more CPU MoE layers, smaller context and fewer extras. During downloads the progress bar shows a live percentage, with a final 100% when the files are complete.</p>
+    <h3 style="margin-top:28px">Pi package (npm)</h3>
+    <p class="section-lead" style="margin-bottom:14px">Running pi on your own? Install the package from npm:</p>
+    <pre><code>pi install npm:appello-harness</code></pre>
+    <p class="note">Package page: <a href="https://www.npmjs.com/package/appello-harness">npmjs.com/package/appello-harness</a> · npm-driven catalog: <a href="https://pi.dev/packages/appello-harness">pi.dev/packages/appello-harness</a>. Use this on a plain pi installation, not on top of the Windows installer, since both register the same extensions and bridge port.</p>
     <h3 style="margin-top:28px">Portable archive</h3>
     <p class="section-lead" style="margin-bottom:14px">Unzip <code>appello-harness.zip</code>, check the SHA-256 sidecar, then restore the runtime and project with Python 3.10+:</p>
     <pre><code>python restore_harness.py --remote-dir C:\Users\me\pi-remote</code></pre>
