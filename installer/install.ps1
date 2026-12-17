@@ -174,7 +174,7 @@ if (-not (Test-Path -LiteralPath $desktopExe)) {
 # during normal app updates too, so Local Launchers cards become adaptive
 # without the user having to re-tick the optional launcher download.
 function Get-LauncherSetting([string]$text, [string]$name) {
-  $pattern = '(?im)^\s*if not defined ' + [regex]::Escape($name) + ' set "' + [regex]::Escape($name) + '=([^"]*)"'
+  $pattern = '(?im)^\s*(?:if not defined ' + [regex]::Escape($name) + ' )?set "' + [regex]::Escape($name) + '=([^"]*)"'
   $m = [regex]::Match($text, $pattern)
   if ($m.Success) { return $m.Groups[1].Value }
   return $null

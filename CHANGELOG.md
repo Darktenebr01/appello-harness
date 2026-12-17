@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- **Fixed the automatic Qwen4 launcher migration for custom paths:** older installed launchers store `LLAMACPP`/`MODELDIR` as direct `set "NAME=..."` lines instead of `if not defined NAME set ...`. The migration now reads both forms so a card pointing at e.g. `F:\llm\llamacpp` and `F:\llm\models\qwen4-35b-a3b` keeps those paths when it is upgraded to the adaptive launcher. The installer copy regression test now covers both launcher formats.
+- Kept the 1.6 adaptive GPU/VRAM profiles, GPU-aware backend selection and the in-app update flow.
+
 ## 1.6
 
 - **Adaptive Qwen4 launcher:** `start-llamacpp-qwen4-tuned.cmd` now calls `qwen4-profile.ps1` on every start. It detects the GPU, VRAM, RAM and installed llama.cpp backend files, then emits `CTX`, `NCMOE`, `GPULAYERS`, `KV`, `DRAFTS`, `SPEC`, `VISION`, `BATCH` and `UBATCH` only for variables not already overridden by the user. A 24 GB card keeps the tuned profile (NCMOE=8, 64K context, q8_0 KV, MTP, vision); a 12 GB 5070 uses about NCMOE=30 and 16K context; an 11 GB 1080 Ti uses about NCMOE=32 and 8K without MTP/vision; 8 GB cards step down further; under 6 GB or no usable GPU falls back to CPU (`GPULAYERS=0`).

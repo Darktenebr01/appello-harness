@@ -13,7 +13,7 @@ if ($errors) { throw "installer/install.ps1 has parse errors: $($errors[0].Messa
 $funcs = $ast.FindAll({
   param($node)
   $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-    ($node.Name -eq "LongPath" -or $node.Name -eq "Copy-Section")
+    ($node.Name -eq "LongPath" -or $node.Name -eq "Copy-Section" -or $node.Name -eq "Get-LauncherSetting")
 }, $true)
 foreach ($func in $funcs) { Invoke-Expression $func.Extent.Text }
 
@@ -40,6 +40,11 @@ try {
   if ($helper -ne "NEW-HELPER") { throw "stale terminal helper was kept" }
   if ($settings -ne "USER-SETTINGS") { throw "user settings were overwritten" }
   if ($result.kept -ne 1 -or $result.copied -ne 2) { throw "unexpected copy result: $($result.copied) copied, $($result.kept) kept" }
+  $oldLauncher = "set `"LLAMACPP=F:\llm\llamacpp`"`r`nset `"MODELDIR=F:\llm\models\qwen4`"`r`n"
+  if ((Get-LauncherSetting $oldLauncher "LLAMACPP") -ne "F:\llm\llamacpp") { throw "old launcher LLAMACPP path was not parsed" }
+  if ((Get-LauncherSetting $oldLauncher "MODELDIR") -ne "F:\llm\models\qwen4") { throw "old launcher MODELDIR path was not parsed" }
+  $newLauncher = "if not defined LLAMACPP set `"LLAMACPP=C:\models`"`r`n"
+  if ((Get-LauncherSetting $newLauncher "LLAMACPP") -ne "C:\models") { throw "new launcher path was not parsed" }
   Write-Output "installer copy regression: OK"
 }
 finally {
