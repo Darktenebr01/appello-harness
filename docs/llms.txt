@@ -9,6 +9,8 @@
 - [Guides](https://darktenebr01.github.io/appello-harness/guides/)
 - [Blog](https://darktenebr01.github.io/appello-harness/blog/)
 - [Appello Harness 1.8 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.8.html)
+- [Qwen4 local coding agent setup](https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html)
+- [Appello Harness setup and Android client](https://darktenebr01.github.io/appello-harness/guides/appello-harness-setup-android-client.html)
 - [Source on GitHub](https://github.com/Darktenebr01/appello-harness)
 - [Latest release and downloads](https://github.com/Darktenebr01/appello-harness/releases/latest)
 - [Changelog](https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md)

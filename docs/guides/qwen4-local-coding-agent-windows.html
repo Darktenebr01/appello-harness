@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen4 Local Coding Agent Setup on Windows — llama.cpp, Ollama Shim and Appello Harness</title>
+<meta name="description" content="Set up Qwen4 35B-A3B locally on Windows for the pi coding agent: download the GGUF files, choose a llama.cpp backend, use the adaptive launcher and connect it through Appello Harness.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Qwen4 Local Coding Agent Setup on Windows">
+<meta property="og:description" content="Download Qwen4 35B, pick a llama.cpp backend and connect the local model to Appello Harness through the Ollama shim.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Qwen4 Local Coding Agent Setup on Windows","description":"Set up Qwen4 35B-A3B locally on Windows for Appello Harness with llama.cpp and the Ollama shim.","datePublished":"2026-12-17","dateModified":"2026-12-17","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../guides/">Guides</a> / Qwen4 local setup</p>
+  <p class="eyebrow">Qwen4 setup</p>
+  <h1>Qwen4 local coding agent setup on Windows</h1>
+  <p class="lead">The optional Qwen4 example installs a large local model (about 38 GB) and an adaptive llama.cpp launcher for Appello Harness. This guide covers the download, backend choice, launcher ports and the model settings that keep the 64K profile healthy.</p>
+
+  <h2>Before you download</h2>
+  <ul>
+    <li>A 64-bit Windows 10/11 machine with a recent NVIDIA, AMD or Intel GPU. A 24 GB card keeps the tuned profile; 12 GB, 11 GB and 8 GB cards automatically use more CPU experts and less context.</li>
+    <li>About 38 GB of free disk space for the three GGUF files, plus room for llama.cpp.</li>
+    <li>Node.js 22.19+ and Appello Harness installed. The installer can also tick the Qwen4 download during setup.</li>
+  </ul>
+
+  <h2>Option A: install from the Appello installer</h2>
+  <p>When running <code>AppelloHarness-Setup-1.8.exe</code>, tick the optional Qwen4 model, llama.cpp runtime and Local Launchers items. The installer runs the same download and setup logic described below, reports live progress and keeps the files in the standard user folders.</p>
+
+  <h2>Option B: run the setup script</h2>
+  <p>From a checkout of the repository, or from the <code>examples/qwen4-local</code> folder inside the portable archive:</p>
+<pre><code>powershell -ExecutionPolicy Bypass -File examples\qwen4-local\setup-qwen4.ps1</code></pre>
+  <p>Or double-click <code>setup-qwen4.cmd</code>. The script downloads the Q4_K_M GGUF, its MMProj vision file and the MTP draft file, verifies their sizes, fetches a Windows x64 <code>llama.cpp</code> build if needed, and installs the launcher and Ollama shim into <code>%USERPROFILE%\.pi\agent\launchers</code>.</p>
+  <p>Useful options include <code>-ModelDir</code>, <code>-LlamaCppDir</code>, <code>-LlamaCppBackend auto|cuda12|cuda13|vulkan|cpu</code>, <code>-SkipDownload</code>, <code>-SkipLlamaCpp</code> and <code>-Force</code>. Pass <code>-SkipSizeCheck</code> only if you know where the space is going.</p>
+
+  <h2>Pick the llama.cpp backend</h2>
+  <p>The default is <code>auto</code>:</p>
+  <ul>
+    <li>NVIDIA RTX 50-series (Blackwell): CUDA 13.5 build.</li>
+    <li>Other NVIDIA cards (Pascal, Ampere, Ada): CUDA 12.4 build.</li>
+    <li>AMD/Intel: Vulkan build.</li>
+    <li>Otherwise: CPU build. A 35B model on CPU is possible but very slow.</li>
+  </ul>
+  <p>Override with <code>-LlamaCppBackend</code> if your driver prefers a different build. An existing <code>llama-server.exe</code> is reused unless you pass <code>-ForceLlamaCpp</code>.</p>
+
+  <h2>Start the model</h2>
+  <ol>
+    <li>Open <b>More → Local Launchers</b> in Appello Harness and tick <code>start-llamacpp-qwen4-tuned</code>.</li>
+    <li>The launcher chooses a VRAM profile, starts <code>llama-server.exe</code> on <code>127.0.0.1:11435</code>, waits for health, then starts the Ollama shim on <code>127.0.0.1:11434</code>.</li>
+    <li>Open the <b>Model</b> menu in Appello Harness. The Ollama provider lists <code>qwen4-35b-a3b-uncensored</code> when the shim is running. Pick it.</li>
+  </ol>
+  <p>To check the selected profile without loading the model, run <code>start-llamacpp-qwen4-tuned.cmd profile</code>. The latest profile is written to <code>%LOCALAPPDATA%\AppelloHarness\qwen4-profile.json</code>.</p>
+
+  <h2>VRAM profile at a glance</h2>
+  <div class="card">
+    <p><b>22 GB+</b> keeps 65,536 context, vision and MTP. <b>16–21.9 GB</b> drops to 32,768 context and MTP off. <b>12–15.9 GB</b> uses 16,384 context. <b>8–11.9 GB</b> uses 8,192 context and vision off. <b>Under 6 GB</b> uses CPU fallback at 4,096. The launcher computes the number of CPU experts and warns when system RAM is low.</p>
+  </div>
+
+  <h2>Recommended model settings</h2>
+  <p>For Qwen4 on the 65,536-token context, keep <code>maxTokens</code> at <strong>16,384</strong>. A 32,000-token response budget leaves too little of the window for input, system prompt and tools. The local-models extension already defaults to 16,384.</p>
+  <p>If you see OOM or truncated responses, check the launcher window first; a smaller context or <code>NCMOE=6</code> can help on a 24 GB card if your build fits, otherwise let the adaptive profile choose. You can override paths or settings with environment variables such as <code>LLAMACPP</code>, <code>MODELDIR</code>, <code>CTX</code>, <code>NCMOE</code> and <code>PORT</code>.</p>
+
+  <h2>Keep long Qwen4 sessions healthy</h2>
+  <p>Qwen4 can tokenize dense command output at nearly one token per character, so one large tool result can look small to a character-based estimate and still consume most of a 64K window. Appello Harness 1.8 includes:</p>
+  <ul>
+    <li><b>Context guard:</b> caps shell/search output and file reads before saving, trims oversized results already in a session, and recovers the output budget after stale high-water usage.</li>
+    <li><b>Session memory:</b> replaces older completed turns with a compact memory card while preserving the full transcript. New chats in the workspace inherit previous memory.</li>
+  </ul>
+  <p>Run <code>/context-guard</code> to see active limits and <code>/session-memory status</code> to check memory state.</p>
+
+  <h2>Troubleshooting</h2>
+  <ul>
+    <li><b>Port 11434 is already in use:</b> stop the other Ollama process or set <code>PORT</code> before launching.</li>
+    <li><b>The model is not in the Model menu:</b> confirm the shim is running on port 11434 and refresh the menu.</li>
+    <li><b>CUDA errors:</b> try <code>-LlamaCppBackend vulkan</code> or a matching CUDA build; very old Pascal drivers may prefer Vulkan.</li>
+    <li><b>Out of memory:</b> let the adaptive profile lower the context, or override <code>CTX</code> to a smaller value.</li>
+    <li><b>No MTP draft support:</b> the launcher enables MTP only when the MTP file exists and the profile allows it.</li>
+  </ul>
+  <div class="note">The model files are downloaded from the Hugging Face repository linked in <code>examples/qwen4-local/README.md</code>. Re-running setup resumes partial files and preserves custom paths.</div>
+  <p><a class="readmore" href="../guides/">← All guides</a> · <a href="local-coding-agent-windows.html">Local coding agent overview</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>

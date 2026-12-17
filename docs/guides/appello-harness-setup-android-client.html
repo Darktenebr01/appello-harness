@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appello Harness Setup on Windows and Android Client Guide</title>
+<meta name="description" content="Install Appello Harness on Windows, launch the desktop app, connect a browser on your LAN, and sideload the optional Android WebView client with the same bridge URL and token.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/guides/appello-harness-setup-android-client.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Appello Harness Setup on Windows and Android Client Guide">
+<meta property="og:description" content="Install the Windows app, connect the web UI and set up the optional Android WebView client.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/guides/appello-harness-setup-android-client.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/mobile.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Appello Harness Setup on Windows and Android Client Guide","description":"Install Appello Harness on Windows and connect the optional Android client.","datePublished":"2026-12-17","dateModified":"2026-12-17","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/guides/appello-harness-setup-android-client.html"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../guides/">Guides</a> / Setup and Android client</p>
+  <p class="eyebrow">Install and connect</p>
+  <h1>Appello Harness setup on Windows and Android client</h1>
+  <p class="lead">One installer sets up the desktop app, the pi runtime and the web UI. From there you can open the same session in a browser on your network or on an Android phone. This guide walks through the first run and the optional phone client.</p>
+
+  <h2>Install on Windows</h2>
+  <ol>
+    <li>Download <code>AppelloHarness-Setup-1.8.exe</code> from the <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.8">1.8 release</a> and run it.</li>
+    <li>Confirm Node.js 22.19 or newer is available. Setup checks for it and can offer a winget install.</li>
+    <li>Choose the install folder and the optional downloads. The Qwen4 model and llama.cpp runtime are optional and large; skip them if you already use Ollama or another provider.</li>
+    <li>Finish setup and launch <b>Appello Harness</b> from the Desktop or Start Menu shortcut.</li>
+  </ol>
+  <p>The desktop shell is a WebView2 window. It starts the connected pi and the pi-remote bridge if they are not already running, opens maximized and shows the same session as the web UI. Your existing <code>settings.json</code>, credentials, sessions and bridge token are kept when you reinstall.</p>
+
+  <h2>First-run check</h2>
+  <ol>
+    <li>Open the <b>Model</b> menu and pick a configured provider or a running local model.</li>
+    <li>Open a workspace folder you trust. Use <b>Read Only</b> or <b>Workspace Write</b> unless you need <b>Full access</b>.</li>
+    <li>Send a short prompt. The response streams in the desktop app and the connected terminal tab.</li>
+    <li>Open the <b>Environment</b> card to see background jobs; open <b>Automations</b> to schedule recurring work.</li>
+  </ol>
+
+  <h2>Connect a browser on your network</h2>
+  <p>The bridge listens on port <code>8420</code> by default. On the PC open:</p>
+<pre><code>http://127.0.0.1:8420/</code></pre>
+  <p>From another device on the same Wi-Fi, use the PC's LAN IP:</p>
+<pre><code>http://192.168.1.20:8420/</code></pre>
+  <p>Replace the example IP with the address shown by the app or the terminal. Allow the port through Windows Firewall on a private network. Enter the bridge token when the UI asks; if the desktop app is already unlocked, the browser still needs its own unlock.</p>
+  <div class="note"><b>Security:</b> the bridge token, access modes and approval prompts are the main safeguards. Do not forward port 8420 directly from the internet. If you need remote access outside your LAN, put it behind a trusted VPN or a TLS reverse proxy.</div>
+
+  <h2>Optional Android client</h2>
+  <ol>
+    <li>Download <code>AppelloHarness-1.8.apk</code> from the same release page and copy it to the phone, or download it in the phone's browser.</li>
+    <li>Allow installation from that browser or file manager when Android asks; the APK is debug-signed and is meant for sideloading, not the Play Store.</li>
+    <li>Open the app and enter the same bridge URL (the PC's LAN address, not <code>127.0.0.1</code>) and the bridge token.</li>
+    <li>Keep the phone on the same Wi-Fi network as the PC. Open the chat, send a prompt and check that it appears in the desktop app.</li>
+  </ol>
+  <p>The phone layout is responsive, supports approval prompts and queued replies, and reloads itself when the bridge restarts or the web UI changes. The Android client requires Android 8.0 or newer.</p>
+
+  <h2>Portable archive instead of the installer</h2>
+  <p>If you prefer a portable setup, download <code>appello-harness.zip</code>, verify its SHA-256 sidecar, then restore it with Python 3.10+:</p>
+<pre><code>python restore_harness.py --remote-dir C:\Users\me\pi-remote</code></pre>
+  <p>Add <code>%USERPROFILE%\.pi\agent\bin</code> to PATH and run <code>pi</code> after restore. The setup exe automates the same steps.</p>
+
+  <h2>Updates and uninstall</h2>
+  <p><b>Settings → General</b> can check GitHub for a newer release, download the Windows installer, verify its SHA-256 checksum, install it silently and restart the app. Saved settings, credentials, sessions and the bridge token are kept.</p>
+  <p>To uninstall, run <code>installer\uninstall.ps1</code> or use the Windows uninstall entry. Your data under <code>%USERPROFILE%\.pi\agent</code> and your skills stay unless you pass <code>-Purge</code>.</p>
+
+  <h2>Troubleshooting</h2>
+  <ul>
+    <li><b>Phone cannot connect:</b> use the PC's LAN IP, check both devices are on the same network, and allow port 8420 in Windows Firewall.</li>
+    <li><b>Unlock page keeps returning:</b> the token may have changed after a reinstall; copy the current token.</li>
+    <li><b>Desktop works but browser does not:</b> the desktop uses localhost; a remote browser needs the LAN address.</li>
+    <li><b>Model menu is empty:</b> start Ollama or the Qwen4 launcher, then reopen the menu. For Qwen4 details see the <a href="qwen4-local-coding-agent-windows.html">Qwen4 guide</a>.</li>
+    <li><b>Long chats feel slow:</b> check the <a href="session-memory.html">session memory and context guard guide</a>.</li>
+  </ul>
+  <p><a class="readmore" href="../guides/">← All guides</a> · <a href="remote-pi-coding-agent.html">Remote pi workflow</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>
