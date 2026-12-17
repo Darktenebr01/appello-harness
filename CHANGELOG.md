@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.2
+
+- **Fixed chat and code rendering:** streaming, final and restored messages now use the same markdown renderer, so fenced code blocks always get the proper code block (header, copy/collapse, syntax colors). Tool results and user prompts are no longer rendered twice as plain assistant messages, ANSI escape garbage in code blocks is gone, and fenced blocks now accept language tags like `c++`, CRLF and unclosed fences.
+- **Fixed follow-scroll and Jump to latest:** the button now snaps to the newest message and re-arms auto-follow. Only deliberate user scrolling (mouse wheel up, scrollbar drag, touch drag toward older messages, scroll keys) pauses following; reaching the bottom or pressing the button resumes it. Streaming keeps following the latest message.
+- **Session-scoped background jobs:** job cards, the session bar count, the jobs popover and the Environment card only show background jobs started in the current chat. New Session starts clean; old jobs keep running and reappear when switching back to their chat. Clear finished only clears finished jobs for the current session.
+- **Cleaner empty chat:** the floating usage pill is hidden on the welcome screen so it no longer covers the "What are we building?" heading.
+- **Local model vision detection:** the local-models extension now reads Ollama `/api/show` `capabilities` (e.g. `vision`), so Qwen4 with the mmproj projector is advertised with image input on fresh installs instead of being reported as text-only.
+- **Desktop shell tray behavior:** closing the window with X now hides the app to the system tray so generation keeps running; the tray menu has Open Appello Harness and Quit Appello Harness. Quit (and the updater) still exits fully.
+- **Single-instance desktop app:** launching Appello Harness again activates/restores the existing window (including from the tray) instead of opening a second window.
+
 ## 1.6.1
 
 - **Fixed the automatic Qwen4 launcher migration for custom paths:** older installed launchers store `LLAMACPP`/`MODELDIR` as direct `set "NAME=..."` lines instead of `if not defined NAME set ...`. The migration now reads both forms so a card pointing at e.g. `F:\llm\llamacpp` and `F:\llm\models\qwen4-35b-a3b` keeps those paths when it is upgraded to the adaptive launcher. The installer copy regression test now covers both launcher formats.
