@@ -152,6 +152,33 @@ new GPU or a custom `NCMOE`). The latest computed profile is also written to
 the adaptive step. If another Ollama process is using port `11434`, stop it or set `PORT`
 before launching.
 
+## Context safety with local models
+
+Qwen4 can tokenize dense command output (Windows registry dumps, long paths, packed JSON) at close
+to one token per character. A single 50 KB tool result can therefore consume almost an entire
+64K context even though pi's character-based compaction estimate thinks it is only ~12K. When that
+result is the recent tail, compaction keeps it and the session reaches ~97% context; the next
+response is truncated and `/compact` may report `Nothing to compact (session too small)`.
+
+Appello Harness ships `product/extensions/context-guard.ts` to prevent that:
+
+- oversized tool results are capped before they are saved (default 8,000 chars for shell/search
+  output, 24,000 for file reads, 12,000 for other tools) with a visible truncation notice;
+- any oversized result already in a session is trimmed on the next request, so existing chats recover;
+- if previous usage is still over the model's input budget, all active tool results use a tighter
+  emergency cap for that request and the output budget is restored if stale usage would clamp it to
+  one token.
+
+Keep `maxTokens` at **16,384** for a Qwen4 model on a 65,536-token context (the local-models default).
+A 32,000-token `maxTokens` leaves only about 33,000 tokens for input plus the system prompt and tools.
+The `/context-guard` command shows the active caps and current context usage.
+
+Long chats also use the `session-memory` extension: older turns leave the live request and a compact
+hybrid memory card is kept in context, while the full transcript remains in pi's session file and
+the memory file under `~/.pi/agent/session-memory`. New chats in the same workspace load that memory
+and show a **Session memory** bar with an on/off toggle. The `pi-vcc` compaction override ships off
+when this feature is used so only one history-trimming system is in charge.
+
 ## macOS (Apple Silicon Metal / Intel CPU fallback)
 
 The Windows installer and desktop shell are Windows-only, but the local model setup is

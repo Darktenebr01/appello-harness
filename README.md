@@ -151,7 +151,7 @@ PATH entries and the payload. Your data in `.pi\agent` and your skills stay unle
 ## Install as a Pi package
 
 If you use plain pi, the repository root is also a Pi package: `package.json` exposes the
-`pi-remote`, `local-models` and `auto-continue` extensions plus the `appello-harness` skill, and
+`pi-remote`, `local-models`, `auto-continue`, `context-guard` and `session-memory` extensions plus the `appello-harness` skill, and
 includes the web UI. Install it from npm:
 
 ```powershell
@@ -175,6 +175,61 @@ actually running. Pull or delete a model in Ollama and reopen the menu.
 
 Test: `node --experimental-strip-types tools/test_local_models.mjs` (offline, against a fake Ollama
 server; 14 checks).
+
+### Context safety for local / long sessions
+
+`product/extensions/context-guard.ts` protects the model context from one pathological tool result
+filling the whole window. Qwen4's tokenizer can turn dense Windows registry/path output into almost
+**one token per character** (a 51 KB command dump was measured at 47,857 tokens), while compaction
+estimates output at roughly four characters per token. When such a result lands in the recent tail,
+compaction keeps it, the context reaches ~97%, the next response is truncated, and `/compact` reports
+`Nothing to compact (session too small)`.
+
+The guard:
+
+- caps tool results before they are saved (default 8,000 chars for shell/search output, 24,000 for
+  file reads, 12,000 for other tools);
+- trims oversized tool results already in the active context on every request, so an affected chat
+  recovers on the next message;
+- if the previous recorded usage is still over the model's input budget, uses a tighter emergency
+  cap for that request;
+- restores the output budget when stale high-water usage would otherwise clamp the next request to
+  one token (`max_tokens` is raised to a safe value after the prompt has been shrunk);
+- adds the `/context-guard` command to show current limits and usage.
+
+For a Qwen4 model on the 65,536-token context, keep `maxTokens` at **16,384** (the local-models
+default) rather than 32,000; 32,000 leaves too little input room once tool output is dense. The
+guard can be tuned with `APPELLO_CONTEXT_GUARD_TOOL_CHARS`, `APPELLO_CONTEXT_GUARD_EMERGENCY_CHARS`
+and `APPELLO_CONTEXT_GUARD_SAFETY_TOKENS`, or disabled with `APPELLO_CONTEXT_GUARD=0`.
+
+Test: `node --experimental-strip-types tools/test_context_guard.mjs` (offline).
+
+### Session memory / token trimming
+
+`product/extensions/session-memory.ts` keeps long chats cheap without needing a new chat:
+
+- It keeps the current turn and the newest completed turns verbatim, injects a compact
+  **memory card**, and lets older turns leave the live context. The original pi session JSONL is
+  never deleted; it remains the full transcript archive.
+- The card is **hybrid**: deterministic facts (goal, user requests, file edits, commands, errors,
+  to-dos) plus an optional model-written summary refreshed in the background.
+- A new chat in the same workspace automatically loads the previous session's memory and shows a
+  visible **Session memory** bar with an on/off toggle. The card is labelled background data, lists
+  the memory file and transcript paths, and relies on the existing `read`/`grep` tools — no extra
+  tool schema is added to every request.
+- The on/off toggle disables trimming and memory injection for that workspace (`disabled` marker);
+  memory files live under `~/.pi/agent/session-memory`. The `/session-memory` command supports
+  `status`, `on`, `off`, and `refresh`.
+- The composer's **Active memory** document icon now lists the **current session memory archive**
+  first (with its live content), followed by the normal AGENTS.md / CLAUDE.md files.
+- When session memory is enabled, `pi-vcc`'s `overrideDefaultCompaction` ships off so two summary
+  systems do not compete. Pi's normal compaction remains as a fallback.
+
+Env overrides: `APPELLO_SESSION_MEMORY=0`, `APPELLO_SESSION_MEMORY_DIR`,
+`APPELLO_SESSION_MEMORY_CARD_TOKENS`, `APPELLO_SESSION_MEMORY_RECENT_SHARE`,
+`APPELLO_SESSION_MEMORY_SUMMARY_TOKENS`, `APPELLO_SESSION_MEMORY_AUTOCARRY`.
+
+Test: `node --experimental-strip-types tools/test_session_memory.mjs` (offline).
 
 ### Ready-made Qwen4-35B-A3B local setup
 

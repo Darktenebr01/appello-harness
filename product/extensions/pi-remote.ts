@@ -15,8 +15,8 @@
 
 import { createServer, request as httpRequest } from "node:http";
 import { spawn } from "node:child_process";
-import { randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFile, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFile, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { readFile as readFileP, readdir as readdirP, rm as rmP, stat as statP, unlink as unlinkP } from "node:fs/promises";
 import { basename, join, extname, dirname, isAbsolute, resolve, sep, relative } from "node:path";
 import { homedir, networkInterfaces, tmpdir } from "node:os";
@@ -2541,8 +2541,39 @@ export default function piRemote(pi: ExtensionAPI) {
         // AGENTS.override.md, CLAUDE.md (and a MEMORY.md if present) from the
         // global agent dir and every ancestor of the workspace.
         collectMemory()
-          .then((r) => respond("get_memory", r))
+          .then((r) => {
+            // Also surface the current Session Memory archive first; the
+            // Active memory dialog is the human-readable view of what the
+            // model receives (and the full archive it can read on demand).
+            try {
+              const info = readSessionMemoryInfo(ctx);
+              const p = info.memoryPath;
+              if (p && existsSync(p)) {
+                const content = readFileSync(p, "utf8");
+                const st = statSync(p);
+                r.files = Array.isArray(r.files) ? r.files : [];
+                r.files.unshift({
+                  name: "Current session memory archive",
+                  path: p,
+                  scope: "session",
+                  content,
+                  size: content.length,
+                  mtime: st.mtimeMs,
+                });
+              }
+            } catch { /* fall back to AGENTS/CLAUDE memory files */ }
+            respond("get_memory", r);
+          })
           .catch((e: any) => respond("get_memory", { files: [], error: String(e?.message ?? e) }, false));
+        return;
+      }
+      case "get_session_memory": {
+        return respond(rec.type, readSessionMemoryInfo(ctx));
+      }
+      case "set_session_memory": {
+        const info = setSessionMemoryEnabled(ctx, rec.enabled !== false);
+        respond(rec.type, info);
+        broadcast({ type: "session_memory", ...info });
         return;
       }
       case "get_skills": {
@@ -3060,6 +3091,73 @@ export default function piRemote(pi: ExtensionAPI) {
     }
     for (const dir of chain) await take(dir, "project");
     return { files, cwd, at: Date.now(), searched: [agentDir, ...chain] };
+  }
+
+  // ---------- Session Memory (hybrid token trimming) ----------
+  // session-memory.ts owns the archive/card files. The bridge only exposes the
+  // current workspace/session state and the visible on/off switch.
+  const SESSION_MEMORY_DIR = process.env.APPELLO_SESSION_MEMORY_DIR || join(AGENT_DIR, "session-memory");
+  function memorySessionKey(fileOrId: string | null | undefined): string {
+    const raw = String(fileOrId || "session");
+    const base = basename(raw).replace(/\.jsonl$/i, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120) || "session";
+    const hash = createHash("sha256").update(raw).digest("hex").slice(0, 8);
+    return `${base}-${hash}`;
+  }
+  function memoryPaths(ctx: any) {
+    const cwd = String(ctx?.sessionManager?.getCwd?.() || process.cwd());
+    const abs = resolve(cwd);
+    const norm = process.platform === "win32" ? abs.toLowerCase() : abs;
+    const hash = createHash("sha256").update(norm).digest("hex").slice(0, 16);
+    const sessionFile = ctx?.sessionManager?.getSessionFile?.() || null;
+    const sessionId = ctx?.sessionManager?.getSessionId?.() || null;
+    const key = memorySessionKey(sessionFile || sessionId || "session");
+    const workspaceDir = join(SESSION_MEMORY_DIR, "workspaces", hash);
+    return {
+      cwd,
+      sessionFile,
+      sessionId,
+      key,
+      workspaceDir,
+      disabled: join(workspaceDir, "disabled"),
+      sessionJson: join(workspaceDir, "sessions", `${key}.json`),
+      sessionMd: join(workspaceDir, "sessions", `${key}.md`),
+    };
+  }
+  function readSessionMemoryInfo(ctx: any) {
+    const p = memoryPaths(ctx);
+    const available = existsSync(SESSION_MEMORY_DIR);
+    const enabled = !existsSync(p.disabled);
+    let state: any = null;
+    try { state = JSON.parse(readFileSync(p.sessionJson, "utf8")); } catch { /* no memory yet */ }
+    const has = !!state && typeof state === "object";
+    const cardActive = has ? !!state.cardActive : false;
+    return {
+      available,
+      enabled,
+      active: enabled && has && (cardActive || Number(state.archivedMessages || 0) > 0 || !!state.loadedFromPrevious),
+      sessionFile: p.sessionFile,
+      memoryPath: has ? (state.memoryPath || p.sessionMd) : p.sessionMd,
+      cardTokens: has ? Number(state.cardTokens || 0) : 0,
+      cardActive,
+      archivedMessages: has ? Number(state.archivedMessages || 0) : 0,
+      messageCount: has ? Number(state.messageCount || 0) : 0,
+      loadedFromPrevious: has ? !!state.loadedFromPrevious : false,
+      sourceSessionFile: has ? (state.sourceSessionFile || null) : null,
+      sourceSessionId: has ? (state.sourceSessionId || null) : null,
+      updatedAt: has ? (state.updatedAt || null) : null,
+      hasModelSummary: has ? !!state.modelSummary : false,
+      archiveFiles: has && Array.isArray(state.archiveFiles) ? state.archiveFiles : [],
+    };
+  }
+  function setSessionMemoryEnabled(ctx: any, enabled: boolean) {
+    const p = memoryPaths(ctx);
+    mkdirSync(p.workspaceDir, { recursive: true });
+    if (enabled) {
+      try { unlinkSync(p.disabled); } catch { /* already on */ }
+    } else {
+      writeFileSync(p.disabled, "off\n", "utf8");
+    }
+    return readSessionMemoryInfo(ctx);
   }
 
   const server = createServer(async (req, res) => {

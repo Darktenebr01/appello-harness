@@ -386,6 +386,20 @@
   }
   #chipsrow .chip:hover { background: var(--s2); filter: none; }
   #chipsrow .chip svg { width: 14px; height: 14px; color: var(--t2); flex: none; }
+  #sessionActions { display: inline-flex; align-items: center; gap: 1px; margin-left: 2px; }
+  #sessionActions .sbtn {
+    width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none;
+    color: var(--t2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  #sessionActions .sbtn:hover { background: var(--s2); color: var(--t5); filter: none; }
+  #sessionActions .sbtn svg { width: 15px; height: 15px; }
+  #sessionActions .sbtn.on { color: var(--accent-soft); }
+  #sessionActions .sbtn:disabled { opacity: .35; cursor: default; }
+  #liveClock {
+    display: inline-flex; align-items: center; flex: none;
+    padding: 4px 6px; color: var(--t2); font-size: 12.5px;
+    font-variant-numeric: tabular-nums; cursor: default;
+  }
   #status { font-size: 12px; color: var(--fg); }
   #tps { display: none; align-items: center; gap: 4px; color: var(--dim); font-size: 11.5px; flex: 0 0 auto; font-variant-numeric: tabular-nums; }
   #tps.on { display: inline-flex; }
@@ -606,6 +620,32 @@
   #goalbar.achieved .gicon { color: var(--green); }
   #goalbar.achieved .gtitle { color: var(--green-soft); }
   #goalbar.achieved #goaltext { color: var(--green-pale); }
+  /* ---------- Session memory (Token trimming) bar above the composer ---------- */
+  #memoryBar {
+    display: flex; align-items: center; gap: 9px; flex: none;
+    width: min(calc(100% - 2 * var(--chat-gutter)), var(--chat-max)); margin: 0 auto 8px; padding: 7px 10px 7px 12px; box-sizing: border-box;
+    background: var(--s2); border: 1px solid var(--s5); border-radius: 12px;
+    color: var(--t4); font-size: 12.5px; min-width: 0;
+  }
+  #memoryBar[hidden] { display: none; }
+  #memoryBar .mbicon { display: inline-flex; width: 15px; height: 15px; color: var(--t2); flex: none; }
+  #memoryBar .mbicon svg { width: 15px; height: 15px; }
+  #memoryBar .mbtitle { font-weight: 700; color: var(--t5); flex: none; }
+  #memoryText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t3); }
+  #memoryBar.off { border-color: var(--s4); }
+  #memoryBar.off .mbtitle { color: var(--t3); }
+  #memoryBar.off #memoryText { color: var(--t1); }
+  #memoryToggle {
+    position: relative; width: 34px; height: 18px; padding: 0; flex: none;
+    border-radius: 999px; border: 1px solid var(--s6); background: var(--s5); cursor: pointer;
+  }
+  #memoryToggle::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
+    border-radius: 50%; background: var(--t1); transition: transform .15s, background .15s;
+  }
+  #memoryToggle.on { background: var(--accent-dim); border-color: var(--accent-dim); }
+  #memoryToggle.on::after { transform: translateX(16px); background: var(--t6); }
+  #memoryToggle:hover { filter: none; border-color: var(--accent); }
   /* ---------- To-dos checklist above the composer ---------- */
   #todopanel {
     flex: none; width: min(calc(100% - 2 * var(--chat-gutter)), var(--chat-max)); margin: 0 auto 8px; box-sizing: border-box; min-width: 0;
@@ -1730,8 +1770,19 @@
       <button id="goalpause" type="button" title="Pause goal"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8.5" r="4.8"/><path d="M8 5.6v2.9M8 9.8v1.1" stroke-linecap="round"/></svg></button>
     </span>
   </div>
+  <div id="memoryBar" hidden>
+    <span class="mbicon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.4h5.4l2.8 2.8v8.4H4z"/><path d="M9.4 2.4v2.8h2.8M6 8h4.2M6 10.6h4.2"/></svg></span>
+    <span class="mbtitle">Session memory</span>
+    <span id="memoryText"></span>
+    <button id="memoryToggle" type="button" role="switch" aria-checked="true" aria-label="Session memory keeps recent turns raw and archives older turns into a compact memory card; click to turn it off for this workspace" title="Session memory keeps recent turns raw and archives older turns into a compact memory card; click to toggle"><span></span></button>
+  </div>
   <div id="chipsrow">
     <button class="chip" type="button" id="chipWsBtn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v5.2c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg><span id="chipSession">current workspace</span><span class="chev">&#9662;</span></button>
+    <span id="sessionActions" aria-label="Conversation actions">
+      <button type="button" class="sbtn" id="sessCopy" title="Copy"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><rect x="5.6" y="5.6" width="7.6" height="7.8" rx="1.6"/><path d="M10.4 5.6V4.4c0-.9-.7-1.6-1.6-1.6H4.4c-.9 0-1.6.7-1.6 1.6v4.4c0 .9.7 1.6 1.6 1.6h1.2"/></svg></button>
+      <button type="button" class="sbtn" id="sessBranch" title="Branch into a new conversation"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4" cy="8" r="1.5"/><circle cx="12" cy="4.5" r="1.5"/><circle cx="12" cy="11.5" r="1.5"/><path d="M5.3 7.4l5.2-2.3M5.3 8.6l5.2 2.3"/></svg></button>
+    </span>
+    <span id="liveClock" title="Current local time"></span>
   </div>
   <div id="attachbar"></div>
   <div id="queuebox" hidden></div>
@@ -1742,7 +1793,7 @@
       <div class="formside">
         <button id="clipbtn" type="button" title="Add files or run commands">&#43;</button>
         <button id="wsChip" type="button" title="Permissions &amp; workspace actions"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.1l5 1.9v4c0 2.9-2 5.1-5 5.9-3-.8-5-3-5-5.9V4z"/><path d="M5.9 8l1.5 1.5 2.7-2.9" stroke-linecap="round"/></svg><span id="wsChipLabel">Full access</span><span class="chev">&#9662;</span></button>
-        <button id="membtn" type="button" title="Active memory (AGENTS.md)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.4h5.4l2.8 2.8v8.4H4z"/><path d="M9.4 2.4v2.8h2.8M6 8h4.2M6 10.6h4.2" stroke-linecap="round"/></svg></button>
+        <button id="membtn" type="button" title="Active memory (current session archive + AGENTS.md)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.4h5.4l2.8 2.8v8.4H4z"/><path d="M9.4 2.4v2.8h2.8M6 8h4.2M6 10.6h4.2" stroke-linecap="round"/></svg></button>
         <button id="skillsbtn" type="button" title="Active skills"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M5.6 4.2h7.2M5.6 8h7.2M5.6 11.8h7.2"/><circle cx="3.2" cy="4.2" r=".9" fill="currentColor" stroke="none"/><circle cx="3.2" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="3.2" cy="11.8" r=".9" fill="currentColor" stroke="none"/></svg></button>
         <label class="imgbtn" for="file" title="Attach an image"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.7" y="3" width="12.6" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></label>
         <button id="tabbtn" type="button" title="Autocomplete the command (Tab)">&#8677;</button>
@@ -2500,6 +2551,7 @@ function handleEvent(ev) {
       const elapsed = turnStart ? Date.now() - turnStart : 0;
       turnStart = 0;
       setStreaming(false);
+      refreshSessionMemory();
       if (elapsed > 400) addCompletedFooter(elapsed);
       if (ev.aborted) {
         queueAutoFlush = false;
@@ -2551,6 +2603,7 @@ function handleEvent(ev) {
       clearQueued();
       statusEl.textContent = "";
       setTimeout(requestHistory, 250);
+      setTimeout(refreshSessionMemory, 300);
       if (pendingAutomationPrompt != null) setTimeout(applyPendingAutomationPrompt, 300);
       askCmd("get_todos").then((d) => {
         if (d && Array.isArray(d.todos)) applyTodos(d.todos);
@@ -2584,6 +2637,7 @@ function handleEvent(ev) {
       break;
     }
     case "session_delete_error": toast("Delete failed: " + (ev.message || "")); break;
+    case "session_memory": applySessionMemory(ev); break;
   }
 }
 
@@ -2653,19 +2707,66 @@ function attachAssistantFooter(el, ts) {
     const icon = (path) => '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + "</svg>";
     f.innerHTML =
       '<button type="button" class="fbtn fcopy" title="Copy">' + icon('<rect x="5.6" y="5.6" width="7.6" height="7.8" rx="1.6"/><path d="M10.4 5.6V4.4c0-.9-.7-1.6-1.6-1.6H4.4c-.9 0-1.6.7-1.6 1.6v4.4c0 .9.7 1.6 1.6 1.6h1.2"/>') + '</button>' +
-      '<button type="button" class="fbtn fup" title="Good response">' + icon('<path d="M5.4 7.2v5.2M5.4 7.2l2.4-4a1.4 1.4 0 0 1 2.6.8V6h2.2a1.2 1.2 0 0 1 1.2 1.4l-.7 3.6a1.4 1.4 0 0 1-1.4 1.1H5.4"/>') + '</button>' +
-      '<button type="button" class="fbtn fdown" title="Bad response">' + icon('<path d="M10.6 8.8V3.6M10.6 8.8l-2.4 4a1.4 1.4 0 0 1-2.6-.8V10H3.4a1.2 1.2 0 0 1-1.2-1.4l.7-3.6A1.4 1.4 0 0 1 4.3 3.9h6.3"/>') + '</button>' +
       '<button type="button" class="fbtn fshare" title="Share">' + icon('<path d="M8 2.6v7.6M5.2 7.4L8 10.2l2.8-2.8M3 12.6h10"/>') + '</button>' +
       '<span class="stamp"></span>';
     el.after(f);
     f.querySelector(".fcopy").onclick = () => copyPlain(el.innerText || "", () => toast("Copied"));
-    f.querySelector(".fup").onclick = () => { f.querySelector(".fup").classList.toggle("on"); f.querySelector(".fdown").classList.remove("on"); };
-    f.querySelector(".fdown").onclick = () => { f.querySelector(".fdown").classList.toggle("on"); f.querySelector(".fup").classList.remove("on"); };
     f.querySelector(".fshare").onclick = () => copyPlain(el.innerText || "", () => toast("Copied"));
   }
   const st = f.querySelector(".stamp");
   if (st) st.textContent = fmtStamp(ts);
+  syncSessionActions();
 }
+
+// Session-level actions next to the workspace folder: the same affordances as
+// the latest assistant footer, kept visible even when the message is scrolled
+// away. Branch forks the current session at its current leaf.
+function lastAssistantMessageEl() {
+  const els = chat.querySelectorAll(".msg.assistant");
+  return els.length ? els[els.length - 1] : null;
+}
+function lastAssistantFooterEl() {
+  const el = lastAssistantMessageEl();
+  if (!el) return null;
+  const f = el.nextElementSibling;
+  return f && f.classList && f.classList.contains("afoot") ? f : null;
+}
+function syncSessionActions() {
+  const has = !!lastAssistantMessageEl();
+  for (const id of ["sessCopy", "sessBranch"]) {
+    const b = $(id);
+    if (b) b.disabled = !has;
+  }
+}
+$("sessCopy").onclick = () => {
+  const el = lastAssistantMessageEl();
+  if (!el) { toast("Nothing to copy yet"); return; }
+  copyPlain(el.innerText || "", () => toast("Copied"));
+};
+$("sessBranch").onclick = () => {
+  askCmd("get_tree").then((d) => {
+    const leaf = (d && d.entries || []).find((e) => e.current);
+    if (!leaf) { toast("Nothing to branch yet \u2014 send a message first"); return; }
+    cmd({ type: "fork", entryId: leaf.id, position: "at" });
+    resetChat();
+    cmd({ type: "get_state" });
+  }).catch(() => toast("Could not read the session tree"));
+};
+syncSessionActions();
+
+// Live local clock next to the folder; updates once a second so the minute
+// rolls over promptly.
+function updateLiveClock() {
+  const el = $("liveClock");
+  if (!el) return;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  el.textContent = hh + ":" + mm;
+  el.title = "Current local time — " + now.toLocaleTimeString();
+}
+updateLiveClock();
+setInterval(updateLiveClock, 1000);
 
 function cursor() { return '<span class="pulse" style="color:var(--accent)">&#9612;</span>'; }
 
@@ -4755,6 +4856,7 @@ function resetChat() {
   historyRefreshPending = false;
   historyLoaded = false; historyRequested = false;
   refreshJobs();
+  syncSessionActions();
 }
 
 // ---------- attachments ----------
@@ -8796,7 +8898,9 @@ es.onmessage = (e) => {
   let ev; try { ev = JSON.parse(e.data); } catch { return; }
   handleEvent(ev);
   // track state from responses too
-  if (ev.type === "response" && ev.command === "get_state") { updateMeta(ev.data); requestHistory(); }
+  if (ev.type === "response" && ev.command === "get_state") { updateMeta(ev.data); requestHistory(); refreshSessionMemory(); }
+  if (ev.type === "response" && ev.command === "get_session_memory") applySessionMemory(ev.data);
+  if (ev.type === "response" && ev.command === "set_session_memory") applySessionMemory(ev.data);
   if (ev.type === "response" && ev.command === "get_messages" && ev.success) renderHistory(ev.data.messages || []);
 };
 
@@ -9128,6 +9232,70 @@ function updateMeta(data) {
   if (data.theme) applyThemeState(data.theme);
 }
 
+// ---------- Session memory (Token trimming) banner ----------
+let sessionMemory = null;
+let memoryRefreshTimer = 0;
+function refreshSessionMemory() {
+  if (memoryRefreshTimer) clearTimeout(memoryRefreshTimer);
+  memoryRefreshTimer = setTimeout(() => {
+    memoryRefreshTimer = 0;
+    cmd({ type: "get_session_memory" });
+  }, 120);
+}
+function applySessionMemory(d) {
+  const bar = $("memoryBar");
+  if (!bar) return;
+  if (!d || d.available === false) {
+    bar.hidden = true;
+    sessionMemory = d || null;
+    positionUsagePill();
+    return;
+  }
+  sessionMemory = d;
+  bar.hidden = false;
+  memoryCache = null;
+  const on = d.enabled !== false;
+  bar.classList.toggle("off", !on);
+  const btn = $("memoryToggle");
+  const shortHelp = on
+    ? "Session memory is ON. Recent turns stay verbatim; older completed turns are archived and replaced in the live prompt by a compact memory card (goal, decisions, files, errors, to-dos, optional model summary). The full transcript is preserved. Click to turn it off for this workspace."
+    : "Session memory is OFF. Older turns are not archived into the compact memory card; the full history stays in the live prompt (normal fallback compaction still applies). Click to turn it on for this workspace.";
+  const help = shortHelp;
+  if (btn) {
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-checked", on ? "true" : "false");
+    btn.title = help;
+    btn.setAttribute("aria-label", help);
+  }
+  const bits = [on ? "On" : "Off"];
+  if (!on) {
+    bits.push("older turns stay in the live prompt");
+  } else {
+    if (d.loadedFromPrevious) bits.push("loaded from previous chat");
+    if (d.archivedMessages) bits.push(d.archivedMessages === 1 ? "1 older message archived" : d.archivedMessages + " older messages archived");
+    if (d.cardActive && d.cardTokens) bits.push(fmtTok(d.cardTokens) + " card tokens");
+    if (d.cardActive && d.hasModelSummary) bits.push("summary ready");
+    if (!d.loadedFromPrevious && !d.archivedMessages && !d.cardActive) bits.push("ready");
+  }
+  const text = $("memoryText");
+  if (text) text.textContent = bits.join(" \u00b7 ");
+  bar.title = help;
+  const memBtn = $("membtn");
+  if (memBtn) {
+    memBtn.title = d.memoryPath
+      ? ("Active memory — current session memory archive\n" + d.memoryPath)
+      : "Active memory (AGENTS.md)";
+  }
+  positionUsagePill();
+}
+$("memoryToggle").onclick = () => {
+  const want = !(sessionMemory && sessionMemory.enabled !== false);
+  sessionMemory = { ...(sessionMemory || {}), enabled: want };
+  applySessionMemory(sessionMemory);
+  cmd({ type: "set_session_memory", enabled: want });
+  toast(want ? "Session memory on" : "Session memory off");
+};
+
 // ---------- session token / context strip ----------
 function fmtTok(n) {
   if (!n) return "0";
@@ -9257,6 +9425,8 @@ function positionUsagePill() {
     topOfVisible(chips),
     topOfVisible($("attachbar")),
     topOfVisible($("queuebox")),
+    topOfVisible($("goalbar")),
+    topOfVisible($("memoryBar")),
     topOfVisible($("todopanel"))
   );
   const top = Math.max(6, blockTop - pill.offsetHeight - 8);
@@ -9278,6 +9448,7 @@ function positionScrollFab() {
     topOfVisible($("attachbar")),
     topOfVisible($("queuebox")),
     topOfVisible($("goalbar")),
+    topOfVisible($("memoryBar")),
     topOfVisible($("todopanel"))
   );
   if (!Number.isFinite(blockTop)) return;

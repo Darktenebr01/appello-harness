@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Session memory / token trimming:** added `product/extensions/session-memory.ts`. Long chats keep the current turn plus the newest complete turns verbatim, inject a compact hybrid memory card (deterministic facts + optional background model summary), and archive older turns without deleting pi's original session transcript. A new chat in the same workspace automatically carries the previous session's memory and shows a visible **Session memory** bar with an on/off toggle in the web UI; `/session-memory` supports `status`/`on`/`off`/`refresh`. Memory files live under `~/.pi/agent/session-memory/<workspace-hash>/` and the card points at the memory file + full transcript so models use the existing `read`/`grep` tools instead of adding new tool schemas. `pi-vcc`'s default compaction override now ships off so there are not two competing summary systems.
+- **Memory dialog:** the composer's Active memory icon now shows the current session memory archive first (with its live content and path), then AGENTS.md/CLAUDE.md. The Session memory bar also explains its behavior in its hover tooltip and no longer overlaps the usage strip.
+- **Composer folder row:** added session-level Copy and Branch actions and a live local clock next to the workspace folder; removed the unused Good/Bad response buttons.
+- **Context guard for dense local-model output:** added `product/extensions/context-guard.ts`. It caps oversized tool results before saving (8,000 chars for shell/search output, 24,000 for file reads), trims oversized tool results already present in an active session on every request, uses an emergency cap when previous usage is still over the model's input budget, and restores a sane output-token budget when stale high-water usage would otherwise clamp the next request to one token. `/context-guard` reports the active limits and usage. This prevents sessions from reaching ~97% context because a single command dump tokenized at nearly one token per character, which previously left compaction with "Nothing to compact".
+- **Regression coverage:** `tools/test_context_guard.mjs` is now part of the release workflow.
+- **Session memory regression:** `tools/test_session_memory.mjs` is part of the release workflow.
+- **Qwen4 guidance:** keep `maxTokens` at 16,384 on a 65,536-token local context; local-models already defaults to 16,384.
+
 ## 1.7.0
 
 - **New Automation tasks feature:** a full-page Automation tasks view in the sidebar for scheduling recurring pi agent work. It includes Enabled / Paused / Ended / All tabs, search, eight recommended templates (Daily brief, Weekly review, Issue scan, Plugin compatibility check, Topic and paper tracking, Branch and worktree cleanup, Weather and travel, Weekly workout plan), and a + New menu with Create manually and Create in a session.

@@ -18,6 +18,10 @@ jobs:
         with: { node-version: "24" }
       - name: Run extension tests
         run: node --experimental-strip-types tools/test_local_models.mjs
+      - name: Run context guard regression
+        run: node --experimental-strip-types tools/test_context_guard.mjs
+      - name: Run session memory regression
+        run: node --experimental-strip-types tools/test_session_memory.mjs
       - name: Run installer copy regression
         shell: pwsh
         run: pwsh -NoProfile -File tools/test_installer_copy.ps1

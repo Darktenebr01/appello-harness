@@ -21,6 +21,8 @@ machine's checkout, live bridge and publishing notes.
 | Bridge extension | `product/extensions/pi-remote.ts` (installed: `~/.pi/agent/extensions/pi-remote.ts`) |
 | Local models extension | `product/extensions/local-models.ts` |
 | Auto-continue extension | `product/extensions/auto-continue.ts` |
+| Context guard extension | `product/extensions/context-guard.ts` |
+| Session memory / token trimming extension | `product/extensions/session-memory.ts` |
 | Web UI (single file) | `web/index.html` (served by the bridge) |
 | Settings dialog | `web/index.html`; commands handled in `pi-remote.ts` (see **Settings** below) |
 | Skill source / installed copy | `product/skills/appello-harness/SKILL.md` / `~/.agents/skills/appello-harness/SKILL.md` |
@@ -176,6 +178,56 @@ contextWindow, qwen3/r1 → reasoning, llava/vl → image input). `get_available
 bridge refreshes provider catalogs (4 s budget) before listing, so the web UI's Model menu
 shows what is actually running. Test with `node tools/test_local_models.mjs` against a fake
 Ollama server.
+
+## Context guard (`product/extensions/context-guard.ts`)
+
+- Guards against one giant tool result filling the context. Qwen4 tokenizes dense Windows
+  registry/path output at nearly one token per character (51,323 chars = 47,857 tokens), while
+  compaction estimates chars/4 and keeps that result as the recent tail; context reaches ~97%,
+  the next response is truncated, and `/compact` says `Nothing to compact (session too small)`.
+- `tool_result` hook caps text parts before saving: shell/search 8,000 chars, read 24,000,
+  other tools 12,000. Image parts are preserved.
+- `context` hook caps oversized tool results already in the session on every request. If
+  `ctx.getContextUsage().tokens` exceeds `contextWindow - maxTokens - safety`, it applies
+  emergency caps (shell 1,500, read 6,000, other 2,500) for that request.
+- `before_provider_request` hook: pi-ai's `clampMaxTokensToContext` uses the last recorded
+  usage, which can clamp the next request to 1 output token even after the guard shrank the
+  prompt. If the payload has `max_tokens`/`max_completion_tokens`/`max_output_tokens` below
+  1024, estimate payload input conservatively (tool text /1.5, other /3, images 1500 each) and
+  restore a safe budget (at least 1024, capped by model maxTokens).
+- Env: `APPELLO_CONTEXT_GUARD=0`, `APPELLO_CONTEXT_GUARD_TOOL_CHARS`,
+  `APPELLO_CONTEXT_GUARD_EMERGENCY_CHARS`, `APPELLO_CONTEXT_GUARD_SAFETY_TOKENS`. `/context-guard`
+  reports limits + usage. Test: `node --experimental-strip-types tools/test_context_guard.mjs`.
+- For Qwen4 (65,536 context) keep `maxTokens` at 16,384, not 32,000. local-models already
+  defaults to 16,384.
+
+## Session memory / token trimming (`product/extensions/session-memory.ts`)
+
+- Keeps the current user turn plus the newest complete turns raw. Older turns leave the live request
+  and a compact hybrid card is injected as a system message: deterministic facts (goal, user
+  requests, decisions, files touched, commands, errors, to-dos) plus an optional background model
+  summary. pi's session JSONL is never edited; the card points at the memory file and full transcript
+  for `read`/`grep`. No new tool schema is registered (it would cost context every request).
+- Storage: `~/.pi/agent/session-memory/workspaces/<sha256(cwd).slice(0,16)>/sessions/<session-key>.json|md`
+  plus `latest.json`. `disabled` in the workspace dir turns the feature off for that workspace.
+  `APPELLO_SESSION_MEMORY_DIR` overrides the root; `APPELLO_SESSION_MEMORY=0` disables it;
+  `APPELLO_SESSION_MEMORY_RECENT_SHARE` (default 0.55), `..._CARD_TOKENS` (3000),
+  `..._SUMMARY_TOKENS` (512), `..._SUMMARY_EVERY` (8 messages), `..._AUTOCARRY`
+  override behavior. Automation children do not publish/load cross-session memory by default.
+- A new chat in the same workspace (`branchMessages <= 1`) loads the previous session's card
+  (`loadedFromPrevious`, `sourceSessionFile`). Session start also writes state for the web banner.
+  The memory card is injected only when trimming, loaded-from-previous, or an existing archived
+  count; short chats normally add zero card tokens to the live prompt.
+- Bridge (installed pi-remote): `get_session_memory` reads the current session state + workspace
+  `disabled` marker; `set_session_memory {enabled}` writes/removes `disabled` and broadcasts
+  `session_memory`. The web UI renders `#memoryBar` above the composer with an on/off toggle,
+  shown when the session-memory root exists. `/session-memory status|on|off|refresh` is the TUI
+  command.
+- `product/config/pi-vcc-config.json` now ships `overrideDefaultCompaction: false`; session memory
+  is the primary historical trimmer, pi's normal compaction remains as fallback, and VCC no longer
+  produces a competing summary.
+- Tests: `node --experimental-strip-types tools/test_session_memory.mjs`; real-model checks cover
+  auto-carry of a new chat and trimming a copied session while the transcript stays intact.
 
 ## auto-continue.ts
 

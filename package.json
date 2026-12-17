@@ -1,7 +1,7 @@
 {
   "name": "appello-harness",
   "version": "1.7.0",
-  "description": "Windows distribution and Pi package for the pi coding agent with a self-hosted web and phone bridge, scheduled Automation tasks, live browser demo, dynamic Ollama discovery, background jobs and an Agent teamwork switch.",
+  "description": "Windows distribution and Pi package for the pi coding agent with a self-hosted web and phone bridge, scheduled Automation tasks, session memory, context safety, live browser demo, dynamic Ollama discovery, background jobs and an Agent teamwork switch.",
   "license": "MIT",
   "author": "Darktenebr01",
   "homepage": "https://darktenebr01.github.io/appello-harness/",
@@ -23,6 +23,8 @@
     "automation-tasks",
     "scheduled-tasks",
     "scheduler",
+    "session-memory",
+    "token-trimming",
     "background-jobs",
     "agent-teamwork"
   ],
@@ -47,7 +49,9 @@
     "extensions": [
       "./product/extensions/pi-remote.ts",
       "./product/extensions/local-models.ts",
-      "./product/extensions/auto-continue.ts"
+      "./product/extensions/auto-continue.ts",
+      "./product/extensions/context-guard.ts",
+      "./product/extensions/session-memory.ts"
     ],
     "skills": [
       "./product/skills/appello-harness"
