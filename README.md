@@ -1,13 +1,13 @@
 # Appello Harness — Pi Remote web UI, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.6.2-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.6.3-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-15%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.6.2` now, `1.6.x` for small changes, `1.7` and above for major changes.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.6.3` now, `1.6.x` for small changes, `1.7` and above for major changes.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
@@ -89,7 +89,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.6.2.exe`** from the
+Download **`AppelloHarness-Setup-1.6.3.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. The setup is a native Windows wizard with
 Next/Back pages, the Appello logo, a live progress log with download percentages and optional
@@ -171,6 +171,9 @@ a one-command resumable downloader for the three GGUF files (`Qwen4-35B-A3B-Unce
 `mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` and `mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`), plus the
 adaptive `start-llamacpp-qwen4-tuned.cmd` launcher, its GPU/VRAM profile helpers
 (`qwen4-profile.ps1`, `qwen4-hardware.ps1`) and the `shim.js` Ollama API shim it needs.
+On macOS, `examples/qwen4-local/setup-qwen4-macos.sh` installs the Apple Silicon Metal /
+Intel CPU launcher (`start-llamacpp-qwen4-macos.command`) and the same `shim.js`; the
+Windows installer and desktop app remain Windows-only.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File examples\qwen4-local\setup-qwen4.ps1

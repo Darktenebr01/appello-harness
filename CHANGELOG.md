@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.3
+
+- **macOS local Qwen4 support:** added `examples/qwen4-local/setup-qwen4-macos.sh` and `examples/qwen4-local/start-llamacpp-qwen4-macos.command`. The setup script downloads the same three GGUF files with resumable `curl`, finds or downloads a macOS `llama.cpp` build (`--brew` supported), and installs the launcher, `shim.js` and `qwen4-macos.env` into `~/.pi/agent/launchers`. The launcher detects Apple Silicon and unified memory, uses Metal (`GPULAYERS=99`) with RAM-based context/batch defaults, loads the mmproj projector for vision, starts the Ollama shim on `11434`, and falls back to CPU layers on Intel Macs. MTP speculative decoding stays off by default on macOS. The Windows installer and desktop shell remain Windows-only; macOS uses pi + pi-remote manually with these scripts.
+- **Message rendering, follow-scroll, session-scoped background jobs, tray/single-instance desktop shell and local-model vision detection** from 1.6.2 remain included.
+
 ## 1.6.2
 
 - **Fixed chat and code rendering:** streaming, final and restored messages now use the same markdown renderer, so fenced code blocks always get the proper code block (header, copy/collapse, syntax colors). Tool results and user prompts are no longer rendered twice as plain assistant messages, ANSI escape garbage in code blocks is gone, and fenced blocks now accept language tags like `c++`, CRLF and unclosed fences.

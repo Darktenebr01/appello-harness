@@ -152,6 +152,46 @@ new GPU or a custom `NCMOE`). The latest computed profile is also written to
 the adaptive step. If another Ollama process is using port `11434`, stop it or set `PORT`
 before launching.
 
+## macOS (Apple Silicon Metal / Intel CPU fallback)
+
+The Windows installer and desktop shell are Windows-only, but the local model setup is
+also available as a shell script and Finder-double-clickable launcher:
+
+```bash
+bash examples/qwen4-local/setup-qwen4-macos.sh
+```
+
+The macOS setup:
+
+- downloads the same three GGUF files with resumable `curl` downloads (about 38 GB, free
+  space checked),
+- uses an existing `llama-server` (Homebrew's `llama.cpp` or a custom build in
+  `~/llamacpp`), or downloads the latest macOS `llama.cpp` build for the current
+  architecture (`--brew` installs via Homebrew instead),
+- installs `start-llamacpp-qwen4-macos.command`, `shim.js` and the `qwen4-macos.env` path
+  defaults into `~/.pi/agent/launchers`.
+
+Run it in Finder or from Terminal:
+
+```bash
+~/.pi/agent/launchers/start-llamacpp-qwen4-macos.command          # vision + text
+~/.pi/agent/launchers/start-llamacpp-qwen4-macos.command text     # text only
+~/.pi/agent/launchers/start-llamacpp-qwen4-macos.command profile  # show detected profile
+```
+
+On Apple Silicon the launcher uses llama.cpp's Metal backend (`GPULAYERS=99`) and picks
+context/batch defaults from unified memory (`64 GB+` → 64K context, `48 GB+` → 32K,
+`32 GB+` → 16K, lower → 8K with a warning). The Qwen4 Q4_K_M model is about 33.5 GiB, so
+40 GB+ unified memory is recommended. Intel Macs default to CPU layers (`GPULAYERS=0`).
+`VISION=1` loads the mmproj projector when present; MTP speculative decoding is off by
+default on macOS (`SPEC=0`) and can be enabled with `SPEC=1`. Override any setting via
+environment variables: `MODELDIR`, `LLAMACPP`, `CTX`, `GPULAYERS`, `BATCH`, `UBATCH`,
+`VISION`, `SHIM`, `PORT`, `LOG`.
+
+The Ollama shim listens on `127.0.0.1:11434` and forwards to llama-server on `11435`, so
+point pi (`OLLAMA_HOST=http://127.0.0.1:11434`) at it. Run pi and the pi-remote web UI
+manually on macOS; the Windows setup executable and native desktop shell do not apply.
+
 ## Files
 
 | File | Purpose |
@@ -161,6 +201,8 @@ before launching.
 | `start-llamacpp-qwen4-tuned.cmd` | Adaptive llama.cpp + shim launcher (same filename used by existing Local Launchers cards). |
 | `qwen4-profile.ps1` | Runs at launch, detects GPU/VRAM and emits the default settings; supports `profile`/JSON. |
 | `qwen4-hardware.ps1` | Shared GPU/VRAM/RAM detection via `nvidia-smi`, registry and WMI. |
+| `setup-qwen4-macos.sh` | macOS setup: resumable GGUF downloads, macOS llama.cpp lookup/install and launcher installation. |
+| `start-llamacpp-qwen4-macos.command` | macOS Metal/CPU launcher with unified-memory profile, text/vision modes and the Ollama shim. |
 | `shim.js` | Ollama-compatible API shim in front of llama-server. |
 
 Model license and usage terms come from the Hugging Face repository and the upstream
