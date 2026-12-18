@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appello Harness 1.9.3 — In-Client Updates That Keep You Working</title>
+<meta name="description" content="Appello Harness 1.9.3 downloads and verifies updates in the background while the app stays usable, fixes the desktop shell version, and installs updates in-client.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.3.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Appello Harness 1.9.3 — In-Client Updates That Keep You Working">
+<meta property="og:description" content="Background downloads, live update status, and a desktop shell that finally reports the release version.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.3.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Appello Harness 1.9.3: in-client updates that keep you working","description":"Release notes for Appello Harness 1.9.3.","datePublished":"2026-12-18","dateModified":"2026-12-18","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.3.html","image":"https://darktenebr01.github.io/appello-harness/ui-overview.png"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../blog/">Blog</a> / Appello Harness 1.9.3</p>
+  <p class="eyebrow">Release · 1.9.3</p>
+  <h1>Appello Harness 1.9.3: in-client updates that keep you working</h1>
+  <p class="meta">December 18, 2026 · by Darktenebr01</p>
+  <p class="lead">Version 1.9.3 makes the in-client updater get out of your way. After accepting an update, the installer downloads and verifies in the background while the app stays usable; when it is ready, Appello installs it and restarts. This release also fixes the desktop shell version that had stayed at 1.7.0 through 1.9.2.</p>
+
+  <h2>Update without stopping your work</h2>
+  <p>Previously, accepting an update opened a modal download window and the app could not be used until the 95 MB installer finished. Now the download and SHA-256 verification run off the UI thread. You can keep using the workspace while it happens, and the <b>Settings → General</b> update card shows the download, verification and installation phases. Tray notifications mark the start and completion.</p>
+  <p>When the installer is verified and ready, Appello closes the shell, runs the installer silently and restarts itself. The installer waits for the app process, updates the runtime while keeping settings, credentials, sessions and the bridge token, then relaunches the app.</p>
+
+  <h2>Why Settings still said 1.7.0</h2>
+  <p>The release workflow had been embedding the committed desktop executable without rebuilding it. The desktop shell in the 1.9.1 and 1.9.2 installers was still the 1.7.0 binary, even though the bridge and web UI had updated. That is why the Settings page showed <code>Appello Harness 1.7.0</code> while the rest of the app was newer.</p>
+  <p>Every tagged release now builds <code>desktop\AppelloHarness.Desktop.csproj</code> from source before building the installer. The desktop shell in 1.9.3 embeds the 1.9.3 version resource.</p>
+
+  <h2>Copies outside the standard install folder</h2>
+  <p>A development or portable copy is not inside the standard <code>%USERPROFILE%\pi-remote</code> layout. When the in-client updater runs from such a copy, it installs the verified release into the standard folder and launches that copy. A standard install updates in place.</p>
+
+  <h2>Upgrading from 1.7.0</h2>
+  <p>The 1.7.0 desktop shell cannot load the new background updater code, so a one-time manual install of 1.9.3 is needed for that shell. After that, future updates download in the background and install from inside the app. Download <code>AppelloHarness-Setup-1.9.3.exe</code> from the <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.3">v1.9.3 release</a>; the portable <code>appello-harness.zip</code>, the debug-signed Android client and SHA-256 checksums are on the same page.</p>
+  <p>The npm package remains at 1.8.0; publishing 1.9.3 is pending. The live browser demo and the guides have been refreshed for 1.9.3. The 1.9.2 release post remains available for the live research, live run monitor and compaction fixes.</p>
+
+  <div class="note">Appello Harness is an independent open-source project for the pi coding agent. pi is developed by pi.dev and is not affiliated with this project.</div>
+  <p><a class="readmore" href="../blog/">← All posts</a> · <a href="appello-harness-1.9.2.html">Read the 1.9.2 release post</a> · <a href="../guides/">Guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · MIT license</p>
+  </div>
+</footer>
+</body>
+</html>

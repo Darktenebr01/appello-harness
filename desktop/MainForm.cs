@@ -19,7 +19,10 @@ internal sealed class MainForm : Form
     private readonly ContextMenuStrip _trayMenu = new();
     private readonly EventWaitHandle? _showExistingEvent;
     private CoreWebView2Environment? _environment;
-    private bool _updating;
+    private bool _checkingUpdate;
+    private bool _updateDownloading;
+    private CancellationTokenSource? _updateCts;
+    private object? _updateState;
     private bool _allowExit;
     private bool _trayHintShown;
 
@@ -93,6 +96,7 @@ internal sealed class MainForm : Form
         };
         FormClosed += (_, _) =>
         {
+            try { _updateCts?.Cancel(); _updateCts?.Dispose(); } catch { /* best-effort */ }
             try { _trayIcon.Visible = false; _trayIcon.Dispose(); } catch { /* already disposed */ }
             try { _trayMenu.Dispose(); } catch { /* already disposed */ }
             CloseAllNativeBrowsers();
@@ -139,6 +143,7 @@ internal sealed class MainForm : Form
     private void QuitFromTray()
     {
         _allowExit = true;
+        try { _updateCts?.Cancel(); } catch { /* best-effort */ }
         try { _trayIcon.Visible = false; } catch { /* already disposed */ }
         Close();
     }
@@ -203,90 +208,229 @@ internal sealed class MainForm : Form
 
     private async Task CheckForUpdatesAsync(bool manual)
     {
-        if (_updating) return;
-        var result = await UpdateChecker.CheckAsync();
-        if (IsDisposed) return;
-        if (result is null)
+        if (_updateDownloading)
         {
-            if (manual)
-            {
-                MessageBox.Show(
-                    this,
-                    "Could not check for updates from GitHub.\r\n\r\n" +
-                    "Check your internet connection and try again.",
-                    "Appello Harness",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-            }
+            if (manual) NotifyUpdate(
+                "Appello Harness",
+                "An update is already downloading in the background.",
+                ToolTipIcon.Info);
             return;
         }
-        if (result.IsNewer)
+        if (_checkingUpdate) return;
+        _checkingUpdate = true;
+        try
         {
-            var canSelfUpdate = UpdateInstaller.TryGetInstallRoot(out var installRoot) &&
-                                !string.IsNullOrWhiteSpace(result.InstallerName) &&
-                                !string.IsNullOrWhiteSpace(result.InstallerUrl) &&
-                                !string.IsNullOrWhiteSpace(result.InstallerSha256Url);
-            if (!canSelfUpdate)
+            SetUpdateState(null, null, null, null);
+            var result = await UpdateChecker.CheckAsync();
+            if (IsDisposed) return;
+            if (result is null)
             {
-                var fallback = MessageBox.Show(
-                    this,
-                    "Appello Harness " + result.LatestVersion + " is available (you have " + AppInfo.Version + ").\r\n\r\n" +
-                    "This copy cannot install updates automatically. Open the GitHub release page to download it?",
-                    "Update available",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Information);
-                if (fallback == DialogResult.Yes) OpenInDefaultBrowser(result.ReleaseUrl);
-                return;
-            }
-
-            var answer = MessageBox.Show(
-                this,
-                "Appello Harness " + result.LatestVersion + " is available (you have " + AppInfo.Version + ").\r\n\r\n" +
-                "Download and install it now?\r\n\r\n" +
-                "The app and its pi bridge will restart when the update finishes. Saved sessions and settings are kept.",
-                "Update available",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Information);
-            if (answer != DialogResult.Yes) return;
-
-            _updating = true;
-            try
-            {
-                using var download = new UpdateDownloadForm(result);
-                if (download.ShowDialog(this) != DialogResult.OK ||
-                    string.IsNullOrWhiteSpace(download.InstallerPath))
-                {
-                    return;
-                }
-                if (!UpdateInstaller.LaunchInstaller(download.InstallerPath, installRoot))
+                if (manual)
                 {
                     MessageBox.Show(
                         this,
-                        "The update downloaded, but the installer could not be started.\r\n\r\n" +
-                        "You can run it manually from:\r\n" + download.InstallerPath,
+                        "Could not check for updates from GitHub.\r\n\r\n" +
+                        "Check your internet connection and try again.",
                         "Appello Harness",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
+                }
+                return;
+            }
+            if (result.IsNewer)
+            {
+                var canSelfUpdate = !string.IsNullOrWhiteSpace(result.InstallerName) &&
+                                    !string.IsNullOrWhiteSpace(result.InstallerUrl) &&
+                                    !string.IsNullOrWhiteSpace(result.InstallerSha256Url);
+                if (!canSelfUpdate)
+                {
+                    var fallback = MessageBox.Show(
+                        this,
+                        "Appello Harness " + result.LatestVersion + " is available (you have " + AppInfo.Version + ").\r\n\r\n" +
+                        "This copy cannot install updates automatically. Open the GitHub release page to download it?",
+                        "Update available",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Information);
+                    if (fallback == DialogResult.Yes) OpenInDefaultBrowser(result.ReleaseUrl);
                     return;
                 }
-                await _config.StopBridgeProcessAsync();
-                await Task.Delay(2500);
+
+                var inPlace = UpdateInstaller.TryGetInstallRoot(out var installRoot);
+                var installLocation = inPlace ? installRoot : UpdateInstaller.DefaultInstallRoot;
+                var answer = MessageBox.Show(
+                    this,
+                    "Appello Harness " + result.LatestVersion + " is available (you have " + AppInfo.Version + ").\r\n\r\n" +
+                    "Download it in the background? You can keep working while it downloads.\r\n\r\n" +
+                    "Appello will install it and restart when the update is ready. Saved sessions and settings are kept." +
+                    (inPlace ? "" :
+                        "\r\n\r\nThis copy is not in the standard install folder. The update will install to " +
+                        installLocation + " and launch that copy."),
+                    "Update available",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Information);
+                if (answer != DialogResult.Yes) return;
+                StartBackgroundUpdate(result, inPlace ? installRoot : null);
+            }
+            else if (manual)
+            {
+                MessageBox.Show(
+                    this,
+                    "Appello Harness " + AppInfo.Version + " is up to date.",
+                    "Appello Harness",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+        }
+        finally
+        {
+            _checkingUpdate = false;
+        }
+    }
+
+    private void StartBackgroundUpdate(UpdateCheckResult result, string? installRoot)
+    {
+        _updateDownloading = true;
+        _updateCts?.Dispose();
+        _updateCts = new CancellationTokenSource();
+        SetUpdateState(
+            "downloading",
+            result.LatestVersion,
+            null,
+            "Downloading Appello Harness " + result.LatestVersion + " in the background\u2026");
+        NotifyUpdate(
+            "Appello Harness",
+            "Downloading update " + result.LatestVersion + " in the background. You can keep working; Appello will restart when the update is ready.",
+            ToolTipIcon.Info);
+        _ = RunBackgroundUpdateAsync(result, installRoot, _updateCts.Token);
+    }
+
+    private async Task RunBackgroundUpdateAsync(
+        UpdateCheckResult result,
+        string? installRoot,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            int? lastPercent = null;
+            var progress = new Progress<UpdateProgress>(p =>
+            {
+                if (IsDisposed) return;
+                if (p.Phase == "Downloading")
+                {
+                    int? percent = p.Total is > 0
+                        ? (int)Math.Clamp(p.Bytes * 100 / p.Total.Value, 0, 100)
+                        : null;
+                    if (percent == lastPercent) return;
+                    lastPercent = percent;
+                    SetUpdateState(
+                        "downloading",
+                        result.LatestVersion,
+                        percent,
+                        "Downloading Appello Harness " + result.LatestVersion + " in the background" +
+                        (percent is null ? "\u2026" : " \u2014 " + percent + "%"));
+                }
+                else if (p.Phase == "Verifying")
+                {
+                    SetUpdateState(
+                        "verifying",
+                        result.LatestVersion,
+                        null,
+                        "Verifying Appello Harness " + result.LatestVersion + "\u2026");
+                }
+                else if (p.Phase == "Ready")
+                {
+                    SetUpdateState(
+                        "ready",
+                        result.LatestVersion,
+                        100,
+                        "Update " + result.LatestVersion + " downloaded and verified. Installing\u2026");
+                }
+            });
+
+            var installerPath = await Task.Run(
+                () => UpdateDownloader.DownloadAndVerifyAsync(result, progress, cancellationToken),
+                cancellationToken);
+            if (cancellationToken.IsCancellationRequested || IsDisposed) return;
+
+            SetUpdateState(
+                "installing",
+                result.LatestVersion,
+                100,
+                "Installing Appello Harness " + result.LatestVersion + " and restarting\u2026");
+            NotifyUpdate(
+                "Appello Harness",
+                "Update " + result.LatestVersion + " is ready. Appello will restart to install it.",
+                ToolTipIcon.Info);
+            await Task.Delay(1800, cancellationToken);
+
+            if (!UpdateInstaller.LaunchInstaller(installerPath, installRoot))
+            {
+                SetUpdateState(
+                    "error",
+                    result.LatestVersion,
+                    null,
+                    "The update downloaded, but the installer could not be started. Run it manually from " + installerPath);
+                NotifyUpdate(
+                    "Appello Harness",
+                    "The update downloaded, but the installer could not be started.",
+                    ToolTipIcon.Warning);
+                return;
+            }
+
+            try { await _config.StopBridgeProcessAsync(); } catch { /* installer can still proceed */ }
+            await Task.Delay(2500, cancellationToken);
+            if (!IsDisposed)
+            {
                 _allowExit = true;
                 Close();
             }
-            finally
-            {
-                _updating = false;
-            }
         }
-        else if (manual)
+        catch (OperationCanceledException)
         {
-            MessageBox.Show(
-                this,
-                "Appello Harness " + AppInfo.Version + " is up to date.",
+            SetUpdateState(null, null, null, null);
+        }
+        catch (Exception ex)
+        {
+            if (IsDisposed) return;
+            SetUpdateState(
+                "error",
+                result.LatestVersion,
+                null,
+                "Update failed: " + ex.Message);
+            NotifyUpdate(
                 "Appello Harness",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+                "Update failed: " + ex.Message,
+                ToolTipIcon.Warning);
+        }
+        finally
+        {
+            if (!_allowExit) _updateDownloading = false;
+        }
+    }
+
+    private void SetUpdateState(string? phase, string? version, int? percent, string? message)
+    {
+        _updateState = string.IsNullOrWhiteSpace(message)
+            ? null
+            : new
+            {
+                phase = phase ?? "",
+                version = version ?? "",
+                percent,
+                message,
+            };
+        PostToWeb(new { type = "host:update-status", update = _updateState });
+    }
+
+    private void NotifyUpdate(string title, string message, ToolTipIcon icon)
+    {
+        try
+        {
+            _trayIcon.ShowBalloonTip(4000, title, message, icon);
+        }
+        catch
+        {
+            // Notifications are optional and may be disabled by the OS.
         }
     }
 
@@ -307,6 +451,7 @@ internal sealed class MainForm : Form
                     nativeBrowser = true,
                     version = AppInfo.Version,
                     checkUpdatesOnStartup = _settings.CheckUpdatesOnStartup,
+                    update = _updateState,
                 });
                 return;
             }

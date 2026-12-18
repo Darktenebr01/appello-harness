@@ -4251,10 +4251,15 @@ function openSettingsModal(initialState, initialTab) {
         const foot = document.createElement("div");
         foot.className = "st-update-foot";
         foot.append(ver, btn);
+        const status = document.createElement("div");
+        status.id = "stUpdateStatus";
+        status.className = "st-meta";
+        status.style.cssText = "display:none;color:var(--accent);font-weight:600;";
         const note = document.createElement("div");
         note.className = "st-meta";
-        note.textContent = "Updates download from GitHub, are SHA-256 verified, and restart Appello after installing.";
-        upd.append(row, note, foot);
+        note.textContent = "Updates download in the background while you keep working. Appello installs and restarts when the update is ready.";
+        upd.append(row, status, note, foot);
+        renderHostUpdateStatus();
       }
       main.append(h, desc, files, upd, det);
     }
@@ -7325,7 +7330,7 @@ const wsState = {
 let nativeBrowserHost = false;
 const nativeBrowserTabs = new Map();
 let nativeLastLayout = "";
-const hostCaps = { desktop: false, nativeBrowser: false, version: "", checkUpdatesOnStartup: true };
+const hostCaps = { desktop: false, nativeBrowser: false, version: "", checkUpdatesOnStartup: true, update: null };
 const hostTerminal = { available: false, checked: false, opening: null, tabId: null };
 async function wsEnsureHostTerminal(force) {
   if (window.__APPELLO_DEMO__) return false;
@@ -7375,6 +7380,14 @@ function wsPostHost(msg) {
       window.chrome.webview.postMessage(msg);
     }
   } catch { /* not in the desktop shell */ }
+}
+function renderHostUpdateStatus() {
+  const el = document.getElementById("stUpdateStatus");
+  if (!el) return;
+  const update = hostCaps.update;
+  const message = update && typeof update === "object" && update.message ? String(update.message) : "";
+  el.textContent = message;
+  el.style.display = message ? "" : "none";
 }
 function wsBrowserTitleFor(url) {
   let raw = String(url || "").trim();
@@ -7454,10 +7467,17 @@ if (window.chrome && window.chrome.webview && typeof window.chrome.webview.addEv
       hostCaps.nativeBrowser = !!d.nativeBrowser;
       hostCaps.version = String(d.version || "");
       hostCaps.checkUpdatesOnStartup = d.checkUpdatesOnStartup !== false;
+      hostCaps.update = d.update && typeof d.update === "object" ? d.update : null;
+      renderHostUpdateStatus();
       if (d.nativeBrowser) {
         nativeBrowserHost = true;
         wsSyncNativeBrowsers(true);
       }
+      return;
+    }
+    if (d.type === "host:update-status") {
+      hostCaps.update = d.update && typeof d.update === "object" ? d.update : null;
+      renderHostUpdateStatus();
       return;
     }
     const tab = nativeBrowserTabs.get(String(d.id || ""));

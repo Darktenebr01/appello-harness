@@ -35,20 +35,19 @@
 
   <h2>Current release</h2>
   <ul>
-    <li><b>Version:</b> 1.9.2 (released December 18, 2026)</li>
-    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.2.exe</code></li>
+    <li><b>Version:</b> 1.9.3 (released December 18, 2026)</li>
+    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.3.exe</code></li>
     <li><b>Portable archive:</b> <code>appello-harness.zip</code> with SHA-256 sidecar</li>
-    <li><b>Android client:</b> <code>AppelloHarness-1.9.2.apk</code> (debug-signed, sideload; Android 8.0+)</li>
-    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.2 publish pending); install with <code>pi install npm:appello-harness</code></li>
-    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.2">GitHub v1.9.2</a></li>
+    <li><b>Android client:</b> <code>AppelloHarness-1.9.3.apk</code> (debug-signed, sideload; Android 8.0+)</li>
+    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.3 publish pending); install with <code>pi install npm:appello-harness</code></li>
+    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.3">GitHub v1.9.3</a></li>
   </ul>
 
-  <h2>What changed in 1.9.2</h2>
+  <h2>What changed in 1.9.3</h2>
   <ul>
-    <li><b>Live web research fixed:</b> automation researchers now get the keyless web_search_bing and web_fetch_research tools through the new web-tools extension and read-only researcher agent. Stock and market prompts are routed to researcher, and agents are forced synchronous.</li>
-    <li><b>Automation guardrails and history hygiene:</b> stale team runs, result/steer lookups, and whole-disk find commands are blocked; failed automation transcripts are archived or rotated to a fresh session id; same-day complete reports are verified and reused. The watchdog defaults to 90 minutes with a planning deadline.</li>
-    <li><b>Read-only live run view:</b> Automations cards add Watch live while running and View log afterward. The dialog refreshes status, elapsed time, manager tool activity, and research-agent tool counts every two seconds without creating a second writer.</li>
-    <li><b>Compaction recovery fixed:</b> the auto-continue extension now queues its continuation with deliverAs followUp, so long runs no longer end with an empty final answer after compaction.</li>
+    <li><b>Background in-client updates:</b> after an update is accepted, the installer downloads and SHA-256 verifies off the UI thread while the app stays usable. Settings shows progress and the tray notifies at start and completion; when ready, the installer runs silently and the app restarts.</li>
+    <li><b>Desktop shell version fixed:</b> the 1.9.1 and 1.9.2 releases embedded the older 1.7.0 desktop shell. The release workflow now builds the desktop app from source for each release, so the shell reports the actual version.</li>
+    <li><b>Non-standard copies update too:</b> a copy outside the standard install folder downloads and installs the verified update into the standard location and launches it; standard installs update in place.</li>
   </ul>
 
   <h2>What changed in 1.9</h2>
@@ -64,7 +63,7 @@
     <li><a href="https://darktenebr01.github.io/appello-harness/">Website</a></li>
     <li><a href="https://darktenebr01.github.io/appello-harness/demo.html">Interactive live demo</a> (sample data, no installation)</li>
     <li><a href="https://darktenebr01.github.io/appello-harness/guides/">Setup guides</a></li>
-    <li><a href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.2.html">Release post</a></li>
+    <li><a href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.3.html">Release post</a></li>
     <li><a href="https://github.com/Darktenebr01/appello-harness">Source on GitHub</a></li>
     <li><a href="https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md">Changelog</a></li>
   </ul>

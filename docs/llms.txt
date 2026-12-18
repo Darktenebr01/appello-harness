@@ -8,7 +8,7 @@
 - [Interactive live demo](https://darktenebr01.github.io/appello-harness/demo.html)
 - [Guides](https://darktenebr01.github.io/appello-harness/guides/)
 - [Blog](https://darktenebr01.github.io/appello-harness/blog/)
-- [Appello Harness 1.9.2 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.2.html)
+- [Appello Harness 1.9.3 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.3.html)
 - [Appello Harness 1.9 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.html)
 - [Appello Harness 1.8 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.8.html)
 - [Qwen4 local coding agent setup](https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html)
@@ -34,9 +34,9 @@
 - Auto-continue: resumes a task interrupted by automatic context compaction or pi-crew's compaction guard.
 - Session memory and token trimming: older completed turns become a compact hybrid memory card (deterministic facts plus an optional background model summary); the full transcript stays archived, the Session memory bar has an on/off toggle, and new chats in the same workspace inherit the previous session's memory. Memory files live under ~/.pi/agent/session-memory/ and the Active memory dialog shows the current archive.
 - Context guard for local models: caps dense shell/search output, trims oversized tool results already in a session, and restores the output budget when stale usage would otherwise clamp the next request to one token.
-- GitHub update checks in Settings -> General (startup toggle and Check for updates now). When a newer release exists, the client downloads the installer, verifies its SHA-256 checksum, runs it silently and restarts the app.
+- GitHub update checks in Settings -> General (startup toggle and Check for updates now). When a newer release exists, the client downloads and verifies the installer in the background while you keep working, then runs it silently and restarts the app.
 - Reinstalling refreshes the bridge extension, terminal runtime, web UI and desktop app while preserving user settings, credentials and the bridge token; a running pre-1.4 bridge is restarted automatically so the terminal asset routes load.
-- Windows installer (AppelloHarness-Setup-1.9.2.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
+- Windows installer (AppelloHarness-Setup-1.9.3.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
 - Qwen4-35B-A3B local setup example (examples/qwen4-local): a resumable downloader, GPU-aware llama.cpp backend selection (CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA, Vulkan for AMD/Intel, CPU fallback), an adaptive launcher that builds a VRAM profile on every start (24 GB keeps the tuned profile; smaller cards use more CPU MoE layers, smaller context and disable MTP/vision) and the Ollama shim for OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, also included under remote/examples/qwen4-local in the portable archive.
 - Android WebView client and responsive 9:16 phone layout.
 

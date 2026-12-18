@@ -24,9 +24,12 @@ Microsoft Edge WebView2, instead of opening a browser tab.
   sites render normally; the browser/phone UI keeps a proxy fallback.
 - **Settings → General** shows "Check for updates when Appello opens" (on by
   default) and "Check for updates now". The preference is stored in
-  `%LOCALAPPDATA%\AppelloHarness\settings.json`. Updates are downloaded by the
-  app, SHA-256 verified against the release checksum, installed silently and
-  followed by an automatic restart.
+  `%LOCALAPPDATA%\AppelloHarness\settings.json`. After you accept an update,
+  it downloads and is SHA-256 verified in the background while the app remains
+  usable. When ready, the installer runs silently and the app restarts. A copy
+  outside the standard install folder installs the update to
+  `%USERPROFILE%\pi-remote` and launches that copy; saved settings, credentials
+  and sessions are kept.
 - Only top-level links that open a new window are sent to the default browser.
 - The hosted web UI includes the full **Automation tasks** page; schedules run inside the
   connected pi process and are visible from this window or any browser using the bridge.

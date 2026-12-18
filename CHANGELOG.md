@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.3
+
+**In-client updates without blocking, and a correctly versioned desktop shell.**
+
+- **Background updates:** After accepting an update, Appello Harness downloads and SHA-256 verifies the Windows installer off the UI thread while the app remains usable. The Settings → General update card shows download/verify/install progress and tray notifications mark the start and completion. When the installer is ready, the shell installs it and restarts automatically.
+- **Desktop shell version fixed:** the 1.9.1 and 1.9.2 releases still embedded the older 1.7.0 desktop executable, so Settings showed 1.7.0 even after the web UI and bridge had updated. The release workflow now builds `desktop\AppelloHarness.Desktop.csproj` from source for every tagged release before building the installer.
+- **Non-standard copies can update too:** if the running shell is not inside the standard install layout, the in-client updater installs the verified release to `%USERPROFILE%\pi-remote` and launches that copy. Standard installs update in place. Saved settings, sessions, credentials and the bridge token are preserved.
+- **Update copy refreshed:** the Settings note, website FAQ, JSON-LD answer, desktop README and developer docs now describe the background download and restart behavior.
+
 ## 1.9.2
 
 **Reliable unattended web research, live run visibility, and compaction recovery.**

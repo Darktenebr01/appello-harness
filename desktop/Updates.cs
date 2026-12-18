@@ -345,6 +345,10 @@ internal static class UpdateDownloader
 
 internal static class UpdateInstaller
 {
+    public static string DefaultInstallRoot => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        "pi-remote");
+
     public static bool TryGetInstallRoot(out string installRoot)
     {
         installRoot = "";
@@ -363,16 +367,21 @@ internal static class UpdateInstaller
         return true;
     }
 
-    public static bool LaunchInstaller(string installerPath, string installRoot)
+    public static bool LaunchInstaller(string installerPath, string? installRoot)
     {
         try
         {
+            var arguments = "--silent --wait-pid " + Environment.ProcessId + " --launch-app";
+            if (!string.IsNullOrWhiteSpace(installRoot))
+            {
+                arguments = "--silent --remote-dir " + Quote(installRoot) +
+                            " --wait-pid " + Environment.ProcessId +
+                            " --launch-app";
+            }
             var psi = new ProcessStartInfo
             {
                 FileName = installerPath,
-                Arguments = "--silent --remote-dir " + Quote(installRoot) +
-                            " --wait-pid " + Environment.ProcessId +
-                            " --launch-app",
+                Arguments = arguments,
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WorkingDirectory = Path.GetDirectoryName(installerPath) ?? Path.GetTempPath(),
