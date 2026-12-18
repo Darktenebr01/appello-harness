@@ -16,6 +16,7 @@ import { timingSafeEqual } from "node:crypto";
 const require = createRequire(import.meta.url);
 const MAX_BUFFER_CHUNKS = 800;
 const MAX_BODY_CHARS = 256 * 1024;
+const FIXED_PORT = Number(process.env.APPELLO_HOST_TERMINAL_FIXED_PORT || 0);
 
 const agentDir = process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
 const tokenFile = join(agentDir, "pi-remote-token");
@@ -83,6 +84,26 @@ function ptyEnv(port) {
   return env;
 }
 
+function piSpawnSpec() {
+  let extra = [];
+  try {
+    const parsed = JSON.parse(process.env.APPELLO_PI_ARGS || "[]");
+    if (Array.isArray(parsed)) extra = parsed.filter((a) => typeof a === "string");
+  } catch { /* no extra args */ }
+  if (process.platform === "win32") {
+    const quote = (s) => /[\s"&|<>^]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : String(s);
+    return {
+      file: process.env.ComSpec || "cmd.exe",
+      args: ["/d", "/s", "/c", ["pi", ...extra.map(quote)].join(" ")],
+    };
+  }
+  const quote = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
+  return {
+    file: process.env.SHELL || "/bin/sh",
+    args: ["-lc", ["pi", ...extra.map(quote)].join(" ")],
+  };
+}
+
 let ptyLib = null;
 try {
   ptyLib = require("node-pty");
@@ -91,7 +112,8 @@ try {
   // connected pi alive; only the in-harness terminal stream is unavailable.
   try {
     const { spawn } = require("node:child_process");
-    const child = spawn(process.platform === "win32" ? "cmd.exe" : "sh", process.platform === "win32" ? ["/c", "pi"] : ["-lc", "pi"], {
+    const fallbackSpec = piSpawnSpec();
+    const child = spawn(fallbackSpec.file, fallbackSpec.args, {
       cwd: process.cwd(),
       env: ptyEnv(0),
       detached: true,
@@ -153,8 +175,12 @@ async function handle(req, res, url) {
       "X-Accel-Buffering": "no",
     });
     res.write(": connected\n\n");
-    for (const entry of buffer) {
-      try { res.write(sseFrame(entry)); } catch { /* ignore */ }
+    // A fresh subscriber is usually a TUI that was switched in by the bridge;
+    // skip stale incremental frames and let the caller force a full redraw.
+    if (url.searchParams.get("fresh") !== "1") {
+      for (const entry of buffer) {
+        try { res.write(sseFrame(entry)); } catch { /* ignore */ }
+      }
     }
     clients.add(res);
     req.on("close", () => clients.delete(res));
@@ -193,12 +219,11 @@ const server = createServer((req, res) => {
 });
 
 server.on("error", () => process.exit(1));
-server.listen(0, "127.0.0.1", () => {
+server.listen(FIXED_PORT > 0 ? FIXED_PORT : 0, "127.0.0.1", () => {
   const port = server.address() && typeof server.address() === "object" ? server.address().port : 0;
-  const file = process.platform === "win32" ? (process.env.ComSpec || "cmd.exe") : (process.env.SHELL || "/bin/sh");
-  const args = process.platform === "win32" ? ["/c", "pi"] : ["-lc", "pi"];
+  const spec = piSpawnSpec();
   try {
-    proc = ptyLib.spawn(file, args, {
+    proc = ptyLib.spawn(spec.file, spec.args, {
       name: "xterm-256color",
       cols,
       rows,

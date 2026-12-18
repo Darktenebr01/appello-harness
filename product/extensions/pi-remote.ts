@@ -15,7 +15,7 @@
 
 import { createServer, request as httpRequest } from "node:http";
 import { createServer as createNetServer } from "node:net";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFile, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { readFile as readFileP, readdir as readdirP, rm as rmP, stat as statP, unlink as unlinkP } from "node:fs/promises";
@@ -415,6 +415,12 @@ function samePath(a?: string | null, b?: string | null): boolean {
 function sessionKey(file?: string | null): string {
   if (!file) return "";
   try { return resolve(file).replace(/\\/g, "/").toLowerCase(); } catch { return String(file); }
+}
+
+function sessionIdFromFile(file?: string | null): string {
+  const base = basename(String(file || "")).replace(/\.jsonl$/i, "");
+  const i = base.lastIndexOf("_");
+  return i >= 0 ? base.slice(i + 1) : base;
 }
 
 function requestToken(req: { headers: Record<string, any> }, url: URL): string {
@@ -2088,6 +2094,7 @@ export default function piRemote(pi: ExtensionAPI) {
     if (worker.file && active && samePath(active, worker.file)) {
       const fallback = parentSessionFile();
       SHARED.activeSessionFile = fallback;
+      refreshHostTerminalStreams();
       broadcast({ type: "session_switch_error", file: worker.file, message: "background chat process exited" });
       broadcast({ type: "session_switched", file: fallback, sessionFile: fallback });
     }
@@ -2098,8 +2105,14 @@ export default function piRemote(pi: ExtensionAPI) {
     worker.ready = false;
     if (worker.reconnectTimer) { clearTimeout(worker.reconnectTimer); worker.reconnectTimer = null; }
     try { worker.sseReq?.destroy(); } catch { /* ignore */ }
-    try { worker.child?.stdin?.end(); } catch { /* ignore */ }
-    try { worker.child?.kill(); } catch { /* ignore */ }
+    try {
+      const pid = worker.child?.pid;
+      if (pid && process.platform === "win32") {
+        execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+      } else {
+        worker.child?.kill();
+      }
+    } catch { /* already gone */ }
     if (worker.file) {
       const key = sessionKey(worker.file);
       SHARED.busySessions?.delete(key);
@@ -2129,13 +2142,21 @@ export default function piRemote(pi: ExtensionAPI) {
     throw new Error("background chat did not start in time");
   }
   async function spawnSessionWorker(opts: { file?: string; sessionId?: string; cwd?: string }): Promise<any> {
-    const cli = findPiCliEntry();
-    if (!cli) throw new Error("Could not locate the pi CLI for background chats");
+    const hostPty = process.env.APPELLO_HOST_PTY_SCRIPT
+      || join(TERMINAL_DIR, "host-pty.mjs");
+    if (!existsSync(hostPty)) {
+      throw new Error("Could not locate host-pty.mjs for background chats: " + hostPty);
+    }
     const port = await freePort();
+    let terminalPort = await freePort();
+    while (terminalPort === port || terminalPort === HOST_TERMINAL_PORT) terminalPort = await freePort();
     const cwd = opts.cwd || (opts.file ? fileCwd(opts.file) : null) || process.cwd();
-    const args = [cli, "--mode", "rpc", "--approve"];
-    if (opts.file) args.push("--session", opts.file);
-    else args.push("--session-id", opts.sessionId || ("appello-" + Date.now().toString(36) + "-" + randomBytes(3).toString("hex")));
+    // --session-id resolves the existing session in the worker's cwd and avoids
+    // cmd.exe path quoting issues for workspaces whose path contains spaces.
+    const sid = opts.file
+      ? (sessionIdFromFile(opts.file) || ("appello-" + Date.now().toString(36) + "-" + randomBytes(3).toString("hex")))
+      : (opts.sessionId || ("appello-" + Date.now().toString(36) + "-" + randomBytes(3).toString("hex")));
+    const args = ["--approve", "--session-id", sid];
     const env = {
       ...process.env,
       PI_REMOTE_PORT: String(port),
@@ -2143,16 +2164,17 @@ export default function piRemote(pi: ExtensionAPI) {
       PI_REMOTE_TOKEN: TOKEN,
       PI_REMOTE_WEB: WEB_DIR,
       APPELLO_MULTI_SESSION_CHILD: "1",
-      APPELLO_HOST_TERMINAL_PORT: "0",
+      APPELLO_HOST_TERMINAL_FIXED_PORT: String(terminalPort),
+      APPELLO_PI_ARGS: JSON.stringify(args),
     };
     delete (env as any).APPELLO_AUTOMATION_CHILD;
-    const child = spawn(process.execPath, args, { cwd, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [hostPty], { cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     const worker: any = {
-      port, cwd, file: opts.file || null, child, ready: false, stopping: false,
+      port, terminalPort, cwd, file: opts.file || null, child, ready: false, stopping: false,
       exitCode: null as number | null, stderr: "", reconnectTimer: null,
     };
     if (opts.file) WORKERS.set(sessionKey(opts.file), worker);
-    child.stdout?.on("data", () => { /* RPC JSON is unused; this bridge talks over HTTP */ });
+    child.stdout?.on("data", () => { /* host-pty streams the TUI over HTTP */ });
     child.stderr?.on("data", (chunk: Buffer) => {
       worker.stderr = (worker.stderr + chunk.toString("utf8")).slice(-8000);
     });
@@ -2214,6 +2236,7 @@ export default function piRemote(pi: ExtensionAPI) {
     if (parent && samePath(parent, file)) {
       if (SHARED.workerSeq === seq) {
         SHARED.activeSessionFile = file;
+        refreshHostTerminalStreams();
         broadcast({ type: "session_switched", file, sessionFile: file });
       }
       return;
@@ -2221,6 +2244,7 @@ export default function piRemote(pi: ExtensionAPI) {
     const worker = await ensureWorkerForFile(file);
     if (SHARED.workerSeq !== seq) return;
     SHARED.activeSessionFile = worker.file || file;
+    refreshHostTerminalStreams();
     broadcast({ type: "session_switched", file: worker.file || file, sessionFile: worker.file || file });
   }
   async function hubNewSession(): Promise<any> {
@@ -2231,6 +2255,7 @@ export default function piRemote(pi: ExtensionAPI) {
     const worker = await spawnSessionWorker({ sessionId, cwd });
     if (SHARED.workerSeq === seq) {
       SHARED.activeSessionFile = worker.file;
+      refreshHostTerminalStreams();
       broadcast({ type: "session_switched", file: worker.file, sessionFile: worker.file });
     }
     return worker;
@@ -3268,13 +3293,135 @@ export default function piRemote(pi: ExtensionAPI) {
     try { terminalService.killAll(); } catch { /* best effort */ }
   }
 
-  // The desktop shell starts the connected pi inside host-pty.mjs, which
-  // serves that same TUI over a random loopback port. Proxy the stream through
-  // the authenticated bridge so the workspace terminal and left chat share one
-  // pi session.
+  // Each live chat can have its own real pi TUI in a host-pty process. The
+  // bridge routes /host-terminal to the selected chat's TUI, so the pi tab
+  // follows the left chat just like the original single-session setup while
+  // background chats keep running in their own processes.
+  const hostTerminalStreams = new Set<any>();
+  let lastHostTerminalSize = { cols: 100, rows: 30 };
+
+  function hostTerminalTarget(): { port: number } | null {
+    const active = activeSessionFile();
+    const key = active ? sessionKey(active) : "";
+    const worker = key ? WORKERS.get(key) : null;
+    if (worker?.ready && worker.terminalPort) return { port: worker.terminalPort };
+    return HOST_TERMINAL_PORT ? { port: HOST_TERMINAL_PORT } : null;
+  }
+
+  function postHostTerminalResize(port: number, cols: number, rows: number): void {
+    try {
+      const body = JSON.stringify({ cols, rows });
+      const rq = httpRequest({
+        hostname: "127.0.0.1", port, path: "/resize", method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(body),
+          authorization: "Bearer " + TOKEN,
+        },
+      }, (rs) => { try { rs.resume(); } catch { /* ignore */ } });
+      rq.on("error", () => {});
+      rq.end(body);
+    } catch { /* target not ready */ }
+  }
+
+  function nudgeHostTerminal(port: number): void {
+    // host-pty only replays incremental terminal frames. A size change makes
+    // pi's TUI repaint the full screen after we attach a switched-in client.
+    const cols = Math.max(20, lastHostTerminalSize.cols || 100);
+    const rows = Math.max(5, lastHostTerminalSize.rows || 30);
+    postHostTerminalResize(port, Math.max(20, cols - 1), rows);
+    setTimeout(() => { try { postHostTerminalResize(port, cols, rows); } catch { /* ignore */ } }, 90);
+  }
+
+  function refreshHostTerminalStreams(): void {
+    for (const entry of hostTerminalStreams) {
+      try {
+        entry.res.write("data: " + JSON.stringify({ type: "data", data: "\u001b[2J\u001b[H\u001b[3J" }) + "\n\n");
+      } catch { /* gone */ }
+      entry.reconnect?.();
+    }
+  }
+
+  function startHostTerminalStream(req: any, res: any): void {
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-store",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    });
+    res.write(": connected\n\n");
+    const entry: any = { req, res, upstream: null, connecting: false, closed: false, reconnect: null };
+    hostTerminalStreams.add(entry);
+    let reconnectTimer: any = null;
+    const schedule = () => {
+      if (entry.closed || entry.connecting || reconnectTimer) return;
+      reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, 120);
+    };
+    const connect = () => {
+      if (entry.closed || entry.connecting) return;
+      const target = hostTerminalTarget();
+      if (!target?.port) { schedule(); return; }
+      entry.connecting = true;
+      const headers: Record<string, any> = { authorization: "Bearer " + TOKEN };
+      const up = httpRequest(
+        { hostname: "127.0.0.1", port: target.port, path: "/stream?fresh=1", method: "GET", headers },
+        (upRes) => {
+          if (entry.closed || entry.upstream !== up) { try { upRes.resume(); } catch { /* ignore */ } return; }
+          entry.connecting = false;
+          upRes.on("data", (chunk: Buffer) => { try { res.write(chunk); } catch { /* gone */ } });
+          const done = () => {
+            if (entry.closed || entry.upstream !== up) return;
+            entry.upstream = null;
+            entry.connecting = false;
+            schedule();
+          };
+          upRes.on("end", done);
+          upRes.on("error", done);
+          nudgeHostTerminal(target.port);
+        },
+      );
+      entry.upstream = up;
+      up.on("error", () => {
+        if (entry.upstream !== up) return;
+        entry.upstream = null;
+        entry.connecting = false;
+        schedule();
+      });
+      up.end();
+    };
+    const cleanup = () => {
+      if (entry.closed) return;
+      entry.closed = true;
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      hostTerminalStreams.delete(entry);
+      const old = entry.upstream;
+      entry.upstream = null;
+      try { old?.destroy(); } catch { /* ignore */ }
+    };
+    entry.reconnect = () => {
+      if (entry.closed) return;
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      const old = entry.upstream;
+      entry.upstream = null;
+      entry.connecting = false;
+      try { old?.destroy(); } catch { /* ignore */ }
+      connect();
+    };
+    req.on("close", cleanup);
+    res.on("close", cleanup);
+    connect();
+  }
+
   function proxyHostTerminal(req: any, res: any, url: URL): Promise<void> {
     return new Promise((resolve) => {
-      if (!HOST_TERMINAL_PORT) {
+      const sub = "/" + url.pathname.slice("/host-terminal/".length);
+      if (sub === "/stream" && req.method === "GET") {
+        startHostTerminalStream(req, res);
+        resolve();
+        return;
+      }
+      const target = hostTerminalTarget();
+      if (!target?.port) {
         if (!res.headersSent) {
           res.writeHead(404, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
           res.end(JSON.stringify({ ok: false, error: "host terminal is not running" }));
@@ -3282,11 +3429,26 @@ export default function piRemote(pi: ExtensionAPI) {
         resolve();
         return;
       }
+      if (sub === "/resize" && req.method === "POST") {
+        let raw = "";
+        req.on("data", (chunk: Buffer) => { raw = (raw + chunk.toString("utf8")).slice(-4096); });
+        req.on("end", () => {
+          try {
+            const size = JSON.parse(raw || "{}");
+            if (Number.isFinite(size.cols) && Number.isFinite(size.rows)) {
+              lastHostTerminalSize = {
+                cols: Math.max(20, Math.min(500, Math.round(size.cols))),
+                rows: Math.max(5, Math.min(200, Math.round(size.rows))),
+              };
+            }
+          } catch { /* keep previous size */ }
+        });
+      }
       const upstreamPath = "/" + url.pathname.slice("/host-terminal/".length) + url.search;
       const headers: Record<string, any> = { ...req.headers, authorization: "Bearer " + TOKEN };
       delete headers.cookie;
       const upstream = httpRequest(
-        { hostname: "127.0.0.1", port: HOST_TERMINAL_PORT, path: upstreamPath, method: req.method, headers },
+        { hostname: "127.0.0.1", port: target.port, path: upstreamPath, method: req.method, headers },
         (upRes) => {
           if (!res.headersSent) res.writeHead(upRes.statusCode || 502, upRes.headers);
           upRes.pipe(res);
@@ -3753,7 +3915,7 @@ export default function piRemote(pi: ExtensionAPI) {
         sessionId: ctxRef?.sessionManager?.getSessionId?.() || null,
         activeSessionFile: activeSessionFile(),
         workers: [...WORKERS.values()].map((w: any) => ({
-          file: w.file || null, cwd: w.cwd || null, port: w.port, ready: !!w.ready, alive: w.exitCode == null,
+        file: w.file || null, cwd: w.cwd || null, port: w.port, terminalPort: w.terminalPort || 0, ready: !!w.ready, alive: w.exitCode == null,
         })),
         sseClients: clients.size,
         startedAt,
