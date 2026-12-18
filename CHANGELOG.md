@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.6
+
+**Qwen4 reasoning and tool thinking levels are recognized again.**
+
+- **Qwen4 reasoning capability:** the local-models extension only treated `qwen3`, `r1`, `qwq`, `reasoner`, `deepseek-r` and `thinking` model names as reasoning-capable, so a Qwen4 model such as `qwen4-35b-a3b-uncensored` was registered with `reasoning: false` even though `models.json` and the launcher's `--reasoning-format auto` said otherwise. The detector now recognizes `qwen4`, and also trusts an Ollama `thinking` or `reasoning` capability from `/api/show`.
+- **Qwen shim metadata:** the Qwen4 Ollama shim now advertises `capabilities: ["completion", "vision", "thinking"]` in `/api/show`; text and image input were already advertised. The pi Thinking Level menu now offers the model's levels instead of only "No reasoning".
+- **Regression coverage:** `tools/test_local_models.mjs` now uses the real Qwen4 architecture (not simulated Qwen3) and adds a capability-detection case.
+
 ## 1.9.5
 
 **The Agent teamwork indicator is back, with a live window into team runs.**

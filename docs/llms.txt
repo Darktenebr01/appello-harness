@@ -8,7 +8,7 @@
 - [Interactive live demo](https://darktenebr01.github.io/appello-harness/demo.html)
 - [Guides](https://darktenebr01.github.io/appello-harness/guides/)
 - [Blog](https://darktenebr01.github.io/appello-harness/blog/)
-- [Appello Harness 1.9.5 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.5.html)
+- [Appello Harness 1.9.6 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.6.html)
 - [Appello Harness 1.9 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.html)
 - [Appello Harness 1.8 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.8.html)
 - [Qwen4 local coding agent setup](https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html)
@@ -27,7 +27,7 @@
 - Embedded terminal and split workspace: cmd.exe, PowerShell and pi terminals with xterm.js, browser tabs, image tabs, side-by-side panes, draggable tabs, a resizable divider, a floating browser window and Quick Actions on the + button.
 - Native browser tabs in the desktop app: real WebView2 views for external sites with Back/Forward, reload, address/title sync, open-on-PC and a floating window; the browser/phone UI keeps a proxy fallback.
 - Native maximized desktop app included in the installer: starts the connected pi inside the harness in a hidden pseudo-console (no extra console window), opens the selected chat's pi (connected session) console on demand, and receives the Desktop and Start Menu shortcuts.
-- Live local model discovery: the local-models extension registers the Ollama provider with refreshModels and reads OLLAMA_HOST (default http://127.0.0.1:11434), so no model ids are hardcoded.
+- Live local model discovery: the local-models extension registers the Ollama provider with refreshModels and reads OLLAMA_HOST (default http://127.0.0.1:11434), so no model ids are hardcoded. It reads /api/show context and capabilities; Qwen4 names and the thinking capability expose reasoning levels alongside text and image input.
 - Agent teamwork: one switch in the model menu loads or unloads pi-crew and pi-dev-team from settings.json and reloads the extension runtime. The session-bar indicator stays visible as "teamwork on" between runs, and each pi-crew run has a read-only Watch live / View log dialog showing agent progress, recent tools/output, team activity and the summary.
 - Background jobs: the Environment card lists detached commands from every live chat with a chat label, live output, status, age, expandable command/output, Copy/Stop, and survives extension reloads. The hub forwards Stop/Clear to the owning worker. The agent can start tracked jobs with the background_job tool.
 - Per-model auto-compaction thresholds: the Model menu has a Compact threshold editor with presets and a custom 15-98 range. Overrides are stored per provider/model in ~/.pi/agent/pi-auto-compact.json (modelThresholds) with the global threshold as fallback; Appello ships a patched pi-auto-compact extension with per-model support and a 15% floor.
@@ -37,7 +37,7 @@
 - Context guard for local models: caps dense shell/search output, trims oversized tool results already in a session, and restores the output budget when stale usage would otherwise clamp the next request to one token.
 - GitHub update checks in Settings -> General (startup toggle and Check for updates now). When a newer release exists, the client downloads and verifies the installer in the background while you keep working, then runs it silently and restarts the app.
 - Reinstalling refreshes the bridge extension, terminal runtime, web UI and desktop app while preserving user settings, credentials and the bridge token; a running pre-1.4 bridge is restarted automatically so the terminal asset routes load.
-- Windows installer (AppelloHarness-Setup-1.9.5.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
+- Windows installer (AppelloHarness-Setup-1.9.6.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
 - Qwen4-35B-A3B local setup example (examples/qwen4-local): a resumable downloader, GPU-aware llama.cpp backend selection (CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA, Vulkan for AMD/Intel, CPU fallback), an adaptive launcher that builds a VRAM profile on every start (24 GB keeps the tuned profile; smaller cards use more CPU MoE layers, smaller context and disable MTP/vision) and the Ollama shim for OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, also included under remote/examples/qwen4-local in the portable archive.
 - Android WebView client and responsive 9:16 phone layout.
 

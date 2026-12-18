@@ -1,4 +1,4 @@
-﻿// llama-shim: pretends to be Ollama on 11434, proxies to llama-server on 11435.
+// llama-shim: pretends to be Ollama on 11434, proxies to llama-server on 11435.
 // Why: llama-server only speaks /v1/*. Ollama clients (pi, DeepSeek Harness)
 // discover models by calling GET /api/tags, which llama-server answers with 404,
 // so their model pickers show an empty or stale catalog. This answers the Ollama
@@ -87,7 +87,7 @@ function showPayload() {
       'general.parameter_count': 55518065792,
       'qwen4.context_length': meta.n_ctx || 65536,
     },
-    capabilities: ['completion', 'vision'],
+    capabilities: ['completion', 'vision', 'thinking'],
   };
 }
 
@@ -268,5 +268,4 @@ setInterval(fetchMeta, 15000);
 server.listen(SHIM_PORT, '127.0.0.1', () => {
   console.log(`llama-shim listening on 127.0.0.1:${SHIM_PORT} -> ${LLAMA_HOST}:${LLAMA_PORT}`);
 });
-
 

@@ -216,10 +216,12 @@ No model ids are hardcoded in `models.json`. The `local-models` extension regist
 `ollama` provider with a `refreshModels` callback that asks the running Ollama server
 (`OLLAMA_HOST`, default `http://127.0.0.1:11434`) for its current list (`/v1/models`,
 falling back to `/api/tags`), then enriches each model with `/api/show` hints (`num_ctx` →
-contextWindow, qwen3/r1 → reasoning, llava/vl → image input). `get_available_models` in the
-bridge refreshes provider catalogs (4 s budget) before listing, so the web UI's Model menu
-shows what is actually running. Test with `node tools/test_local_models.mjs` against a fake
-Ollama server.
+contextWindow; `qwen3`/`qwen4`/`r1`/`qwq`/`reasoner` names and `thinking`/`reasoning`
+capabilities → reasoning; `vision`/`image` capabilities and llava/vl names → image input).
+`get_available_models` in the bridge refreshes provider catalogs (4 s budget) before listing,
+so the web UI's Model menu shows what is actually running. The Qwen4 Ollama shim advertises
+`capabilities: ["completion", "vision", "thinking"]`. Test with
+`node tools/test_local_models.mjs` against a fake Ollama server (16 checks).
 
 ## Context guard (`product/extensions/context-guard.ts`)
 

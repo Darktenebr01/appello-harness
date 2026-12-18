@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appello Harness 1.9.6 — Qwen4 Reasoning Capability Detected Again</title>
+<meta name="description" content="Appello Harness 1.9.6 fixes local Qwen4 model discovery so the Thinking Level menu offers the model's reasoning levels instead of only No reasoning, and the Qwen shim advertises thinking capability.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.6.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Appello Harness 1.9.6 — Qwen4 Reasoning Capability Detected Again">
+<meta property="og:description" content="Qwen4 is recognized as reasoning-capable again, alongside text and image input.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.6.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Appello Harness 1.9.6: Qwen4 reasoning capability detected again","description":"Release notes for Appello Harness 1.9.6.","datePublished":"2026-12-18","dateModified":"2026-12-18","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.6.html","image":"https://darktenebr01.github.io/appello-harness/ui-overview.png"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../blog/">Blog</a> / Appello Harness 1.9.6</p>
+  <p class="eyebrow">Release · 1.9.6</p>
+  <h1>Appello Harness 1.9.6: Qwen4 reasoning capability detected again</h1>
+  <p class="meta">December 18, 2026 · by Darktenebr01</p>
+  <p class="lead">Version 1.9.6 fixes local Qwen4 model discovery so pi exposes the model's reasoning levels in the Thinking Level menu while keeping its text and image input.</p>
+
+  <h2>Why the Thinking Level menu said No reasoning</h2>
+  <p>The Qwen4 launcher was already sending <code>--jinja --reasoning-format auto</code>, and its <code>REASON=0</code> default only omits the optional <code>--reasoning-budget</code> cap. It was not disabling reasoning. The model server was also advertising image input correctly.</p>
+  <p>The problem was in pi's dynamic model metadata. The <code>local-models</code> extension only recognized reasoning names such as <code>qwen3</code>, <code>r1</code>, <code>qwq</code> and <code>reasoner</code>, so the new <code>qwen4-35b-a3b-uncensored</code> id was registered with <code>reasoning: false</code> even though the static <code>models.json</code> entry and the launcher both described it as reasoning-capable. The shim's Ollama <code>/api/show</code> response only listed <code>completion</code> and <code>vision</code> capabilities, not <code>thinking</code>.</p>
+
+  <h2>What changed</h2>
+  <ul>
+    <li>The local-models extension recognizes <code>qwen4</code> and also treats Ollama <code>thinking</code> or <code>reasoning</code> capabilities as reasoning support.</li>
+    <li>The Qwen4 shim now advertises <code>capabilities: ["completion", "vision", "thinking"]</code> in <code>/api/show</code>, matching the model's text, image and reasoning support.</li>
+    <li>The local-model regression test now uses the real Qwen4 architecture and adds a capability-detection case.</li>
+  </ul>
+  <p>If a pi process was already running when the extension changed, run <code>/reload</code> in that session or restart it, then reopen the Thinking Level menu. The model server does not need to be reloaded just to fix pi's thinking menu; the shim capability update applies the next time the launcher starts it.</p>
+
+  <h2>Upgrade</h2>
+  <p>Download <code>AppelloHarness-Setup-1.9.6.exe</code> from the <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.6">v1.9.6 release</a> and run it, or accept the in-client update from Settings. Settings, credentials, sessions and the bridge token stay in place. The portable <code>appello-harness.zip</code>, the debug-signed Android client (<code>AppelloHarness-1.9.6.apk</code>) and SHA-256 checksums are on the same release page.</p>
+  <p>The npm package remains at 1.8.0; publishing 1.9.6 is pending. The 1.9.5 release post remains available for the restored Agent teamwork indicator and the live crew view.</p>
+
+  <div class="note">Appello Harness is an independent open-source project for the pi coding agent. pi is developed by pi.dev and is not affiliated with this project.</div>
+  <p><a class="readmore" href="../blog/">← All posts</a> · <a href="appello-harness-1.9.5.html">Read the 1.9.5 release post</a> · <a href="../guides/">Guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · MIT license</p>
+  </div>
+</footer>
+</body>
+</html>

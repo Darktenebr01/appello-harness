@@ -20,8 +20,8 @@ const DEFAULT_MAX_TOKENS = 16384;
 const PROBE_TIMEOUT_MS = 2500;
 const SHOW_TIMEOUT_MS = 1500;
 const MAX_MODELS = 64;
-// "qwen3" matches qwen3:8b but not qwen38; same for r1 etc.
-const REASONING_RE = /(?:^|[^a-z0-9])(?:qwen3(?![0-9])|r1|qwq|reasoner|deepseek-r|thinking)/i;
+// "qwen3"/"qwen4" match qwen3:8b / qwen4-35b but not qwen38; same for r1 etc.
+const REASONING_RE = /(?:^|[^a-z0-9])(?:qwen[34](?![0-9])|r1|qwq|reasoner|deepseek-r|thinking)/i;
 
 export type LocalModel = {
   id: string;
@@ -111,6 +111,9 @@ export async function showOllamaModel(base: string, id: string, signal: AbortSig
     const capabilities = Array.isArray(payload?.capabilities)
       ? payload.capabilities.map((c: any) => String(c).toLowerCase())
       : [];
+    if (capabilities.some((c: string) => c === "thinking" || c === "reasoning" || c.includes("reasoning") || c.includes("thinking"))) {
+      hints.reasoning = true;
+    }
     if (capabilities.some((c: string) => c === "vision" || c === "image" || c.includes("vision") || c.includes("image") || c.includes("multimodal"))) {
       hints.vision = true;
     }

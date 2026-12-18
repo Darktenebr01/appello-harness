@@ -44,7 +44,7 @@
   </ul>
 
   <h2>Option A: install from the Appello installer</h2>
-  <p>When running <code>AppelloHarness-Setup-1.9.5.exe</code>, tick the optional Qwen4 model, llama.cpp runtime and Local Launchers items. The installer runs the same download and setup logic described below, reports live progress and keeps the files in the standard user folders.</p>
+  <p>When running <code>AppelloHarness-Setup-1.9.6.exe</code>, tick the optional Qwen4 model, llama.cpp runtime and Local Launchers items. The installer runs the same download and setup logic described below, reports live progress and keeps the files in the standard user folders.</p>
 
   <h2>Option B: run the setup script</h2>
   <p>From a checkout of the repository, or from the <code>examples/qwen4-local</code> folder inside the portable archive:</p>
@@ -67,6 +67,7 @@
     <li>Open <b>More → Local Launchers</b> in Appello Harness and tick <code>start-llamacpp-qwen4-tuned</code>.</li>
     <li>The launcher chooses a VRAM profile, starts <code>llama-server.exe</code> on <code>127.0.0.1:11435</code>, waits for health, then starts the Ollama shim on <code>127.0.0.1:11434</code>.</li>
     <li>Open the <b>Model</b> menu in Appello Harness. The Ollama provider lists <code>qwen4-35b-a3b-uncensored</code> when the shim is running. Pick it.</li>
+    <li>The model is detected as reasoning and vision-capable. Its <b>Thinking Level</b> menu offers the reasoning levels instead of only <b>off</b>, and image input stays available.</li>
   </ol>
   <p>To check the selected profile without loading the model, run <code>start-llamacpp-qwen4-tuned.cmd profile</code>. The latest profile is written to <code>%LOCALAPPDATA%\AppelloHarness\qwen4-profile.json</code>.</p>
 

@@ -1,13 +1,13 @@
 # Appello Harness — Pi Remote web UI, scheduled automation tasks, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.9.5-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.9.6-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
-[![Tests](https://img.shields.io/badge/tests-15%20passing-2ea043)](tools/test_local_models.mjs)
+[![Tests](https://img.shields.io/badge/tests-16%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.9.5` now, `1.9.x` for small fixes, `1.10` and above for major features.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.9.6` now, `1.9.x` for small fixes, `1.10` and above for major features.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
@@ -20,7 +20,7 @@ on-demand pi console, plus a one-file Windows installer.
 **Website:** [darktenebr01.github.io/appello-harness](https://darktenebr01.github.io/appello-harness/) ·
 **Live demo:** [Try the UI in your browser](https://darktenebr01.github.io/appello-harness/demo.html) ·
 **Guides:** [Setup and long-session guides](https://darktenebr01.github.io/appello-harness/guides/) ·
-**Blog:** [Appello Harness 1.9.5 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.5.html) ·
+**Blog:** [Appello Harness 1.9.6 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.6.html) ·
 **Download:** [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -128,7 +128,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.9.5.exe`** from the
+Download **`AppelloHarness-Setup-1.9.6.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. The setup is a native Windows wizard with
 Next/Back pages, the Appello logo, a live progress log with download percentages and optional
@@ -179,7 +179,7 @@ PATH entries and the payload. Your data in `.pi\agent` and your skills stay unle
 
 If you use plain pi, the repository root is also a Pi package: `package.json` exposes the
 `pi-remote`, `local-models`, `auto-continue`, `context-guard`, `session-memory` and `web-tools` extensions plus the `appello-harness` skill and the read-only `researcher` pi-crew agent, and
-includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.5 publish is pending):
+includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.6 publish is pending):
 
 ```powershell
 pi install npm:appello-harness
@@ -195,13 +195,15 @@ the Windows installer: both register the same extensions and bind the same bridg
 `product/extensions/local-models.ts` registers the `ollama` provider with a `refreshModels`
 callback. It asks the running Ollama server (`OLLAMA_HOST`, default
 `http://127.0.0.1:11434`) for its current model list (`/v1/models`, falling back to `/api/tags`),
-reads `/api/show` for `num_ctx` and family hints, and returns pi model definitions.
+reads `/api/show` for `num_ctx`, reasoning/vision capabilities and family hints, and returns pi
+model definitions. Qwen4 names and Ollama `thinking` capabilities are recognized as
+reasoning-capable, including the Qwen4-35B-A3B Ollama shim.
 `product/config/models.json` ships with empty providers. The bridge refreshes provider catalogs
 (4 s budget) before answering `get_available_models`, so the web UI's **Model** menu shows what is
 actually running. Pull or delete a model in Ollama and reopen the menu.
 
 Test: `node --experimental-strip-types tools/test_local_models.mjs` (offline, against a fake Ollama
-server; 14 checks).
+server; 16 checks).
 
 ### Context safety for local / long sessions
 
