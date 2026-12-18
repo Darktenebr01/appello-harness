@@ -8,8 +8,9 @@
  *  - older turns stay in pi's original session archive (never deleted here);
  *  - the card points at the memory file and the full transcript so the model
  *    can read exact details through the normal read/grep tools;
- *  - a new chat in the same workspace automatically inherits the previous
- *    session's memory, with a visible on/off toggle in the web UI.
+ *  - memory is isolated per chat. Cross-chat inheritance is opt-in only
+ *    (APPELLO_SESSION_MEMORY_AUTOCARRY=1), because separate chats in the same
+ *    workspace must not leak unrelated tasks into each other's reasoning.
  *
  * This extension intentionally does not add a new tool: a new tool schema
  * would itself cost context on every request. The existing read/grep tools can
@@ -25,10 +26,9 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 const AGENT_DIR = process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
 const MEMORY_ROOT = process.env.APPELLO_SESSION_MEMORY_DIR || join(AGENT_DIR, "session-memory");
 const ENABLED = process.env.APPELLO_SESSION_MEMORY !== "0";
-const IS_AUTOMATION_CHILD = process.env.APPELLO_AUTOMATION_CHILD === "1";
-const AUTO_CARRY = process.env.APPELLO_SESSION_MEMORY_AUTOCARRY !== undefined
-  ? process.env.APPELLO_SESSION_MEMORY_AUTOCARRY !== "0"
-  : !IS_AUTOMATION_CHILD;
+const AUTO_CARRY = ["1", "true", "yes", "on"].includes(
+  String(process.env.APPELLO_SESSION_MEMORY_AUTOCARRY || "").trim().toLowerCase(),
+);
 
 function intEnv(name: string, fallback: number, min: number, max: number): number {
   const raw = process.env[name];
@@ -589,7 +589,19 @@ function isWorkspaceDisabled(info: SessionInfo): boolean {
 
 function loadOrInitMemory(info: SessionInfo, messageCount: number): SessionMemory | null {
   const existing = loadSessionMemory(info);
-  if (existing) return existing;
+  if (existing) {
+    // Older builds auto-copied the previous chat's memory into every new chat.
+    // When auto-carry is off, discard that inherited context and rebuild this
+    // chat's memory from its own transcript so old unrelated tasks stop
+    // leaking into the live prompt.
+    if (!AUTO_CARRY && existing.loadedFromPrevious) {
+      const clean = newMemory(info);
+      clean.createdAt = existing.createdAt || clean.createdAt;
+      clean.messageCount = existing.messageCount;
+      return clean;
+    }
+    return existing;
+  }
   if (!AUTO_CARRY) return newMemory(info);
   const previous = loadLatestMemory(info);
   if (previous && messageCount <= 1) return cloneMemoryFromPrevious(previous, info);

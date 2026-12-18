@@ -1074,6 +1074,7 @@ export default function piRemote(pi: ExtensionAPI) {
   }
   pi.on("session_start", (_event, ctx) => {
     ctxRef = ctx;
+    loadGoalForSession(ctx);
     tagLegacyJobs(ctx);
     syncTodosFromSession(ctx);
     publishTodos();
@@ -1341,7 +1342,15 @@ export default function piRemote(pi: ExtensionAPI) {
   // is sent. The agent ends the loop by calling the goal_complete tool, or
   // hands control back with goal_blocked when it needs the user. A hard cap on
   // automatic continuations (maxTurns) pauses the goal instead of looping.
-  const GOAL_FILE = join(process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"), "pi-remote-goal.json");
+  const GOAL_DIR = join(AGENT_DIR, "pi-remote-goals");
+  function goalFileFor(ctx: any): string | null {
+    try {
+      const file = ctx?.sessionManager?.getSessionFile?.();
+      if (!file) return null;
+      const key = createHash("sha256").update(resolve(file)).digest("hex").slice(0, 16);
+      return join(GOAL_DIR, key + ".json");
+    } catch { return null; }
+  }
   type Goal = {
     text: string;
     paused: boolean;
@@ -1354,17 +1363,42 @@ export default function piRemote(pi: ExtensionAPI) {
     blocked?: string;
   };
   const DEFAULT_GOAL_MAX_TURNS = 40;
-  let goal: Goal = {
+  const defaultGoal = (): Goal => ({
     text: "",
     paused: false,
     achieved: false,
     turns: 0,
     maxTurns: Number(process.env.PI_REMOTE_GOAL_MAX_TURNS || DEFAULT_GOAL_MAX_TURNS) || DEFAULT_GOAL_MAX_TURNS,
-  };
-  try {
-    const raw = JSON.parse(readFileSync(GOAL_FILE, "utf-8"));
-    if (raw && typeof raw === "object") goal = { ...goal, ...raw, maxTurns: goal.maxTurns };
-  } catch { /* no goal saved yet */ }
+  });
+  let goal: Goal = defaultGoal();
+  function loadGoalForSession(ctx: any) {
+    const next = defaultGoal();
+    try {
+      const readGoal = (path: string): any => {
+        try {
+          const raw = JSON.parse(readFileSync(path, "utf-8"));
+          return raw && typeof raw === "object" ? raw : null;
+        } catch { return null; }
+      };
+      const file = goalFileFor(ctx);
+      let raw = file ? readGoal(file) : null;
+      if (!raw && file && !MULTI_SESSION_CHILD) {
+        // Migrate the old bridge-global goal once into the interactive
+        // session. New chats/workers no longer inherit another session's goal.
+        const legacy = join(AGENT_DIR, "pi-remote-goal.json");
+        raw = readGoal(legacy);
+        if (raw && raw.text) {
+          const migrated = { ...next, ...raw, maxTurns: next.maxTurns };
+          try { mkdirSync(GOAL_DIR, { recursive: true }); writeFileSync(file, JSON.stringify(migrated, null, 2)); } catch { /* best effort */ }
+          try { unlinkSync(legacy); } catch { /* best effort */ }
+          raw = migrated;
+        }
+      }
+      goal = raw ? { ...next, ...raw, maxTurns: next.maxTurns } : next;
+    } catch {
+      goal = next;
+    }
+  }
   let goalTimer: any = null;
   const publicGoal = () => ({
     text: goal.text,
@@ -1379,7 +1413,13 @@ export default function piRemote(pi: ExtensionAPI) {
   });
   const goalActive = () => !!goal.text && !goal.paused && !goal.achieved;
   function announceGoal() {
-    try { writeFileSync(GOAL_FILE, JSON.stringify(goal, null, 2)); } catch { /* best effort */ }
+    const file = goalFileFor(ctxRef);
+    if (file) {
+      try {
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, JSON.stringify(goal, null, 2));
+      } catch { /* best effort */ }
+    }
     broadcast({ type: "goal_changed", goal: publicGoal() });
   }
   function setGoal(text: string) {

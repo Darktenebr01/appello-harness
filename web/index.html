@@ -9324,7 +9324,7 @@ function applySessionMemory(d) {
   bar.classList.toggle("off", !on);
   const btn = $("memoryToggle");
   const shortHelp = on
-    ? "Session memory is ON. Recent turns stay verbatim; older completed turns are archived and replaced in the live prompt by a compact memory card (goal, decisions, files, errors, to-dos, optional model summary). The full transcript is preserved. Click to turn it off for this workspace."
+    ? "Session memory is ON. Recent turns stay verbatim; older completed turns are archived and replaced in the live prompt by a compact memory card (goal, decisions, files, errors, to-dos, optional model summary). Memory stays with this chat and does not leak into other chats. The full transcript is preserved. Click to turn it off for this workspace."
     : "Session memory is OFF. Older turns are not archived into the compact memory card; the full history stays in the live prompt (normal fallback compaction still applies). Click to turn it on for this workspace.";
   const help = shortHelp;
   if (btn) {

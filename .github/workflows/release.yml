@@ -22,6 +22,8 @@ jobs:
         run: node --experimental-strip-types tools/test_context_guard.mjs
       - name: Run session memory regression
         run: node --experimental-strip-types tools/test_session_memory.mjs
+      - name: Run multi-chat memory isolation regression
+        run: node --experimental-strip-types tools/test_multi_chat_isolation.mjs
       - name: Run installer copy regression
         shell: pwsh
         run: pwsh -NoProfile -File tools/test_installer_copy.ps1

@@ -83,7 +83,7 @@
   <p>Qwen4 can tokenize dense command output at nearly one token per character, so one large tool result can look small to a character-based estimate and still consume most of a 64K window. Appello Harness 1.8 includes:</p>
   <ul>
     <li><b>Context guard:</b> caps shell/search output and file reads before saving, trims oversized results already in a session, and recovers the output budget after stale high-water usage.</li>
-    <li><b>Session memory:</b> replaces older completed turns with a compact memory card while preserving the full transcript. New chats in the workspace inherit previous memory.</li>
+    <li><b>Session memory:</b> replaces older completed turns with a compact memory card while preserving the full transcript. Memory stays isolated per chat, so separate conversations do not leak into each other.</li>
   </ul>
   <p>Run <code>/context-guard</code> to see active limits and <code>/session-memory status</code> to check memory state.</p>
 

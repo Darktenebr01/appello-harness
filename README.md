@@ -56,9 +56,10 @@ compaction, context guard and automatic session memory/token trimming, and a one
   move to Ended, repeating tasks reschedule, and your open chat is never switched or interrupted.
 - **Session memory and context guard.** Older turns leave the live prompt and become a compact hybrid
   memory card (deterministic facts plus an optional background model summary) while the full
-  transcript stays archived. New chats in the same workspace inherit the previous session's memory,
-  the Session memory bar has an on/off toggle, and the context guard caps dense tool output before it
-  can fill a local model's window. See the dedicated sections below.
+  transcript stays archived. Memory stays isolated per chat, so separate chats in the same workspace
+  cannot leak unrelated tasks into each other; cross-chat carry is opt-in only. The Session memory
+  bar has an on/off toggle, and the context guard caps dense tool output before it can fill a local
+  model's window. See the dedicated sections below.
 - **Embedded terminal and split workspace.** Add cmd, PowerShell or pi terminals, browser tabs and image
   tabs to the right-side workspace; split panes side by side, drag tabs between panes, resize the
   divider, and open a browser in a floating window. The connected host pi TUI and the left chat share
@@ -86,6 +87,7 @@ compaction, context guard and automatic session memory/token trimming, and a one
   or the UI can start one with New background command.
 - **Goals that keep going.** Set an ongoing goal and the bridge keeps queueing follow-up turns until
   the agent marks it achieved, pauses with a blocker, or reaches the turn cap.
+  Goals are stored per chat, so one chat's continuation loop cannot leak into another chat.
 - **Auto-continue after compaction.** When automatic context compaction (including pi-crew's
   compaction guard) interrupts unfinished work, the task resumes where it stopped.
 - **One-file Windows installer** with a sanitized portable payload, SHA-256 manifest verification,
@@ -225,10 +227,12 @@ Test: `node --experimental-strip-types tools/test_context_guard.mjs` (offline).
   never deleted; it remains the full transcript archive.
 - The card is **hybrid**: deterministic facts (goal, user requests, file edits, commands, errors,
   to-dos) plus an optional model-written summary refreshed in the background.
-- A new chat in the same workspace automatically loads the previous session's memory and shows a
-  visible **Session memory** bar with an on/off toggle. The card is labelled background data, lists
-  the memory file and transcript paths, and relies on the existing `read`/`grep` tools — no extra
-  tool schema is added to every request.
+- Memory is **isolated per chat**: starting or running separate chats in the same workspace never
+  copies another chat's facts, model summary or archive references into the live prompt. Existing
+  chats that had inherited memory under the old default are cleaned from their own transcript on
+  the next request. The **Session memory** bar has an on/off toggle, and the card is labelled
+  background data, lists the memory file and transcript paths, and relies on the existing
+  `read`/`grep` tools — no extra tool schema is added to every request.
 - The on/off toggle disables trimming and memory injection for that workspace (`disabled` marker);
   memory files live under `~/.pi/agent/session-memory`. The `/session-memory` command supports
   `status`, `on`, `off`, and `refresh`.
@@ -239,9 +243,11 @@ Test: `node --experimental-strip-types tools/test_context_guard.mjs` (offline).
 
 Env overrides: `APPELLO_SESSION_MEMORY=0`, `APPELLO_SESSION_MEMORY_DIR`,
 `APPELLO_SESSION_MEMORY_CARD_TOKENS`, `APPELLO_SESSION_MEMORY_RECENT_SHARE`,
-`APPELLO_SESSION_MEMORY_SUMMARY_TOKENS`, `APPELLO_SESSION_MEMORY_AUTOCARRY`.
+`APPELLO_SESSION_MEMORY_SUMMARY_TOKENS`. Cross-chat carry is opt-in only with
+`APPELLO_SESSION_MEMORY_AUTOCARRY=1`; leave it unset for per-chat isolation.
 
-Test: `node --experimental-strip-types tools/test_session_memory.mjs` (offline).
+Tests: `node --experimental-strip-types tools/test_session_memory.mjs` and
+`node --experimental-strip-types tools/test_multi_chat_isolation.mjs` (offline).
 
 ### Ready-made Qwen4-35B-A3B local setup
 

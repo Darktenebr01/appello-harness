@@ -68,7 +68,7 @@
   <p>Local models are more sensitive to long tool output because their context and memory bandwidth are limited. Appello Harness 1.8 includes two protections that are on by default:</p>
   <ul>
     <li><b>Context guard</b> caps oversized shell and search results and trims dense tool results already in a session. It also fixes the output-token clamp that can happen after stale high-water usage. Run <code>/context-guard</code> in the chat to see the current limits.</li>
-    <li><b>Session memory</b> keeps recent turns verbatim and replaces older completed turns with a compact memory card; the full transcript stays archived. New chats in the same workspace inherit the previous session's memory.</li>
+    <li><b>Session memory</b> keeps recent turns verbatim and replaces older completed turns with a compact memory card; the full transcript stays archived. Memory is isolated per chat so separate conversations do not leak into each other.</li>
   </ul>
   <p>You can turn session memory off per workspace from the <b>Session memory</b> bar. The <b>Active memory</b> document icon shows the current session archive.</p>
 
