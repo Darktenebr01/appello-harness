@@ -16,6 +16,7 @@
   let demoSessionMemory = {
     available: true,
     enabled: true,
+    autoCarry: false,
     active: true,
     cardTokens: 420,
     cardActive: true,
@@ -936,6 +937,13 @@
         demoSessionMemory.enabled = rec.enabled !== false;
         const info = demoMemoryInfo();
         respond("set_session_memory", info);
+        broadcast({ type: "session_memory", ...info });
+        return;
+      }
+      case "set_session_memory_autocarry": {
+        demoSessionMemory.autoCarry = rec.enabled === true;
+        const info = demoMemoryInfo();
+        respond("set_session_memory_autocarry", info);
         broadcast({ type: "session_memory", ...info });
         return;
       }

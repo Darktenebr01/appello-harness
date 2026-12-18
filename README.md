@@ -233,6 +233,9 @@ Test: `node --experimental-strip-types tools/test_context_guard.mjs` (offline).
   the next request. The **Session memory** bar has an on/off toggle, and the card is labelled
   background data, lists the memory file and transcript paths, and relies on the existing
   `read`/`grep` tools — no extra tool schema is added to every request.
+- The same bar has a **New chats inherit** toggle. It is off by default; turning it on lets the next
+  new chat in that workspace carry the most recently updated chat's memory. Existing chats keep
+  their own memory either way.
 - The on/off toggle disables trimming and memory injection for that workspace (`disabled` marker);
   memory files live under `~/.pi/agent/session-memory`. The `/session-memory` command supports
   `status`, `on`, `off`, and `refresh`.
@@ -243,8 +246,8 @@ Test: `node --experimental-strip-types tools/test_context_guard.mjs` (offline).
 
 Env overrides: `APPELLO_SESSION_MEMORY=0`, `APPELLO_SESSION_MEMORY_DIR`,
 `APPELLO_SESSION_MEMORY_CARD_TOKENS`, `APPELLO_SESSION_MEMORY_RECENT_SHARE`,
-`APPELLO_SESSION_MEMORY_SUMMARY_TOKENS`. Cross-chat carry is opt-in only with
-`APPELLO_SESSION_MEMORY_AUTOCARRY=1`; leave it unset for per-chat isolation.
+`APPELLO_SESSION_MEMORY_SUMMARY_TOKENS`. `APPELLO_SESSION_MEMORY_AUTOCARRY=1` sets the default for
+workspaces that have no saved toggle choice; the per-workspace toggle overrides it.
 
 Tests: `node --experimental-strip-types tools/test_session_memory.mjs` and
 `node --experimental-strip-types tools/test_multi_chat_isolation.mjs` (offline).

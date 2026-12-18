@@ -8,9 +8,11 @@
  *  - older turns stay in pi's original session archive (never deleted here);
  *  - the card points at the memory file and the full transcript so the model
  *    can read exact details through the normal read/grep tools;
- *  - memory is isolated per chat. Cross-chat inheritance is opt-in only
- *    (APPELLO_SESSION_MEMORY_AUTOCARRY=1), because separate chats in the same
- *    workspace must not leak unrelated tasks into each other's reasoning.
+ *  - memory is isolated per chat. Cross-chat inheritance is off by default and
+ *    can be toggled per workspace in the web UI (or via /session-memory carry
+ *    on|off, with APPELLO_SESSION_MEMORY_AUTOCARRY as the unset default), because
+ *    separate chats in the same workspace must not leak unrelated tasks into
+ *    each other's reasoning.
  *
  * This extension intentionally does not add a new tool: a new tool schema
  * would itself cost context on every request. The existing read/grep tools can
@@ -26,7 +28,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 const AGENT_DIR = process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent");
 const MEMORY_ROOT = process.env.APPELLO_SESSION_MEMORY_DIR || join(AGENT_DIR, "session-memory");
 const ENABLED = process.env.APPELLO_SESSION_MEMORY !== "0";
-const AUTO_CARRY = ["1", "true", "yes", "on"].includes(
+const AUTO_CARRY_DEFAULT = ["1", "true", "yes", "on"].includes(
   String(process.env.APPELLO_SESSION_MEMORY_AUTOCARRY || "").trim().toLowerCase(),
 );
 
@@ -98,6 +100,7 @@ type SessionInfo = {
   workspaceHash: string;
   workspaceDir: string;
   sessionDir: string;
+  autocarryPath: string;
   sessionJsonPath: string;
   sessionMdPath: string;
   latestPath: string;
@@ -137,11 +140,23 @@ function sessionInfo(ctx: any): SessionInfo {
     workspaceHash: hash,
     workspaceDir,
     sessionDir,
+    autocarryPath: join(workspaceDir, "autocarry"),
     sessionJsonPath: join(sessionDir, `${sessionKey}.json`),
     sessionMdPath: join(sessionDir, `${sessionKey}.md`),
     latestPath: join(workspaceDir, "latest.json"),
     disabledPath: join(workspaceDir, "disabled"),
   };
+}
+
+function autoCarryEnabled(info: SessionInfo): boolean {
+  try {
+    if (existsSync(info.autocarryPath)) {
+      const value = readFileSync(info.autocarryPath, "utf8").trim().toLowerCase();
+      if (["1", "true", "yes", "on"].includes(value)) return true;
+      if (["0", "false", "no", "off"].includes(value)) return false;
+    }
+  } catch { /* fall back to the environment default */ }
+  return AUTO_CARRY_DEFAULT;
 }
 
 function readJson(path: string): any {
@@ -563,7 +578,7 @@ function writeSessionMemory(info: SessionInfo, memory: SessionMemory, card: stri
   memory.updatedAt = Date.now();
   writeJsonAtomic(info.sessionJsonPath, memory);
   writeTextAtomic(info.sessionMdPath, card);
-  if (AUTO_CARRY && options.publish !== false) {
+  if (autoCarryEnabled(info) && options.publish !== false) {
     writeJsonAtomic(info.latestPath, {
       sessionFile: info.sessionFile,
       sessionId: info.sessionId,
@@ -594,7 +609,7 @@ function loadOrInitMemory(info: SessionInfo, messageCount: number): SessionMemor
     // When auto-carry is off, discard that inherited context and rebuild this
     // chat's memory from its own transcript so old unrelated tasks stop
     // leaking into the live prompt.
-    if (!AUTO_CARRY && existing.loadedFromPrevious) {
+    if (!autoCarryEnabled(info) && existing.loadedFromPrevious) {
       const clean = newMemory(info);
       clean.createdAt = existing.createdAt || clean.createdAt;
       clean.messageCount = existing.messageCount;
@@ -602,7 +617,7 @@ function loadOrInitMemory(info: SessionInfo, messageCount: number): SessionMemor
     }
     return existing;
   }
-  if (!AUTO_CARRY) return newMemory(info);
+  if (!autoCarryEnabled(info)) return newMemory(info);
   const previous = loadLatestMemory(info);
   if (previous && messageCount <= 1) return cloneMemoryFromPrevious(previous, info);
   return newMemory(info);
@@ -780,9 +795,11 @@ export default function sessionMemory(pi: ExtensionAPI): void {
     const anyPi = pi as any;
     if (typeof anyPi.registerCommand === "function") {
       anyPi.registerCommand("session-memory", {
-        description: "Session memory: status | on | off | refresh",
+        description: "Session memory: status | on | off | refresh | carry on|off",
         handler: async (args: string, ctx: any) => {
-          const action = String(args || "").trim().toLowerCase().split(/\s+/)[0] || "status";
+          const words = String(args || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+          const action = words[0] || "status";
+          const arg = words[1] || "";
           const info = sessionInfo(ctx);
           try {
             if (action === "off") {
@@ -810,12 +827,19 @@ export default function sessionMemory(pi: ExtensionAPI): void {
               ctx?.ui?.notify?.("Session memory refreshed.", "info");
               return;
             }
+            if (action === "carry") {
+              const on = arg === "on" || arg === "1" || arg === "true";
+              mkdirSync(info.workspaceDir, { recursive: true });
+              writeFileSync(info.autocarryPath, on ? "on\n" : "off\n", "utf8");
+              ctx?.ui?.notify?.(on ? "New chats in this workspace will inherit this chat's memory." : "New chats in this workspace start with their own memory.", "info");
+              return;
+            }
             const memory = loadSessionMemory(info);
             const cardTokens = memory?.cardTokens || 0;
             const archived = memory?.archivedMessages || 0;
             const state = isWorkspaceDisabled(info) ? "off" : "on";
             ctx?.ui?.notify?.(
-              `Session memory ${state} · ${cardTokens} card tokens · ${archived} older messages archived${memory?.loadedFromPrevious ? " · loaded from previous chat" : ""}${memory?.modelSummary ? " · model summary ready" : ""}.`,
+              `Session memory ${state} · ${cardTokens} card tokens · ${archived} older messages archived${memory?.loadedFromPrevious ? " · loaded from previous chat" : ""}${memory?.modelSummary ? " · model summary ready" : ""} · carry ${autoCarryEnabled(info) ? "on" : "off"}.`,
               "info",
             );
           } catch (e: any) {

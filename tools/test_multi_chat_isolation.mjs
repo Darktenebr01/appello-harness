@@ -86,4 +86,31 @@ assert.equal(cleanC.loadedFromPrevious, false, "legacy cross-chat inheritance mu
 assert.equal(cleanC.modelSummary, "", "old cross-chat summary must be cleared");
 assert.ok(!JSON.stringify(cleanC.facts).includes("old unrelated request"), "old cross-chat facts must be cleared");
 
+// The per-workspace toggle can opt back into carrying the previous chat's
+// memory into new chats.
+const workspaceDir = path.join(root, "workspaces", workspaceHash(cwd));
+fs.mkdirSync(workspaceDir, { recursive: true });
+fs.writeFileSync(path.join(workspaceDir, "autocarry"), "on\n");
+sessionFile = path.join(root, "sessions", "2026-01-01T00-03-00-000Z_chat_d.jsonl");
+branch = [
+  { role: "user", content: [{ type: "text", text: "chat D task" }] },
+  { role: "assistant", content: [{ type: "text", text: "chat D answer" }] },
+];
+const ctxD = makeCtx();
+await handlers.get("session_start")({}, ctxD);
+await handlers.get("context")({ messages: branch }, ctxD);
+sessionFile = path.join(root, "sessions", "2026-01-01T00-04-00-000Z_chat_e.jsonl");
+branch = [{ role: "user", content: [{ type: "text", text: "chat E independent task" }] }];
+const ctxE = makeCtx();
+await handlers.get("session_start")({}, ctxE);
+const inherited = await handlers.get("context")({ messages: branch }, ctxE);
+assert.ok(inherited?.messages?.[0]?.content?.includes("Loaded from previous chat"), "carry toggle on should inherit previous memory");
+fs.writeFileSync(path.join(workspaceDir, "autocarry"), "off\n");
+sessionFile = path.join(root, "sessions", "2026-01-01T00-05-00-000Z_chat_f.jsonl");
+branch = [{ role: "user", content: [{ type: "text", text: "chat F independent task" }] }];
+const ctxF = makeCtx();
+await handlers.get("session_start")({}, ctxF);
+const isolated = await handlers.get("context")({ messages: branch }, ctxF);
+assert.equal(isolated, undefined, "carry toggle off should isolate new chats again");
+
 console.log("multi-chat memory isolation: OK");

@@ -631,21 +631,24 @@
   #memoryBar .mbicon { display: inline-flex; width: 15px; height: 15px; color: var(--t2); flex: none; }
   #memoryBar .mbicon svg { width: 15px; height: 15px; }
   #memoryBar .mbtitle { font-weight: 700; color: var(--t5); flex: none; }
-  #memoryText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t3); }
+  #memoryText { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t3); }
+  #memoryBar .mbcarry { margin-left: auto; display: flex; align-items: center; gap: 7px; flex: none; }
+  #memoryBar .mbcarry .mblabel { color: var(--t3); white-space: nowrap; }
   #memoryBar.off { border-color: var(--s4); }
   #memoryBar.off .mbtitle { color: var(--t3); }
   #memoryBar.off #memoryText { color: var(--t1); }
-  #memoryToggle {
+  #memoryToggle, #memoryCarryToggle {
     position: relative; width: 34px; height: 18px; padding: 0; flex: none;
     border-radius: 999px; border: 1px solid var(--s6); background: var(--s5); cursor: pointer;
   }
-  #memoryToggle::after {
+  #memoryToggle::after, #memoryCarryToggle::after {
     content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
     border-radius: 50%; background: var(--t1); transition: transform .15s, background .15s;
   }
-  #memoryToggle.on { background: var(--accent-dim); border-color: var(--accent-dim); }
-  #memoryToggle.on::after { transform: translateX(16px); background: var(--t6); }
-  #memoryToggle:hover { filter: none; border-color: var(--accent); }
+  #memoryToggle.on, #memoryCarryToggle.on { background: var(--accent-dim); border-color: var(--accent-dim); }
+  #memoryToggle.on::after, #memoryCarryToggle.on::after { transform: translateX(16px); background: var(--t6); }
+  #memoryToggle:hover, #memoryCarryToggle:hover { filter: none; border-color: var(--accent); }
+  @media (max-width: 720px) { #memoryBar .mbcarry .mblabel { display: none; } }
   /* ---------- To-dos checklist above the composer ---------- */
   #todopanel {
     flex: none; width: min(calc(100% - 2 * var(--chat-gutter)), var(--chat-max)); margin: 0 auto 8px; box-sizing: border-box; min-width: 0;
@@ -1779,6 +1782,10 @@
     <span class="mbtitle">Session memory</span>
     <span id="memoryText"></span>
     <button id="memoryToggle" type="button" role="switch" aria-checked="true" aria-label="Session memory keeps recent turns raw and archives older turns into a compact memory card; click to turn it off for this workspace" title="Session memory keeps recent turns raw and archives older turns into a compact memory card; click to toggle"><span></span></button>
+    <span class="mbcarry">
+      <span class="mblabel">New chats inherit memory</span>
+      <button id="memoryCarryToggle" type="button" role="switch" aria-checked="false" aria-label="Carry this chat's memory into new chats" title="Carry memory into new chats"><span></span></button>
+    </span>
   </div>
   <div id="chipsrow">
     <button class="chip" type="button" id="chipWsBtn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v5.2c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg><span id="chipSession">current workspace</span><span class="chev">&#9662;</span></button>
@@ -8967,6 +8974,7 @@ es.onmessage = (e) => {
   if (ev.type === "response" && ev.command === "get_state") { updateMeta(ev.data); requestHistory(); refreshSessionMemory(); }
   if (ev.type === "response" && ev.command === "get_session_memory") applySessionMemory(ev.data);
   if (ev.type === "response" && ev.command === "set_session_memory") applySessionMemory(ev.data);
+  if (ev.type === "response" && ev.command === "set_session_memory_autocarry") applySessionMemory(ev.data);
   if (ev.type === "response" && ev.command === "get_messages" && ev.success) renderHistory(ev.data.messages || []);
 };
 
@@ -9333,6 +9341,17 @@ function applySessionMemory(d) {
     btn.title = help;
     btn.setAttribute("aria-label", help);
   }
+  const carry = d.autoCarry === true;
+  const carryBtn = $("memoryCarryToggle");
+  if (carryBtn) {
+    carryBtn.classList.toggle("on", carry);
+    carryBtn.setAttribute("aria-checked", carry ? "true" : "false");
+    const carryHelp = carry
+      ? "New chats in this workspace inherit the most recently updated chat's memory. Click to keep every new chat isolated."
+      : "New chats in this workspace start with clean memory. Click to carry the latest chat's memory into the next new chat.";
+    carryBtn.title = carryHelp;
+    carryBtn.setAttribute("aria-label", carryHelp);
+  }
   const bits = [on ? "On" : "Off"];
   if (!on) {
     bits.push("older turns stay in the live prompt");
@@ -9360,6 +9379,13 @@ $("memoryToggle").onclick = () => {
   applySessionMemory(sessionMemory);
   cmd({ type: "set_session_memory", enabled: want });
   toast(want ? "Session memory on" : "Session memory off");
+};
+$("memoryCarryToggle").onclick = () => {
+  const want = !(sessionMemory && sessionMemory.autoCarry === true);
+  sessionMemory = { ...(sessionMemory || {}), autoCarry: want };
+  applySessionMemory(sessionMemory);
+  cmd({ type: "set_session_memory_autocarry", enabled: want });
+  toast(want ? "New chats will inherit this chat's memory" : "New chats will start with their own memory");
 };
 
 // ---------- session token / context strip ----------

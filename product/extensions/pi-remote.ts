@@ -3007,6 +3007,12 @@ export default function piRemote(pi: ExtensionAPI) {
         broadcast({ type: "session_memory", ...info });
         return;
       }
+      case "set_session_memory_autocarry": {
+        const info = setSessionMemoryAutocarry(ctx, rec.enabled !== false);
+        respond(rec.type, info);
+        broadcast({ type: "session_memory", ...info });
+        return;
+      }
       case "get_skills": {
         // Read the skill roots pi loads from (custom / user-agents / project-agents)
         // and return SKILL.md contents for the Active skills panel.
@@ -3550,6 +3556,8 @@ export default function piRemote(pi: ExtensionAPI) {
       key,
       workspaceDir,
       disabled: join(workspaceDir, "disabled"),
+      autocarry: join(workspaceDir, "autocarry"),
+      latest: join(workspaceDir, "latest.json"),
       sessionJson: join(workspaceDir, "sessions", `${key}.json`),
       sessionMd: join(workspaceDir, "sessions", `${key}.md`),
     };
@@ -3558,6 +3566,17 @@ export default function piRemote(pi: ExtensionAPI) {
     const p = memoryPaths(ctx);
     const available = existsSync(SESSION_MEMORY_DIR);
     const enabled = !existsSync(p.disabled);
+    const carryEnv = ["1", "true", "yes", "on"].includes(
+      String(process.env.APPELLO_SESSION_MEMORY_AUTOCARRY || "").trim().toLowerCase(),
+    );
+    let autoCarry = carryEnv;
+    try {
+      if (existsSync(p.autocarry)) {
+        const raw = readFileSync(p.autocarry, "utf8").trim().toLowerCase();
+        if (["1", "true", "yes", "on"].includes(raw)) autoCarry = true;
+        else if (["0", "false", "no", "off"].includes(raw)) autoCarry = false;
+      }
+    } catch { /* use env default */ }
     let state: any = null;
     try { state = JSON.parse(readFileSync(p.sessionJson, "utf8")); } catch { /* no memory yet */ }
     const has = !!state && typeof state === "object";
@@ -3565,6 +3584,7 @@ export default function piRemote(pi: ExtensionAPI) {
     return {
       available,
       enabled,
+      autoCarry,
       active: enabled && has && (cardActive || Number(state.archivedMessages || 0) > 0 || !!state.loadedFromPrevious),
       sessionFile: p.sessionFile,
       memoryPath: has ? (state.memoryPath || p.sessionMd) : p.sessionMd,
@@ -3587,6 +3607,32 @@ export default function piRemote(pi: ExtensionAPI) {
       try { unlinkSync(p.disabled); } catch { /* already on */ }
     } else {
       writeFileSync(p.disabled, "off\n", "utf8");
+    }
+    return readSessionMemoryInfo(ctx);
+  }
+  function setSessionMemoryAutocarry(ctx: any, enabled: boolean) {
+    const p = memoryPaths(ctx);
+    mkdirSync(p.workspaceDir, { recursive: true });
+    writeFileSync(p.autocarry, enabled ? "on\n" : "off\n", "utf8");
+    if (enabled) {
+      // Make the current chat immediately available as the "previous chat"
+      // for the next new chat, even before its next memory sync.
+      try {
+        if (existsSync(p.sessionJson)) {
+          const state = JSON.parse(readFileSync(p.sessionJson, "utf8"));
+          if (state && typeof state === "object") {
+            writeFileSync(p.latest, JSON.stringify({
+              sessionFile: p.sessionFile,
+              sessionId: p.sessionId,
+              sessionKey: p.key,
+              memoryPath: state.memoryPath || p.sessionMd,
+              updatedAt: state.updatedAt || Date.now(),
+            }, null, 2) + "\n", "utf8");
+          }
+        }
+      } catch { /* next sync will publish it */ }
+    } else {
+      try { unlinkSync(p.latest); } catch { /* no latest pointer */ }
     }
     return readSessionMemoryInfo(ctx);
   }

@@ -47,12 +47,12 @@
   <p>The card is marked as background data, not as a new instruction. It also points at the memory file and the full transcript, so the model can use the existing <code>read</code> and <code>grep</code> tools when it needs exact lines. No new tool schema is added to every request.</p>
 
   <h2>Chats keep their own memory</h2>
-  <p>Session memory is isolated per chat. Starting a new chat in the same workspace does not copy the previous chat's facts, model summary or archive references, so separate conversations cannot poison each other's reasoning. The Session memory bar shows <code>loaded from previous chat</code> only when cross-chat carry is explicitly enabled with <code>APPELLO_SESSION_MEMORY_AUTOCARRY=1</code>; if you do not set it, every chat builds memory from its own transcript.</p>
+  <p>Session memory is isolated per chat. Starting a new chat in the same workspace does not copy the previous chat's facts, model summary or archive references, so separate conversations cannot poison each other's reasoning. The <b>New chats inherit</b> toggle in the Session memory bar enables carrying the most recently updated chat's memory into the next new chat for that workspace; it is off by default. Existing chats keep their own memory regardless. The bar shows <code>loaded from previous chat</code> when a chat was created with carry on.</p>
 
   <h2>Where the files live</h2>
   <p>Session memory is stored under:</p>
 <pre><code>~/.pi/agent/session-memory/workspaces/&lt;workspace-hash&gt;/</code></pre>
-  <p>Inside are per-session JSON and Markdown files; a workspace <code>latest.json</code> is written only when cross-chat carry is explicitly enabled. A <code>disabled</code> marker in the workspace folder means session memory is turned off there. On Windows, <code>~</code> is your user profile, usually <code>C:\Users\&lt;you&gt;</code>.</p>
+  <p>Inside are per-session JSON and Markdown files; an <code>autocarry</code> marker stores the workspace toggle, and a <code>latest.json</code> is written when carry is on. A <code>disabled</code> marker in the workspace folder means session memory is turned off there. On Windows, <code>~</code> is your user profile, usually <code>C:\Users\&lt;you&gt;</code>.</p>
 
   <h2>Controls you can see and use</h2>
   <h3>Session memory bar</h3>
@@ -63,7 +63,9 @@
 <pre><code>/session-memory status
 /session-memory on
 /session-memory off
-/session-memory refresh</code></pre>
+/session-memory refresh
+/session-memory carry on
+/session-memory carry off</code></pre>
   <p><code>refresh</code> asks session memory to rebuild its facts and summary from the current session. Use it after a long run if the card looks stale.</p>
 
   <h2>Context guard: the other half of the problem</h2>
