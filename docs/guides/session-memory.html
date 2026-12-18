@@ -47,7 +47,7 @@
   <p>The card is marked as background data, not as a new instruction. It also points at the memory file and the full transcript, so the model can use the existing <code>read</code> and <code>grep</code> tools when it needs exact lines. No new tool schema is added to every request.</p>
 
   <h2>Chats keep their own memory</h2>
-  <p>Session memory is isolated per chat. Starting a new chat in the same workspace does not copy the previous chat's facts, model summary or archive references, so separate conversations cannot poison each other's reasoning. The <b>New chats inherit</b> toggle in the Session memory bar enables carrying the most recently updated chat's memory into the next new chat for that workspace; it is off by default. Existing chats keep their own memory regardless. The bar shows <code>loaded from previous chat</code> when a chat was created with carry on.</p>
+  <p>Session memory is isolated per chat. Starting a new chat in the same workspace does not copy the previous chat's facts, model summary or archive references, so separate conversations cannot poison each other's reasoning. The <b>New chats inherit memory</b> pill in the composer footer enables carrying the most recently updated chat's memory into the next new chat for that workspace; it is off by default. Existing chats keep their own memory regardless. The bar shows <code>loaded from previous chat</code> when a chat was created with carry on.</p>
 
   <h2>Where the files live</h2>
   <p>Session memory is stored under:</p>

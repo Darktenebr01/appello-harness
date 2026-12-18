@@ -631,9 +631,7 @@
   #memoryBar .mbicon { display: inline-flex; width: 15px; height: 15px; color: var(--t2); flex: none; }
   #memoryBar .mbicon svg { width: 15px; height: 15px; }
   #memoryBar .mbtitle { font-weight: 700; color: var(--t5); flex: none; }
-  #memoryText { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t3); }
-  #memoryBar .mbcarry { margin-left: auto; display: flex; align-items: center; gap: 7px; flex: none; }
-  #memoryBar .mbcarry .mblabel { color: var(--t3); white-space: nowrap; }
+  #memoryText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t3); }
   #memoryBar.off { border-color: var(--s4); }
   #memoryBar.off .mbtitle { color: var(--t3); }
   #memoryBar.off #memoryText { color: var(--t1); }
@@ -648,7 +646,9 @@
   #memoryToggle.on, #memoryCarryToggle.on { background: var(--accent-dim); border-color: var(--accent-dim); }
   #memoryToggle.on::after, #memoryCarryToggle.on::after { transform: translateX(16px); background: var(--t6); }
   #memoryToggle:hover, #memoryCarryToggle:hover { filter: none; border-color: var(--accent); }
-  @media (max-width: 720px) { #memoryBar .mbcarry .mblabel { display: none; } }
+  .carrypill { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; padding: 5px 8px 5px 10px; border: 1px solid var(--s5); border-radius: 11px; background: var(--s1); color: var(--t3); font-size: 12.5px; }
+  .carrypill .mblabel { white-space: nowrap; }
+  @media (max-width: 900px) { .carrypill .mblabel { display: none; } .carrypill { padding: 5px 7px; } }
   /* ---------- To-dos checklist above the composer ---------- */
   #todopanel {
     flex: none; width: min(calc(100% - 2 * var(--chat-gutter)), var(--chat-max)); margin: 0 auto 8px; box-sizing: border-box; min-width: 0;
@@ -1782,10 +1782,6 @@
     <span class="mbtitle">Session memory</span>
     <span id="memoryText"></span>
     <button id="memoryToggle" type="button" role="switch" aria-checked="true" aria-label="Session memory keeps recent turns raw and archives older turns into a compact memory card; click to turn it off for this workspace" title="Session memory keeps recent turns raw and archives older turns into a compact memory card; click to toggle"><span></span></button>
-    <span class="mbcarry">
-      <span class="mblabel">New chats inherit memory</span>
-      <button id="memoryCarryToggle" type="button" role="switch" aria-checked="false" aria-label="Carry this chat's memory into new chats" title="Carry memory into new chats"><span></span></button>
-    </span>
   </div>
   <div id="chipsrow">
     <button class="chip" type="button" id="chipWsBtn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.6c0-.7.5-1.2 1.2-1.2h2.6l1.4 1.6h5.6c.7 0 1.2.5 1.2 1.2v5.2c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/></svg><span id="chipSession">current workspace</span><span class="chev">&#9662;</span></button>
@@ -1809,6 +1805,10 @@
         <label class="imgbtn" for="file" title="Attach an image"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.7" y="3" width="12.6" height="10" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></label>
         <button id="tabbtn" type="button" title="Autocomplete the command (Tab)">&#8677;</button>
       </div>
+      <span class="carrypill" id="memoryCarryPill" title="A new chat will not know the previous chat's decisions, files, goals, or model summary. If you want a fresh chat to continue the same project, you must re-explain context, use the same chat, branch it, put shared facts in AGENTS.md, or temporarily turn New chats inherit memory on. Existing chats keep their own memory; only newly created chats are affected">
+        <span class="mblabel">New chats inherit memory</span>
+        <button id="memoryCarryToggle" type="button" role="switch" aria-checked="false" aria-label="A new chat will not know the previous chat's decisions, files, goals, or model summary. If you want a fresh chat to continue the same project, you must re-explain context, use the same chat, branch it, put shared facts in AGENTS.md, or temporarily turn New chats inherit memory on. Existing chats keep their own memory; only newly created chats are affected" title="A new chat will not know the previous chat's decisions, files, goals, or model summary. If you want a fresh chat to continue the same project, you must re-explain context, use the same chat, branch it, put shared facts in AGENTS.md, or temporarily turn New chats inherit memory on. Existing chats keep their own memory; only newly created chats are affected"><span></span></button>
+      </span>
       <div class="formright">
         <span id="tps" title="Live output speed"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.6 10.8a5.9 5.9 0 1 1 10.8 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8 10.8 10.6 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="tpsval">0</span><span class="unit">tok/s</span></span>
         <div id="stats" title="Session tokens and context fill"><span class="grp" id="statsGrp"></span><span class="ctx" id="statsCtx"></span></div>
@@ -9343,14 +9343,16 @@ function applySessionMemory(d) {
   }
   const carry = d.autoCarry === true;
   const carryBtn = $("memoryCarryToggle");
+  const carryPill = $("memoryCarryPill");
   if (carryBtn) {
     carryBtn.classList.toggle("on", carry);
     carryBtn.setAttribute("aria-checked", carry ? "true" : "false");
     const carryHelp = carry
-      ? "New chats in this workspace inherit the most recently updated chat's memory. Click to keep every new chat isolated."
-      : "New chats in this workspace start with clean memory. Click to carry the latest chat's memory into the next new chat.";
+      ? "New chats in this workspace inherit the most recently updated chat's memory. Turn this off to keep every new chat isolated. Existing chats keep their own memory; only newly created chats are affected."
+      : "A new chat will not know the previous chat's decisions, files, goals, or model summary. If you want a fresh chat to continue the same project, you must re-explain context, use the same chat, branch it, put shared facts in AGENTS.md, or temporarily turn New chats inherit memory on. Existing chats keep their own memory; only newly created chats are affected.";
     carryBtn.title = carryHelp;
     carryBtn.setAttribute("aria-label", carryHelp);
+    if (carryPill) carryPill.title = carryHelp;
   }
   const bits = [on ? "On" : "Off"];
   if (!on) {

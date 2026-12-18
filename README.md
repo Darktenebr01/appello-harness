@@ -233,9 +233,9 @@ Test: `node --experimental-strip-types tools/test_context_guard.mjs` (offline).
   the next request. The **Session memory** bar has an on/off toggle, and the card is labelled
   background data, lists the memory file and transcript paths, and relies on the existing
   `read`/`grep` tools — no extra tool schema is added to every request.
-- The same bar has a **New chats inherit** toggle. It is off by default; turning it on lets the next
-  new chat in that workspace carry the most recently updated chat's memory. Existing chats keep
-  their own memory either way.
+- The composer footer has a **New chats inherit memory** pill. It is off by default; turning it on
+  lets the next new chat in that workspace carry the most recently updated chat's memory. Existing
+  chats keep their own memory either way.
 - The on/off toggle disables trimming and memory injection for that workspace (`disabled` marker);
   memory files live under `~/.pi/agent/session-memory`. The `/session-memory` command supports
   `status`, `on`, `off`, and `refresh`.
