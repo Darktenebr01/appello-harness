@@ -23,6 +23,8 @@ machine's checkout, live bridge and publishing notes.
 | Auto-continue extension | `product/extensions/auto-continue.ts` |
 | Context guard extension | `product/extensions/context-guard.ts` |
 | Session memory / token trimming extension | `product/extensions/session-memory.ts` |
+| Web research tools extension | `product/extensions/web-tools.ts` (installed: `~/.pi/agent/extensions/web-tools.ts`) |
+| Researcher agent (pi-crew) | `product/agents/researcher.md` (installed: `~/.pi/agent/agents/researcher.md`) |
 | Web UI (single file) | `web/index.html` (served by the bridge) |
 | Settings dialog | `web/index.html`; commands handled in `pi-remote.ts` (see **Settings** below) |
 | Skill source / installed copy | `product/skills/appello-harness/SKILL.md` / `~/.agents/skills/appello-harness/SKILL.md` |
@@ -57,7 +59,7 @@ asset, website edit or demo change. The non-negotiables:
   `response`/`job_*`/`goal`/`pi_exit`), `POST /cmd` JSON commands, `GET /version` (instance
   start + index.html mtime — the UI polls it every 10 s and reloads itself), plus
   `/sessions`, `/files`, `/file`, `/web`, `/export`, `/upload`, `/upload-file`, `/history`,
-  `/debug`.
+  `/automation/live`, `/debug`.
 - Auth: one token, accepted as `?token=`, bearer, or the `pi_remote` cookie the UI unlock
   page sets.
 - Phone prompts go through `pi.sendUserMessage()` so they appear live in the TUI and vice
@@ -150,11 +152,36 @@ The web UI's model menu has Agent teamwork On/Off. State is read from `settings.
   with `--session-id automation-<task-id> --approve -p -- <instruction>`. `reuse` keeps that session
   id; `new` makes a fresh id per run. One-time tasks become `ended`; repeating tasks reschedule;
   overdue tasks catch up when the bridge starts. The open chat is not switched.
-- The child gets `APPELLO_AUTOMATION_CHILD=1`; `piRemote` returns immediately when that is set so the
-  child does not start a second bridge/server. The child still loads local-models etc.
+- The child gets `APPELLO_AUTOMATION_CHILD=1`; `piRemote` installs the headless automation guards
+  (forces `crew_agent`/`Agent` `run_in_background=false` and `team.async=false`, and injects an
+  `APPELLO AUTOMATION MODE` note) then returns so the child does not start a second bridge/server.
+  Print mode is single-shot: background agents end the first turn, their results are never collected,
+  and the detached runner can keep the child alive until the watchdog timeout. The child still loads
+  local-models etc. `pi-crew` worker processes (`PI_CREW_DEPTH>0`) also never start a bridge.
+- Automation children set `PI_CREW_HERMETIC_WORKERS=0`, so pi-crew workers load the normal extension
+  stack including `web-tools.ts` (keyless `web_search_bing` + `web_fetch_research`) and pi-dev-team's
+  `web_fetch`. The automation prompt directs web research to `crew_agent` `subagent_type: "researcher"`
+  (read-only; returns sourced findings; the main session writes files). An automation run closes any
+  open interactive worker for its session and blocks opening that chat until it finishes, avoiding two
+  writers and stale pi-crew notification turns competing with the headless run. The Automations card's
+  read-only **Watch live** dialog polls `GET /automation/live?id=<task-id>` and shows status, elapsed
+  time, manager entries (text/tool calls/results), and team-agent progress/tool counts without creating
+  a worker. After the run, **View log** shows the last snapshot and the chat can be opened fresh. The
+  old `agent_end` worker-refresh hook remains for already-idle workers. Provider-native `web_search`
+  still fails on llama.cpp (`/api/web_search` 404); use the keyless research tools.
+  The automation watchdog defaults to 90 minutes and can be overridden with
+  `APPELLO_AUTOMATION_TIMEOUT_MINUTES`.
 - Task `lastStatus`/`lastError`/`lastDurationMs`/`runCount` record results. Runs need Appello/pi
   running and a reachable model provider. `automationRunning` + the interval timer live in
   `globalThis.__piRemoteShared` so reloads can clear the old interval and adopt in-flight runs.
+- A `reuse` task archives its old automation transcript before the next run when the previous run
+  failed/timed out or the session exceeds 2 MB. If a stopped worker still holds the JSONL on Windows
+  and the archive cannot move it, the task switches to a fresh session id instead of reusing the
+  poisoned history. Same-day complete reports/research files are verified and reused by the prompt.
+- The shipped `researcher` agent has hard budgets (`maxTurns: 20`, `maxTokens: 4096`, at most 20 web
+  calls, under 1,500 words) and returns findings in its final message because it is read-only. The
+  automation prompt gives the manager a planning deadline 15 minutes before the watchdog, blocks
+  whole-disk `find /` commands and stale team-state polling, and requires report + continuity-log files.
 - Demo mock supports all automation commands plus seeded tasks (`tools/demo-mock.js`). `docs/demo.html`
   must be rebuilt after UI/mock changes.
 
@@ -236,8 +263,10 @@ guard calls `ctx.compact()` mid-turn (reason `manual` with "Prioritize keeping p
 state ..." instructions), which aborts the turn. `auto-continue.ts` listens on
 `session_before_compact` / `session_compact` and, when the compaction interrupted unfinished
 work (tool result, user turn, aborted/empty assistant, or the crew-guard signature), sends a
-`[auto-continue] ...` message so the task resumes. It skips user `/compact` and
-`willRetry: true`.
+  `[auto-continue] ...` message so the task resumes. It sends that message with
+  `deliverAs: "followUp"` because compaction fires while the agent is still processing; without
+  the delivery mode pi rejects it with "Agent is already processing". It skips user `/compact`
+  and `willRetry: true`.
 
 ## Sharing on pi.dev
 

@@ -1638,6 +1638,29 @@
   .autos-actions button { border: 1px solid var(--s5); border-radius: 8px; background: var(--panel); color: var(--t3); padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
   .autos-actions button:hover { border-color: var(--accent-dim); color: var(--fg); filter: none; }
   .autos-actions button.danger:hover { border-color: var(--red-border); color: var(--red-soft); }
+  #dialog .card.livedlg { width: min(780px, 100%); max-width: 780px; height: min(84vh, 820px); display: flex; flex-direction: column; overflow: hidden; }
+  .live-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+  .live-statusline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 11.5px; color: var(--t2); }
+  .live-badge { display: inline-flex; align-items: center; border: 1px solid var(--s5); border-radius: 999px; padding: 2px 8px; font-size: 10.5px; color: var(--t2); }
+  .live-badge.running { color: var(--accent-soft); border-color: var(--accent-border); background: var(--accent-bg); }
+  .live-section-title { font-size: 10px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin-top: 2px; }
+  .live-teams { display: flex; flex-direction: column; gap: 6px; max-height: 21vh; overflow-y: auto; }
+  .live-team { border: 1px solid var(--s5); border-radius: 8px; padding: 6px 8px; background: var(--panel); font-size: 11px; }
+  .live-team-head { display: flex; justify-content: space-between; gap: 8px; color: var(--t4); }
+  .live-task { margin-top: 3px; color: var(--t2); }
+  .live-recent { margin-top: 2px; color: var(--t1); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live-feed { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--s5); border-radius: 8px; background: var(--panel); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .live-item { border-left: 2px solid var(--s6); padding: 3px 8px; }
+  .live-item.user { border-left-color: var(--accent); }
+  .live-item.assistant { border-left-color: var(--green-soft); }
+  .live-item.tool { border-left-color: var(--yellow-soft); }
+  .live-item.result { border-left-color: var(--s6); }
+  .live-item.event { border-left-color: var(--t2); }
+  .live-head { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; color: var(--dim); }
+  .live-kind { font-weight: 650; color: var(--t3); letter-spacing: .03em; text-transform: uppercase; }
+  .live-text { margin-top: 2px; font-size: 11px; line-height: 1.42; color: var(--t2); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .live-empty { padding: 16px; text-align: center; font-size: 11.5px; color: var(--dim); }
+  .live-note { font-size: 10.5px; line-height: 1.4; color: var(--t1); }
   .autos-recommend { margin-top: 40px; }
   .autos-recommend[hidden] { display: none; }
   .autos-recommend h4 { margin: 0 0 12px; font-size: 12px; font-weight: 600; color: var(--dim); }
@@ -7503,6 +7526,10 @@ function renderAutomations() {
       if (t.status === "enabled") addBtn("Pause", "", () => automationUpdateStatus(t, "paused"));
       else if (t.status === "paused") addBtn("Resume", "", () => automationUpdateStatus(t, "enabled"));
       if (t.status !== "ended" && !t.running) addBtn("Run now", "", () => automationRunNow(t));
+      if (!window.__APPELLO_DEMO__) {
+        if (t.running) addBtn("Watch live", "", () => openAutomationLive(t));
+        else if (t.lastRunAt) addBtn("View log", "", () => openAutomationLive(t));
+      }
       addBtn("Edit", "", () => openAutomationPanel(t));
       addBtn("Delete", "danger", () => {
         confirmDialog('Delete automation "' + t.name + '"?', (yes) => { if (yes) automationDelete(t); });
@@ -7512,6 +7539,79 @@ function renderAutomations() {
     }
   }
   renderAutomationRecommendations(filtered.length);
+}
+function openAutomationLive(task) {
+  if (!task) return;
+  if (window.__autosLiveStop) { try { window.__autosLiveStop(); } catch { /* ignore */ } window.__autosLiveStop = null; }
+  openDialog((card) => {
+    card.classList.add("livedlg");
+    const title = document.createElement("h3");
+    title.textContent = (task.running ? "Live run: " : "Run log: ") + (task.name || "Automation");
+    card.appendChild(title);
+    const body = document.createElement("div");
+    body.className = "live-body";
+    card.appendChild(body);
+    let stopped = false;
+    let timer = 0;
+    const stop = () => { stopped = true; if (timer) { clearInterval(timer); timer = 0; } };
+    window.__autosLiveStop = stop;
+    const fmtTime = (v) => { if (!v) return ""; const d = new Date(v); return isNaN(d.getTime()) ? String(v) : d.toLocaleTimeString(); };
+    const fmtDur = (ms) => { const s = Math.max(0, Math.floor(Number(ms || 0) / 1000)); return Math.floor(s / 60) + "m " + (s % 60) + "s"; };
+    const render = async () => {
+      if (stopped || !body.isConnected || !$("dialog").classList.contains("on")) { stop(); return; }
+      let d;
+      try {
+        const r = await fetch("/automation/live?id=" + encodeURIComponent(task.id), { cache: "no-store" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        d = await r.json();
+      } catch (e) {
+        body.innerHTML = '<div class="live-empty">Could not read run progress: ' + esc(String(e && e.message || e)) + "</div>";
+        return;
+      }
+      if (stopped || !body.isConnected) return;
+      const bits = [];
+      bits.push('<span class="live-badge ' + (d.running ? "running" : "") + '">' + esc(d.running ? "Running" : (d.lastStatus || "Stopped")) + "</span>");
+      if (d.elapsedMs != null) bits.push("<span>Elapsed " + esc(fmtDur(d.elapsedMs)) + "</span>");
+      if (d.sessionUpdatedAt) bits.push("<span>Last activity " + esc(fmtTime(d.sessionUpdatedAt)) + "</span>");
+      let html = '<div class="live-statusline">' + bits.join("") + "</div>";
+      if (d.lastError) html += '<div class="live-note">' + esc(String(d.lastError).slice(0, 600)) + "</div>";
+      const teams = Array.isArray(d.teams) ? d.teams : [];
+      if (teams.length) {
+        html += '<div class="live-section-title">Research agents</div><div class="live-teams">';
+        for (const team of teams) {
+          html += '<div class="live-team"><div class="live-team-head"><b>' + esc(team.team || team.runId || "team") + "</b><span>" + esc(team.status || "") + "</span></div>";
+          for (const tk of (team.tasks || [])) {
+            const parts = [tk.agent || tk.id || "agent", tk.status || "", tk.toolCount != null ? tk.toolCount + " tools" : "", tk.lastActivityAt ? fmtTime(tk.lastActivityAt) : ""].filter(Boolean);
+            html += '<div class="live-task">' + esc(parts.join(" · ")) + "</div>";
+            for (const rt of (tk.recentTools || [])) {
+              html += '<div class="live-recent">' + esc((rt.tool || "tool") + (rt.args ? ": " + rt.args : "")) + "</div>";
+            }
+          }
+          html += "</div>";
+        }
+        html += "</div>";
+      }
+      html += '<div class="live-section-title">Manager activity</div><div class="live-feed">';
+      const entries = Array.isArray(d.entries) ? d.entries.slice(-40) : [];
+      if (!entries.length) html += '<div class="live-empty">' + (d.running ? "Waiting for the first step…" : "No activity recorded.") + "</div>";
+      const labels = { user: "User", assistant: "Manager", tool: "Tool call", result: "Result", event: "Event" };
+      for (const e of entries) {
+        const kind = String(e.kind || "event");
+        const label = labels[kind] || kind;
+        const head = esc(label) + ((e.kind === "tool" || e.kind === "result") ? " · " + esc(e.name || "tool") : "");
+        html += '<div class="live-item ' + esc(kind) + '"><div class="live-head"><span class="live-kind">' + head + '</span><span>' + esc(fmtTime(e.at)) + '</span></div><div class="live-text">' + esc(String(e.text || "")) + "</div></div>";
+      }
+      html += "</div>";
+      html += '<div class="live-note">Read-only live monitor. The interactive chat is closed during an automation run so it cannot compete with the headless writer.</div>';
+      body.innerHTML = html;
+      const feed = body.querySelector(".live-feed");
+      if (feed) feed.scrollTop = feed.scrollHeight;
+      if (!d.running) stop();
+    };
+    body.innerHTML = '<div class="live-empty">Loading live run…</div>';
+    setTimeout(() => { if (!stopped) render(); }, 0);
+    timer = setInterval(render, 2000);
+  });
 }
 async function loadAutomations() {
   const d = await askCmdRec({ type: "get_automations" }, 8000);

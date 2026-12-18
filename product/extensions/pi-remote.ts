@@ -17,7 +17,7 @@ import { createServer, request as httpRequest } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFile, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFile, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { readFile as readFileP, readdir as readdirP, rm as rmP, stat as statP, unlink as unlinkP } from "node:fs/promises";
 import { basename, join, extname, dirname, isAbsolute, resolve, sep, relative } from "node:path";
 import { homedir, networkInterfaces, tmpdir } from "node:os";
@@ -472,10 +472,242 @@ const FORWARDED = [
   "extension_ui_request",
 ] as const;
 
+/**
+ * When an automation child finishes, an already-open chat worker for the same
+ * session still has its own in-memory transcript. The worker never sees the
+ * child's writes to the shared session file, so the opened automation chat
+ * stays frozen on the pre-run transcript. Ask that worker to switch to its
+ * own file again: switchSession() re-reads the .jsonl from disk and the UI's
+ * session_switched handler rebuilds the chat. Only idle workers are refreshed.
+ * Best-effort over loopback; a missing bridge/worker is ignored.
+ */
+async function refreshOpenWorkerSession(selfFile: string): Promise<void> {
+  const auth = "token=" + encodeURIComponent(TOKEN);
+  const makeSignal = () => {
+    try {
+      const anyAS = AbortSignal as any;
+      if (typeof anyAS?.timeout === "function") return anyAS.timeout(2000);
+    } catch { /* fall through */ }
+    const ctrl = new AbortController();
+    setTimeout(() => ctrl.abort(), 2000);
+    return ctrl.signal;
+  };
+  try {
+    const res = await fetch("http://127.0.0.1:" + PORT + "/debug?" + auth, { signal: makeSignal() });
+    if (!res.ok) return;
+    const info: any = await res.json();
+    const workers = Array.isArray(info?.workers) ? info.workers : [];
+    for (const worker of workers) {
+      if (!worker?.ready || !worker?.port || !worker?.file || !samePath(selfFile, String(worker.file))) continue;
+      try {
+        const wr = await fetch("http://127.0.0.1:" + worker.port + "/debug?" + auth, { signal: makeSignal() });
+        if (!wr.ok) continue;
+        const wd: any = await wr.json();
+        if (wd?.isStreaming || (Number(wd?.runningJobs) || 0) > 0) continue;
+      } catch { continue; }
+      try {
+        await fetch("http://127.0.0.1:" + worker.port + "/cmd?" + auth, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ type: "switch_session", file: worker.file }),
+          signal: makeSignal(),
+        });
+      } catch { /* ignore */ }
+    }
+  } catch { /* bridge not running or worker gone */ }
+}
+
+// Automation runs are started with `pi -p` (print mode). Pi-crew's
+// background/async agents deliberately end the current turn and depend on a
+// follow-up wake-up turn to deliver their results. Print mode is single-shot:
+// it disposes the session once the first prompt settles, so those wake-ups
+// never reach the agent and the background launcher can keep the process
+// alive indefinitely. Force team/agent calls to run synchronously in that
+// mode and tell the model what tools it actually has. Also used to stop
+// pi-crew subagent workers from ever starting a duplicate bridge.
+function installAutomationHeadlessGuards(pi: ExtensionAPI, announce: boolean): void {
+  const automation = pi as unknown as {
+    on?: (event: string, handler: (event: any) => any) => unknown;
+    getActiveTools?: () => Array<string | { name?: string }>;
+  };
+
+  // The custom researcher role ships with the app installer (and with the
+  // Appello payload). If this is an older/partial install, leave the model's
+  // chosen role alone instead of pointing it at an agent that does not exist.
+  const hasResearchAgent = (): boolean => {
+    const roots = [
+      process.env.PI_CODING_AGENT_DIR,
+      join(homedir(), ".pi", "agent"),
+      join(process.cwd(), ".pi"),
+    ].filter((root): root is string => Boolean(root));
+    return roots.some((root) => existsSync(join(root, "agents", "researcher.md")));
+  };
+  const wantsWebResearch = (prompt: string): boolean =>
+    /\b(?:web[_ ]?search(?:_bing)?|web[_ ]?fetch(?:_research)?|live data|live web|internet|online sources?|stock (?:research|analysis|price|quote|market)|stock market|ticker|watchlist|market data|financials?|earnings|SEC filings?|10-[KQ]|valuation|technicals?|catalysts?|news headlines?|current (?:stock )?price|fundamentals)\b/i.test(prompt);
+
+  try {
+    automation.on?.("tool_call", (event: any) => {
+      const input = event?.input;
+      if (!input || typeof input !== "object") return;
+      switch (String(event?.toolName || "")) {
+        case "crew_agent":
+        case "Agent":
+          // These tools default to running an agent synchronously; only the
+          // explicit background flag changes that. Clear it when requested.
+          if (input.run_in_background === true) input.run_in_background = false;
+          // Reused automation sessions carry history from earlier runs in
+          // which explorer was used for stock research. The model can copy
+          // that pattern even with the mode note in the system prompt. Route
+          // obvious web/stock research prompts to the web-capable read-only
+          // researcher instead. Local code exploration prompts are untouched.
+          {
+            const role = String(input.subagent_type || "").trim().toLowerCase();
+            if ((role === "explorer" || role === "analyst" || role === "librarian") &&
+                wantsWebResearch(String(input.prompt || "")) && hasResearchAgent()) {
+              input.subagent_type = "researcher";
+            }
+          }
+          break;
+        case "crew_agent_result":
+        case "get_subagent_result":
+          // In automation mode every agent is forced synchronous and returns
+          // its result inline. A result-lookup call can only be aimed at an ID
+          // from an earlier pi process (which is gone), so block it and point
+          // the model back at a fresh synchronous launch.
+          return {
+            block: true,
+            reason:
+              "Automation runs force synchronous agents: crew_agent/Agent return the final result inline, so there is no background agent ID to collect. " +
+              "Agent IDs from earlier turns/runs belong to previous pi processes and are gone. " +
+              "Do not call crew_agent_result/get_subagent_result here; launch a new synchronous crew_agent instead (use subagent_type 'researcher' for web, news, market, or stock research).",
+          };
+        case "crew_agent_steer":
+        case "steer_subagent":
+          return {
+            block: true,
+            reason:
+              "Steering targets a background agent. Automation runs force every agent synchronous, so its result returns inline and no follow-up steer is needed. " +
+              "Launch a fresh synchronous crew_agent instead; use subagent_type 'researcher' for web, news, market, or stock research.",
+          };
+        case "team":
+          // A reused automation session can see team runs left by an earlier
+          // (now dead) pi process and try to wait/join them instead of starting
+          // fresh research. Team runs are not trustworthy across print-mode
+          // process lifetimes, so block the team tool in automation mode and
+          // send the manager to the synchronous crew_agent path.
+          return {
+            block: true,
+            reason:
+              "The team tool is disabled for unattended automation runs. A reused session can contain team runs from earlier processes that are no longer alive; waiting on or resuming them hangs the run. " +
+              "Do not use team wait/status/get/resume or any old run ID. Start fresh synchronous crew_agent calls in this turn instead; for web, news, market, or stock research use subagent_type 'researcher' and use the results returned inline.",
+          };
+        case "bash": {
+          const command = String(input.command || input.cmd || "");
+          if (/\bfind\s+\/(?=\s|$)/.test(command)) {
+            return {
+              block: true,
+              reason:
+                "Do not scan the whole filesystem during an unattended automation run; whole-disk find commands can hang for many minutes and stall the watchdog. Search the workspace or an explicit team artifact path instead, and synthesize from results already returned if the file is not there.",
+            };
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    });
+  } catch { /* older pi: no tool_call hook */ }
+
+  let announced = false;
+  let refreshed = false;
+  if (announce) try {
+    automation.on?.("before_agent_start", (event: any) => {
+      if (announced) return;
+      announced = true;
+      let activeTools = "";
+      try {
+        const list = automation.getActiveTools?.() ?? [];
+        activeTools = list
+          .map((t) => (typeof t === "string" ? t : t?.name))
+          .filter((name): name is string => Boolean(name))
+          .join(", ");
+      } catch { /* best effort */ }
+      const deadlineMs = Number(process.env.APPELLO_AUTOMATION_DEADLINE_MS);
+      const deadlineLine = Number.isFinite(deadlineMs) && deadlineMs > 0
+        ? `Planning deadline: finish all research and write the final report and files by ${new Date(deadlineMs).toISOString()} (UTC). The process watchdog kills this run 15 minutes later. Do not start a new deep research pass after the planning deadline; synthesize the verified results you already have.`
+        : "";
+
+      const lines = [
+        "APPELLO AUTOMATION MODE — unattended headless single-shot run.",
+        "This process receives only one user turn in print mode; there is no later wake-up turn. Finish the whole task in this turn and end with the final report.",
+        "Background/async delegation is disabled for this run: crew_agent/Agent run_in_background is forced to false. The team tool, crew_agent_result/get_subagent_result, and steering calls are blocked. Call agents synchronously with crew_agent/Agent and use the result they return inline; never try to resume or wait on old team runs.",
+        "Agent IDs or 'Agent started' results from earlier turns/runs belong to previous pi processes and are gone. Do not call crew_agent_result/get_subagent_result for old IDs; start new synchronous agents for this run if needed.",
+        "A custom subagent_type 'researcher' is installed for live web research (it is a valid crew_agent type even though the tool description lists only built-ins). It has web_search_bing and web_fetch_research and is read-only: it returns sourced findings and cannot write files or run shell. For any web, news, market, or stock research, pass subagent_type 'researcher' (exact name), not 'explorer'. Launch researcher agents synchronously via crew_agent (for example one for fundamentals and one for market/technicals), give each a concrete scope, and wait for their findings. Keep each researcher call tightly scoped (about 20 web fetches and a final under ~1,500 words); for a large ticker list, split it into small scopes rather than one giant task. Never ask a researcher to write files: the main session writes the report and continuity log.",
+        "If a researcher returns a truncated final or a model failure, do not retry the same giant scope. Ask only for the missing sections in a small new call, or synthesize with the verified results already returned and mark the gaps UNVERIFIED.",
+        "Never scan the whole filesystem (find /, grep -r /). Use workspace-local paths or explicit team artifact paths; a broad scan can stall the run for many minutes.",
+        "Ignore .pi/teams run state and artifacts from earlier processes. Only results returned by crew_agent calls you make in this run are current. Never poll team state files or wait for a team run; the team tool is disabled and stale runs are cancelled.",
+        "Before dispatching new research, check research/ and reports/ for same-day, source-backed files from earlier attempts and reuse what is already verified; do not redo saved work.",
+        "If a complete report for today already exists in reports/ and its research files are present, treat it as this run's deliverable: verify it, update the continuity log if needed, and return the final summary. Do not rerun the full team/research for an already-complete same-day report.",
+        "Before finishing, write the final report to a workspace file and update a concise continuity log (picks, entry prices, targets, lessons learned) so future runs do not depend on chat history. Report the paths you wrote in your final message.",
+        "Built-in explorer/analyst/librarian/reviewer/planner agents are read-only and have no web or write tools; do not use them for web research. They remain useful for local file analysis.",
+        "For search, use web_search_bing (works with local model providers); provider-native web_search can return 404 on llama.cpp. Use web_search_bing for discovery/news and web_fetch_research (or web_fetch) to verify source pages. If a researcher or web tool fails, report the failure and fall back yourself; never invent live data.",
+        "Use only tools present in this run. If a tool is missing or fails, report that plainly and never claim results you did not obtain.",
+        activeTools ? `Active tools in this run: ${activeTools}.` : "",
+        deadlineLine,
+      ].filter(Boolean);
+
+      const note = lines.join("\n");
+      const options = event?.systemPromptOptions;
+      if (options && typeof options === "object") {
+        // Put the guidance in the system prompt for this turn. It is higher
+        // priority than the user mission and is not persisted into the reused
+        // session transcript on every run.
+        const previous = typeof options.appendSystemPrompt === "string" ? options.appendSystemPrompt.trim() : "";
+        options.appendSystemPrompt = [previous, note].filter(Boolean).join("\n\n");
+        return;
+      }
+      return {
+        message: {
+          customType: "appello-automation-mode",
+          content: note,
+          display: false,
+        },
+      };
+    });
+    automation.on?.("agent_end", async (_event: any, ctx: any) => {
+      if (refreshed) return;
+      refreshed = true;
+      try {
+        const file = ctx?.sessionManager?.getSessionFile?.();
+        if (file) await refreshOpenWorkerSession(String(file));
+      } catch { /* best effort */ }
+    });
+  } catch { /* older pi: no before_agent_start hook */ }
+}
+
 export default function piRemote(pi: ExtensionAPI) {
+  const crewDepth = Number(process.env.PI_CREW_DEPTH ?? process.env.PI_TEAMS_DEPTH ?? "0") || 0;
   // Headless pi processes spawned by the automation scheduler must not start
   // a second bridge/server; the interactive instance owns the web UI.
-  if (process.env.APPELLO_AUTOMATION_CHILD === "1") return;
+  // They also get the headless-mode tool guards above.
+  if (process.env.APPELLO_AUTOMATION_CHILD === "1") {
+    // Research subagents need the ambient web tools (web-tools.ts registers
+    // web_search_bing/web_fetch_research; pi-dev-team contributes web_fetch).
+    // pi-crew workers default to hermetic --no-extensions, which would strip
+    // those tools. Let automation workers load the normal extension stack;
+    // the crew-depth guard below still prevents duplicate bridges.
+    if (!process.env.PI_CREW_HERMETIC_WORKERS) process.env.PI_CREW_HERMETIC_WORKERS = "0";
+    if (!process.env.PI_TEAMS_HERMETIC_WORKERS) process.env.PI_TEAMS_HERMETIC_WORKERS = "0";
+    // Descendant workers inherit APPELLO_AUTOMATION_CHILD; force their nested
+    // agents synchronous too, but only the top-level child gets the
+    // main-session guidance injected into its system prompt.
+    installAutomationHeadlessGuards(pi, crewDepth <= 0);
+    return;
+  }
+  // pi-crew worker processes (depth > 0) must never start a second bridge even
+  // if a user turns off pi-crew's hermetic worker mode. The parent session
+  // owns the web UI.
+  if (crewDepth > 0) return;
   const startedAt = Date.now();
   // A /reload (the Agent teamwork switch, the reload button) swaps this
   // extension instance inside the same Node process. The SSE clients, the
@@ -1749,7 +1981,14 @@ export default function piRemote(pi: ExtensionAPI) {
   };
   const AUTOMATIONS_FILE = join(AGENT_DIR, "automations.json");
   const AUTOMATION_TICK_MS = 15000;
-  const AUTOMATION_RUN_TIMEOUT_MS = 30 * 60 * 1000;
+  // Deep web research runs can legitimately take longer than the original
+  // 30-minute watchdog. Default to 90 minutes; a deployment can override with
+  // APPELLO_AUTOMATION_TIMEOUT_MINUTES without editing the extension.
+  const AUTOMATION_RUN_TIMEOUT_MINUTES = (() => {
+    const n = Number(process.env.APPELLO_AUTOMATION_TIMEOUT_MINUTES);
+    return Number.isFinite(n) && n > 0 ? Math.min(24 * 60, Math.floor(n)) : 90;
+  })();
+  const AUTOMATION_RUN_TIMEOUT_MS = AUTOMATION_RUN_TIMEOUT_MINUTES * 60 * 1000;
   const automationRunning: Set<string> = (SHARED.automationRunning ??= new Set());
   let automationTasks: AutomationTask[] = [];
 
@@ -2217,6 +2456,34 @@ export default function piRemote(pi: ExtensionAPI) {
     WORKERS.clear();
     WORKER_PROMISES.clear();
   }
+  function stopAutomationSessionWorkers(sessionId: string): void {
+    if (!sessionId) return;
+    const activeBefore = activeSessionFile();
+    for (const worker of [...WORKERS.values()]) {
+      if (!worker?.file || sessionIdFromFile(worker.file) !== sessionId) continue;
+      const activeIsWorker = !!(activeBefore && samePath(activeBefore, worker.file));
+      const consoleHere = !!(CONSOLE.file && samePath(CONSOLE.file, worker.file) && CONSOLE.state !== "closed");
+      if (consoleHere) {
+        stopConsoleWaitTimer();
+        ++CONSOLE.seq;
+        CONSOLE.state = "closed";
+        CONSOLE.file = null;
+        CONSOLE.reason = "";
+        CONSOLE.message = "";
+        broadcastConsoleState();
+        closeHostTerminalStreams();
+      }
+      stopWorker(worker);
+      if (activeIsWorker) {
+        const fallback = parentSessionFile();
+        SHARED.activeSessionFile = fallback;
+        refreshHostTerminalStreams();
+        broadcast({ type: "session_switch_error", file: worker.file, message: "An automation run started in this chat; use Automations → Watch live to follow it, or open the chat again after the run finishes." });
+        broadcast({ type: "session_switched", file: fallback, sessionFile: fallback });
+        break;
+      }
+    }
+  }
   async function waitForWorkerReady(worker: any, timeoutMs: number): Promise<void> {
     const started = Date.now();
     while (Date.now() - started < timeoutMs) {
@@ -2332,8 +2599,26 @@ export default function piRemote(pi: ExtensionAPI) {
       throw err;
     }
   }
+  function activeAutomationSessionIds(): Set<string> {
+    const ids = new Set<string>();
+    for (const task of automationTasks) {
+      if (!task || !automationRunning.has(task.id)) continue;
+      if (task.sessionMode !== "reuse" || !task.sessionId) continue;
+      ids.add(task.sessionId);
+    }
+    return ids;
+  }
   async function ensureWorkerForFile(file: string): Promise<any> {
     const key = sessionKey(file);
+    // A scheduled/manual automation writes this session in a headless child.
+    // Opening the same chat as an interactive worker would create two writers
+    // and let stale pi-crew notifications pull the UI worker into old runs.
+    // Keep the chat closed while the run is active; it can be opened again
+    // (fresh from disk) once the run finishes.
+    const activeAutomationIds = activeAutomationSessionIds();
+    if (activeAutomationIds.size && activeAutomationIds.has(sessionIdFromFile(file))) {
+      throw new Error("An automation run is currently using this chat. Use Automations → Watch live to follow it; open the chat again after the run finishes.");
+    }
     const live = WORKERS.get(key);
     if (live?.ready) return live;
     const pending = WORKER_PROMISES.get(key);
@@ -2716,8 +3001,170 @@ export default function piRemote(pi: ExtensionAPI) {
   function tailText(s: string, max: number): string {
     return s.length > max ? s.slice(-max) : s;
   }
+  function findAutomationSessionFiles(workspace: string, sessionId: string): string[] {
+    const files: string[] = [];
+    if (!sessionId) return files;
+    const root = join(AGENT_DIR, "sessions");
+    try {
+      for (const entry of readdirSync(root, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const dir = join(root, entry.name);
+        let names: string[] = [];
+        try { names = readdirSync(dir); } catch { continue; }
+        for (const name of names) {
+          if (!name.endsWith(`_${sessionId}.jsonl`)) continue;
+          const file = join(dir, name);
+          try {
+            const header = JSON.parse(readFileSync(file, "utf-8").split("\n")[0]);
+            if (samePath(header?.cwd || "", workspace)) files.push(file);
+          } catch { /* unreadable or not a pi session */ }
+        }
+      }
+    } catch { /* session directory may not exist yet */ }
+    return files;
+  }
+  function archiveAutomationSession(workspace: string, sessionId: string): string[] {
+    const files = findAutomationSessionFiles(workspace, sessionId);
+    if (!files.length) return [];
+    const archiveDir = join(AGENT_DIR, "automation-session-archive");
+    mkdirSync(archiveDir, { recursive: true });
+    const moved: string[] = [];
+    for (const file of files) {
+      const target = join(archiveDir, `${Date.now()}-${basename(file)}`);
+      try { renameSync(file, target); moved.push(target); } catch { /* best effort */ }
+    }
+    return moved;
+  }
+  function findLatestAutomationSessionFile(task: AutomationTask): string | null {
+    const workspace = task.workspace || ctxRef?.cwd || process.cwd();
+    const files: string[] = [];
+    const root = join(AGENT_DIR, "sessions");
+    try {
+      for (const entry of readdirSync(root, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const dir = join(root, entry.name);
+        let names: string[] = [];
+        try { names = readdirSync(dir); } catch { continue; }
+        for (const name of names) {
+          const matches = task.sessionMode === "reuse"
+            ? (!!task.sessionId && name.endsWith(`_${task.sessionId}.jsonl`))
+            : name.includes(`_automation-${task.id}-`);
+          if (!matches) continue;
+          const file = join(dir, name);
+          try {
+            const header = JSON.parse(readFileSync(file, "utf-8").split("\n")[0]);
+            if (samePath(header?.cwd || "", workspace)) files.push(file);
+          } catch { /* not a readable pi session */ }
+        }
+      }
+    } catch { /* session directory may not exist */ }
+    if (!files.length) return null;
+    files.sort((a, b) => {
+      try { return statSync(b).mtimeMs - statSync(a).mtimeMs; } catch { return 0; }
+    });
+    return files[0];
+  }
+  function liveContentToText(content: any): string {
+    if (typeof content === "string") return content;
+    if (!Array.isArray(content)) return "";
+    return content
+      .map((part: any) => part?.type === "text" ? String(part.text || "") : "")
+      .filter(Boolean)
+      .join("\n");
+  }
+  function automationLiveSnapshot(task: AutomationTask): any {
+    const workspace = task.workspace || ctxRef?.cwd || process.cwd();
+    const file = findLatestAutomationSessionFile(task);
+    const running = automationRunning.has(task.id);
+    const entries: any[] = [];
+    let sessionId = "";
+    let sessionUpdatedAt = 0;
+    if (file) {
+      try { sessionUpdatedAt = statSync(file).mtimeMs; } catch { /* ignore */ }
+      sessionId = sessionIdFromFile(file);
+      try {
+        const raw = readFileSync(file, "utf-8");
+        for (const line of raw.split("\n")) {
+          if (!line.trim()) continue;
+          let e: any; try { e = JSON.parse(line); } catch { continue; }
+          const m = e?.message || {};
+          const at = e?.timestamp || m?.timestamp || null;
+          if (e.type === "message") {
+            if (m.role === "user") {
+              const text = liveContentToText(m.content).trim();
+              if (text) entries.push({ kind: "user", at, text: text.slice(0, 1200) });
+            } else if (m.role === "assistant") {
+              const parts = Array.isArray(m.content) ? m.content : [];
+              for (const part of parts) {
+                if (part?.type === "text" && String(part.text || "").trim()) {
+                  entries.push({ kind: "assistant", at, text: String(part.text).trim().slice(0, 1200) });
+                } else if (part?.type === "toolCall") {
+                  const args = part?.arguments ?? {};
+                  const detail = typeof args?.command === "string" ? args.command : JSON.stringify(args);
+                  entries.push({ kind: "tool", at, name: String(part.name || "tool"), text: String(detail || "").slice(0, 900) });
+                }
+              }
+            } else if (m.role === "toolResult") {
+              const text = liveContentToText(m.content).trim();
+              if (text) entries.push({ kind: "result", at, name: String(m.toolName || "tool"), text: text.slice(0, 900), isError: !!m.isError });
+            }
+          } else if (e.type === "custom" || e.type === "custom_message") {
+            const text = liveContentToText(e.content ?? e.message?.content ?? "").trim();
+            if (text) entries.push({ kind: "event", at, text: text.slice(0, 600) });
+          }
+        }
+      } catch { /* the child may be appending while we read */ }
+    }
+    const teams: any[] = [];
+    for (const runsRoot of [join(workspace, ".pi", "teams", "state", "runs"), join(workspace, ".crew", "state", "runs")]) {
+      let names: string[] = [];
+      try {
+        names = readdirSync(runsRoot, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+      } catch { continue; }
+      for (const name of names) {
+        try {
+          const dir = join(runsRoot, name);
+          const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf-8"));
+          if (!sessionId || manifest.ownerSessionId !== sessionId) continue;
+          const created = Date.parse(String(manifest.createdAt || ""));
+          if (task.lastRunAt && Number.isFinite(created) && created < task.lastRunAt - 30000) continue;
+          const team: any = {
+            runId: manifest.runId || name, team: manifest.team || "", status: manifest.status || "",
+            createdAt: manifest.createdAt || null, updatedAt: manifest.updatedAt || null, tasks: [],
+          };
+          try {
+            const tasks = JSON.parse(readFileSync(join(dir, "tasks.json"), "utf-8"));
+            if (Array.isArray(tasks)) team.tasks = tasks.slice(0, 4).map((x: any) => {
+              const progress = x?.agentProgress || {};
+              const recent = Array.isArray(progress.recentTools) ? progress.recentTools.slice(-2) : [];
+              return {
+                id: x?.id, agent: x?.agent, status: x?.status,
+                toolCount: progress.toolCount ?? null, lastActivityAt: progress.lastActivityAt ?? null,
+                error: x?.error ? String(x.error).slice(0, 200) : "",
+                recentTools: recent.map((r: any) => ({
+                  tool: r?.tool || r?.name || "tool", endedAt: r?.endedAt || null, args: String(r?.args || "").slice(0, 160),
+                })),
+              };
+            });
+          } catch { /* task snapshot may be mid-write */ }
+          teams.push(team);
+        } catch { /* ignore malformed run snapshots */ }
+      }
+    }
+    teams.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+    return {
+      ok: true, id: task.id, name: task.name, running,
+      lastStatus: task.lastStatus || "", lastError: task.lastError || "",
+      startedAt: task.lastRunAt || null,
+      elapsedMs: running && task.lastRunAt ? Date.now() - task.lastRunAt : (task.lastDurationMs ?? null),
+      timeoutMinutes: AUTOMATION_RUN_TIMEOUT_MINUTES,
+      sessionId, sessionFile: file ? basename(file) : null, sessionUpdatedAt: sessionUpdatedAt || null,
+      entries: entries.slice(-80), teams: teams.slice(0, 6), serverNow: Date.now(),
+    };
+  }
   function runAutomationTask(task: AutomationTask, manual: boolean): boolean {
     if (automationRunning.has(task.id)) return false;
+    const previousStatus = task.lastStatus;
     automationRunning.add(task.id);
     const started = Date.now();
     task.lastRunAt = started;
@@ -2757,11 +3204,38 @@ export default function piRemote(pi: ExtensionAPI) {
       if (!cli) { finish("error", "Could not locate the pi CLI for automation runs"); return false; }
       const workspace = task.workspace || ctxRef?.cwd || process.cwd();
       if (!existsSync(workspace)) { finish("error", "Workspace folder not found: " + workspace); return false; }
-      const sessionId = task.sessionMode === "new"
+      let sessionId = task.sessionMode === "new"
         ? `automation-${task.id}-${Date.now()}`
         : (task.sessionId || (task.sessionId = `automation-${task.id}`));
+      // An open interactive worker for this session would compete with the
+      // headless run and could act on stale pi-crew notifications. Close it;
+      // the run's transcript can be opened fresh after the child finishes.
+      stopAutomationSessionWorkers(sessionId);
+      // A failed/timed-out manager chat is a poisoned history: its old team and
+      // notification noise can dominate the next attempt. Keep history after a
+      // successful run, but archive it before starting after a failure (or if
+      // it grows beyond a safe size). The stable session id is retained.
+      if (task.sessionMode === "reuse") {
+        const failedLast = !!previousStatus && previousStatus !== "ok" && previousStatus !== "running";
+        const existing = findAutomationSessionFiles(workspace, sessionId);
+        const tooLarge = existing.some((f) => {
+          try { return statSync(f).size > 2 * 1024 * 1024; } catch { return false; }
+        });
+        if (failedLast || tooLarge) {
+          archiveAutomationSession(workspace, sessionId);
+          const remaining = findAutomationSessionFiles(workspace, sessionId);
+          if (remaining.length) {
+            // A stopped worker can still hold the JSONL briefly on Windows.
+            // Never let a poisoned transcript be reused: switch to a fresh id
+            // when the archive could not move the old file.
+            sessionId = `automation-${task.id}-${Date.now()}`;
+            task.sessionId = sessionId;
+          }
+        }
+      }
       const args = [cli, "--session-id", sessionId, "--approve", "-p", "--", task.instruction];
-      const env = { ...process.env, APPELLO_AUTOMATION_CHILD: "1" };
+      const deadlineMs = started + AUTOMATION_RUN_TIMEOUT_MS - 15 * 60 * 1000;
+      const env = { ...process.env, APPELLO_AUTOMATION_CHILD: "1", APPELLO_AUTOMATION_DEADLINE_MS: String(deadlineMs) };
       child = spawn(process.execPath, args, {
         cwd: workspace, env, windowsHide: true,
         stdio: ["ignore", "pipe", "pipe"],
@@ -2775,7 +3249,7 @@ export default function piRemote(pi: ExtensionAPI) {
       });
       killTimer = setTimeout(() => {
         try { child?.kill(); } catch { /* ignore */ }
-        finish("error", "Automation timed out after 30 minutes");
+        finish("error", `Automation timed out after ${AUTOMATION_RUN_TIMEOUT_MINUTES} minutes`);
       }, AUTOMATION_RUN_TIMEOUT_MS);
       saveAutomations();
       broadcastAutomations();
@@ -4487,6 +4961,19 @@ export default function piRemote(pi: ExtensionAPI) {
       pruneJobs();
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify({ ok: true, imported }));
+      return;
+    }
+
+    if (url.pathname === "/automation/live") {
+      const id = url.searchParams.get("id") || "";
+      const task = automationTasks.find((t) => t.id === id);
+      if (!task) {
+        res.writeHead(404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ ok: false, error: "Automation task not found" }));
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(automationLiveSnapshot(task)));
       return;
     }
 

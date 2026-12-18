@@ -288,6 +288,12 @@ def collect_agent_config(c: Collector) -> None:
         ext_dir = AGENT_DIR / "extensions"
     for src in sorted(ext_dir.glob("*.ts")):
         c.add_file(f"{PACKAGE_ROOT}/pi/agent/extensions/{src.name}", src)
+    # Custom pi-crew user agents (for example the live-web researcher used by
+    # automation teams). They are plain markdown files under ~/.pi/agent/agents.
+    agents_dir = PRODUCT_DIR / "agents"
+    if agents_dir.exists():
+        for src in sorted(agents_dir.glob("*.md")):
+            c.add_file(f"{PACKAGE_ROOT}/pi/agent/agents/{src.name}", src)
 
 
 def collect_agent_npm(c: Collector) -> None:

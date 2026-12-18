@@ -33,6 +33,7 @@
   ],
   "files": [
     "product/extensions",
+    "product/agents",
     "product/skills/appello-harness",
     "product/terminal",
     "web/index.html",
@@ -54,7 +55,8 @@
       "./product/extensions/local-models.ts",
       "./product/extensions/auto-continue.ts",
       "./product/extensions/context-guard.ts",
-      "./product/extensions/session-memory.ts"
+      "./product/extensions/session-memory.ts",
+      "./product/extensions/web-tools.ts"
     ],
     "skills": [
       "./product/skills/appello-harness"

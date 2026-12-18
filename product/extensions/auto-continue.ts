@@ -139,7 +139,10 @@ export default function autoContinue(pi: ExtensionAPI): void {
       lastSentAt = Date.now();
       const sentOk = () => notify("Context compacted — continuing the task automatically.", "info");
       try {
-        const result = pi.sendUserMessage(CONTINUATION_TEXT) as unknown;
+        // Compaction fires while the agent is still processing. Without a
+        // delivery mode pi rejects sendUserMessage with "Agent is already
+        // processing..."; queue the continuation instead of losing the turn.
+        const result = pi.sendUserMessage(CONTINUATION_TEXT, { deliverAs: "followUp" }) as unknown;
         if (result && typeof (result as any).then === "function") {
           (result as Promise<unknown>).then(sentOk, onError);
         } else {
