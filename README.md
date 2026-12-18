@@ -29,19 +29,23 @@ compaction, context guard and automatic session memory/token trimming, and a one
 
 - **Self-hosted desktop and web UI for the pi coding agent.** The pi-remote bridge extension serves a single-file
   themeable UI over SSE and `POST /cmd`, with streaming markdown, syntax-highlighted code blocks, tool
-  blocks, thinking sections, token/context usage and a session drawer. Prompts typed in the browser
-  appear in the pi TUI and tool calls stream back the other way. Replies sent while a turn is running
+  blocks, thinking sections, token/context usage and a session drawer. When the **pi (connected session)**
+  console is open, prompts typed in the browser appear in its TUI and tool calls stream back the other way. Replies sent while a turn is running
   can be queued above the composer and steered into the current run individually or all at once.
-- **Multiple live chats.** Switching chats no longer aborts the chat you left. Each open chat runs in
-  its own background pi worker process, so generation, background jobs, scheduled automations,
-  session memory and model/thinking settings keep going while you use a different chat. Clicking a
-  previously opened chat reconnects to the same worker; closing the bridge/app stops the workers.
-  The **pi** terminal tab follows the selected chat's own real TUI (typing there drives that chat),
-  and a small spinner next to a chat's title shows while its agent is generating.
+- **Multiple live chats, low overhead.** Switching chats no longer aborts the chat you left. Each open
+  chat runs in its own background **headless** pi worker process, so generation, background jobs,
+  scheduled automations, session memory and model/thinking settings keep going while you use a
+  different chat, without a TUI process per chat. The **pi (connected session)** console is on demand:
+  clicking it promotes only the selected chat to an interactive TUI (typing there drives that chat).
+  If that chat is still generating or has running background jobs, Appello waits for it to settle
+  instead of aborting. Closing the console or switching away returns that chat to a headless worker
+  once idle. Clicking a previously opened chat reconnects to the same worker; closing the bridge/app
+  stops the workers. A small spinner next to a chat's title shows while its agent is generating.
 - **Native desktop app included.** The installer ships the self-contained WebView2 desktop shell
   (`desktop\AppelloHarness.exe`) and points the Desktop and Start Menu shortcuts at it. It opens
   maximized, starts the connected pi inside the harness in a hidden pseudo-console when the bridge is
-  not running, and automatically opens that same session as a **pi** terminal tab. Browser tabs use
+  not running, and opens the selected chat in the **pi (connected session)** console on demand from the
+  terminal menu. Browser tabs use
   native WebView2 views so external sites render normally.
 - **In-app updates.** **Settings → General** can check GitHub for a new release, show download
   progress, verify the installer's SHA-256 checksum, install it silently and restart Appello
@@ -63,8 +67,8 @@ compaction, context guard and automatic session memory/token trimming, and a one
   model's window. See the dedicated sections below.
 - **Embedded terminal and split workspace.** Add cmd, PowerShell or pi terminals, browser tabs and image
   tabs to the right-side workspace; split panes side by side, drag tabs between panes, resize the
-  divider, and open a browser in a floating window. The connected host pi TUI and the left chat share
-  one session.
+  divider, and open a browser in a floating window. The on-demand **pi (connected session)** console
+  shares the selected chat's session while background chats stay headless.
 - **pi themes and access modes.** More → Theme applies any installed pi theme (light, dark and crew
   palettes) to the whole desktop and web UI. The composer chip switches between Read Only, Workspace
   Write and Full access, with Allow/Deny approval prompts for actions outside the current mode.

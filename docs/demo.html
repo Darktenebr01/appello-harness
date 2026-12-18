@@ -3368,6 +3368,7 @@ function completeCommand() {
 let pendingImages = [];          // [{dataUrl, name}] attached to the next send
 let pendingFiles = [];           // [{name, path, size}] dropped/attached files
 let currentAssistantEl = null;   // element being streamed into
+let turnRenderedAssistant = false; // set on message_end; catches a turn that settled while another chat was visible
 let currentText = "", currentThinking = "";
 let pendingUiResponse = null;
 
@@ -3838,12 +3839,13 @@ function handleEvent(ev) {
       if (!ev.message || ev.message.role !== "assistant") break;
       tpsFinish(ev.message.usage);
       renderFinalMessage(ev.message);
+      turnRenderedAssistant = true;
       cmd({ type: "get_state" }); // refresh the token/context strip
       break;
     case "turn_end":
       if (currentAssistantEl) renderFinalMessage(ev.message);
       break;
-    case "agent_start": setStreaming(true); break;
+    case "agent_start": setStreaming(true); turnRenderedAssistant = false; break;
     case "agent_end": setStreaming(false); tpsFinish(); break;
     case "agent_settled": {
       const elapsed = turnStart ? Date.now() - turnStart : 0;
@@ -3851,6 +3853,7 @@ function handleEvent(ev) {
       setStreaming(false);
       refreshSessionMemory();
       if (elapsed > 400) addCompletedFooter(elapsed);
+      if (!ev.aborted && !turnRenderedAssistant && historyLoaded) historyRefreshPending = true;
       if (ev.aborted) {
         queueAutoFlush = false;
         toast(queueItems.length ? "Aborted. Queued replies are waiting." : "Aborted.");
@@ -3918,6 +3921,21 @@ function handleEvent(ev) {
         const f = pendingDelete;
         pendingDelete = null;
         setTimeout(() => cmd({ type: "delete_session", file: f }), 150);
+      }
+      break;
+    }
+    case "console_state": {
+      const norm = (p) => String(p || "").replace(/\\/g, "/").toLowerCase();
+      if (ev.state === "open") {
+        // SSE replays old console_state events on load; trust only the live
+        // bridge status so a previous console open cannot reopen itself.
+        fetch("/console/status", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+          if (!j || !j.open || !j.sessionFile) return;
+          if (curSessionFile && norm(j.sessionFile) !== norm(curSessionFile)) return;
+          wsOpenHostConsoleTab().catch(() => {});
+        }).catch(() => {});
+      } else if (ev.state === "closed") {
+        wsCloseHostConsoleTab();
       }
       break;
     }
@@ -6159,6 +6177,7 @@ function resetChat() {
   historyTotal = 0;
   historyRefreshPending = false;
   historyLoaded = false; historyRequested = false;
+  turnRenderedAssistant = false;
   refreshJobs();
   syncSessionActions();
 }
@@ -8398,6 +8417,16 @@ addEventListener("beforeunload", () => {
       });
     } catch { /* best effort */ }
   }
+  try {
+    if (hostTerminal.tabId) {
+      fetch("/cmd", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "close_console" }),
+        keepalive: true,
+      });
+    }
+  } catch { /* best effort */ }
 });
 let browserOpen = false;
 function browserGo(url) {
@@ -8460,16 +8489,17 @@ let nativeBrowserHost = false;
 const nativeBrowserTabs = new Map();
 let nativeLastLayout = "";
 const hostCaps = { desktop: false, nativeBrowser: false, version: "", checkUpdatesOnStartup: true };
-const hostTerminal = { available: false, checked: false, opening: null, tabId: null, autoTried: false };
+const hostTerminal = { available: false, checked: false, opening: null, tabId: null };
 async function wsEnsureHostTerminal(force) {
+  if (window.__APPELLO_DEMO__) return false;
   if (hostTerminal.checked && !force) return hostTerminal.available;
   if (hostTerminal.opening) return hostTerminal.opening;
   hostTerminal.opening = (async () => {
     try {
-      const res = await fetch("/host-terminal/info", { cache: "no-store" });
+      const res = await fetch("/console/status", { cache: "no-store" });
       let data = null;
       try { data = await res.json(); } catch { /* non-json */ }
-      hostTerminal.available = !!(res.ok && data && data.ok);
+      hostTerminal.available = !!(res.ok && data && data.ok && data.available);
     } catch {
       hostTerminal.available = false;
     } finally {
@@ -8480,18 +8510,27 @@ async function wsEnsureHostTerminal(force) {
   })();
   return hostTerminal.opening;
 }
-async function wsMaybeOpenHostTerminal() {
-  if (hostTerminal.autoTried || window.__APPELLO_DEMO__) return;
-  hostTerminal.autoTried = true;
-  try {
-    if (!(await wsEnsureHostTerminal())) return;
-    if (hostTerminal.tabId && wsState.tabs.has(hostTerminal.tabId)) return;
-    await loadTerminalAssets();
-    const pane = wsTargetPane();
-    const tab = wsMakeHostTerminalTab();
-    wsAddTab(pane, tab);
-    hostTerminal.tabId = tab.id;
-  } catch { /* the host terminal is optional */ }
+async function wsOpenHostConsoleTab() {
+  await loadTerminalAssets();
+  if (hostTerminal.tabId && wsState.tabs.has(hostTerminal.tabId)) {
+    const existing = wsState.tabs.get(hostTerminal.tabId);
+    if (existing && existing.pane) wsActivateTab(existing);
+    return existing;
+  }
+  const pane = wsTargetPane();
+  wsState.lastKind = "pi";
+  const tab = wsMakeHostTerminalTab();
+  wsAddTab(pane, tab);
+  hostTerminal.tabId = tab.id;
+  return tab;
+}
+function wsCloseHostConsoleTab() {
+  if (!hostTerminal.tabId) return;
+  const tab = wsState.tabs.get(hostTerminal.tabId);
+  hostTerminal.tabId = null;
+  if (!tab) return;
+  tab.noConsoleClose = true;
+  wsRemoveTab(tab);
 }
 function wsPostHost(msg) {
   try {
@@ -8582,7 +8621,6 @@ if (window.chrome && window.chrome.webview && typeof window.chrome.webview.addEv
         nativeBrowserHost = true;
         wsSyncNativeBrowsers(true);
       }
-      if (hostCaps.desktop) setTimeout(wsMaybeOpenHostTerminal, 350);
       return;
     }
     const tab = nativeBrowserTabs.get(String(d.id || ""));
@@ -9140,6 +9178,9 @@ function wsRemoveTab(tab) {
     try { if (tab.term) tab.term.dispose(); } catch { /* ignore */ }
     if (tab.hostTerminal) {
       if (hostTerminal.tabId === tab.id) hostTerminal.tabId = null;
+      if (!tab.noConsoleClose) {
+        try { cmd({ type: "close_console" }); } catch { /* ignore */ }
+      }
     } else {
       termPost("/terminal/close", { id: tab.termId }).catch(() => {});
     }
@@ -9175,20 +9216,20 @@ async function wsOpenTerminal(kind) {
   }
   try {
     if (kind === "pi") {
-      await wsEnsureHostTerminal();
-      if (hostTerminal.available) {
-        if (hostTerminal.tabId && wsState.tabs.has(hostTerminal.tabId)) {
-          const existing = wsState.tabs.get(hostTerminal.tabId);
-          if (existing && existing.pane) wsActivateTab(existing);
-          return { id: "host", kind: "host", title: "pi" };
+      if (await wsEnsureHostTerminal(true)) {
+        let res = null;
+        try { res = await askCmdRec({ type: "open_console" }, 45000); } catch { /* follow console_state */ }
+        if (res && res.ok) {
+          if (res.state === "open") {
+            const tab = await wsOpenHostConsoleTab();
+            return tab ? { id: "host", kind: "host", title: "pi" } : null;
+          }
+          toast(res.message || "Pi console will connect when this chat is idle or its background jobs finish.");
+          return { id: "host", kind: "host", title: "pi", waiting: true };
         }
-        await loadTerminalAssets();
-        const pane = wsTargetPane();
-        wsState.lastKind = kind;
-        const tab = wsMakeHostTerminalTab();
-        wsAddTab(pane, tab);
-        hostTerminal.tabId = tab.id;
-        return { id: "host", kind: "host", title: "pi" };
+        if (res && res.error) { toast(res.error); return null; }
+        toast("Pi console did not respond; try again.");
+        return null;
       }
     }
     await loadTerminalAssets();

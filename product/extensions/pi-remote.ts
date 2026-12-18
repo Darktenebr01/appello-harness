@@ -482,6 +482,18 @@ export default function piRemote(pi: ExtensionAPI) {
     workerPromises?: Map<string, Promise<any>>;
     workerSeq?: number;
     busySessions?: Set<string>;
+    consoleState?: {
+      file: string | null;
+      state: "closed" | "waiting" | "opening" | "open";
+      seq: number;
+      reason?: string;
+      message?: string;
+      waitTimer?: any;
+    };
+    transitions?: Set<string>;
+    pendingWorkerCmds?: Map<string, any[]>;
+    hostTerminalStreams?: Set<any>;
+    hostTerminalSize?: { cols: number; rows: number };
   } =
     ((globalThis as any).__piRemoteShared ??= { replay: [], clients: new Set(), jobs: new Map() });
   SHARED.activeSessionFile ??= null;
@@ -489,10 +501,20 @@ export default function piRemote(pi: ExtensionAPI) {
   SHARED.workerPromises ??= new Map();
   SHARED.workerSeq ??= 0;
   SHARED.busySessions ??= new Set();
+  SHARED.consoleState ??= { file: null, state: "closed", seq: 0 };
+  SHARED.transitions ??= new Set();
+  SHARED.pendingWorkerCmds ??= new Map();
+  SHARED.hostTerminalStreams ??= new Set();
+  SHARED.hostTerminalSize ??= { cols: 100, rows: 30 };
   const replay: string[] = SHARED.replay;
   const clients = SHARED.clients;
   const WORKERS = SHARED.workers;
   const WORKER_PROMISES = SHARED.workerPromises;
+  const CONSOLE = SHARED.consoleState;
+  const TRANSITIONS = SHARED.transitions;
+  const PENDING_WORKER_CMDS = SHARED.pendingWorkerCmds;
+  const HOST_TERMINAL_STREAMS = SHARED.hostTerminalStreams;
+  let lastHostTerminalSize = SHARED.hostTerminalSize;
   let ctxRef: ExtensionContext | undefined; // captured from the first event handler
   let cmdCtxRef: any = null; // newest /remote-* command context (has reload())
   const pendingUi = new Map<string, (value: unknown) => void>();
@@ -1937,6 +1959,10 @@ export default function piRemote(pi: ExtensionAPI) {
     return null;
   }
 
+  function hostPtyScript(): string {
+    return process.env.APPELLO_HOST_PTY_SCRIPT || join(TERMINAL_DIR, "host-pty.mjs");
+  }
+
   // ---------- live multi-chat workers ----------
   // The bridge lives inside the interactive pi process. Switching session there
   // aborts the current turn, so the web UI keeps chat execution in independent
@@ -1947,6 +1973,7 @@ export default function piRemote(pi: ExtensionAPI) {
   const delayP = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   const PARENT_ONLY_COMMANDS = new Set([
     "switch_session", "new_session", "delete_session",
+    "open_console", "close_console",
     "get_automations", "create_automation", "update_automation",
     "delete_automation", "run_automation",
     "get_workspaces", "add_workspace", "remove_workspace",
@@ -2026,6 +2053,46 @@ export default function piRemote(pi: ExtensionAPI) {
       try { console.error(`pi-remote: chat worker command failed: ${String((err as any)?.message || err)}`); } catch { /* ignore */ }
     });
   }
+  function queueWorkerCommand(key: string, rec: any): void {
+    if (!key) return;
+    let q = PENDING_WORKER_CMDS.get(key);
+    if (!q) { q = []; PENDING_WORKER_CMDS.set(key, q); }
+    q.push(rec);
+  }
+  function flushWorkerCommands(key: string, worker: any): void {
+    const q = PENDING_WORKER_CMDS.get(key);
+    if (!q || !q.length) return;
+    PENDING_WORKER_CMDS.delete(key);
+    for (const rec of q) postWorkerCmd(worker, rec);
+  }
+  async function workerActivity(worker: any): Promise<{ busy: boolean; runningJobs: number }> {
+    if (!worker?.ready) return { busy: true, runningJobs: 0 };
+    try {
+      const res = await workerRequest(worker, "/debug", "GET", undefined, 2500);
+      if (res.status !== 200) return { busy: true, runningJobs: 0 };
+      const data = JSON.parse(res.text || "{}");
+      return {
+        busy: data.isStreaming === true,
+        runningJobs: Math.max(0, Number(data.runningJobs) || 0),
+      };
+    } catch {
+      return { busy: true, runningJobs: 0 };
+    }
+  }
+  async function getWorkerJobs(worker: any): Promise<any[]> {
+    try {
+      const res = await workerRequest(worker, "/jobs", "GET", undefined, 5000);
+      if (res.status !== 200) return [];
+      const data = JSON.parse(res.text || "{}");
+      return Array.isArray(data.jobs) ? data.jobs.filter((j: any) => j && j.status !== "running") : [];
+    } catch { return []; }
+  }
+  async function restoreWorkerJobs(worker: any, jobs: any[]): Promise<void> {
+    if (!jobs.length) return;
+    try {
+      await workerRequest(worker, "/jobs/import", "POST", JSON.stringify({ jobs }), 5000);
+    } catch { /* finished job history is best-effort across a console handoff */ }
+  }
   function scheduleWorkerStream(worker: any): void {
     if (worker.stopping || worker.reconnectTimer) return;
     worker.reconnectTimer = setTimeout(() => {
@@ -2088,6 +2155,16 @@ export default function piRemote(pi: ExtensionAPI) {
       SHARED.busySessions?.delete(key);
       if (WORKERS.get(key) === worker) WORKERS.delete(key);
       if (WORKER_PROMISES.get(key) === worker.promise) WORKER_PROMISES.delete(key);
+      if (!worker.stopping && CONSOLE.file && samePath(CONSOLE.file, worker.file) && CONSOLE.state !== "closed") {
+        stopConsoleWaitTimer();
+        ++CONSOLE.seq;
+        CONSOLE.state = "closed";
+        CONSOLE.file = null;
+        CONSOLE.reason = "";
+        CONSOLE.message = "";
+        broadcastConsoleState();
+        closeHostTerminalStreams();
+      }
     }
     if (worker.stopping) return;
     const active = SHARED.activeSessionFile;
@@ -2103,6 +2180,8 @@ export default function piRemote(pi: ExtensionAPI) {
     if (!worker || worker.stopping) return;
     worker.stopping = true;
     worker.ready = false;
+    if (worker.handoffTimer) { clearTimeout(worker.handoffTimer); worker.handoffTimer = null; }
+    worker.pendingHandback = false;
     if (worker.reconnectTimer) { clearTimeout(worker.reconnectTimer); worker.reconnectTimer = null; }
     try { worker.sseReq?.destroy(); } catch { /* ignore */ }
     try {
@@ -2141,40 +2220,55 @@ export default function piRemote(pi: ExtensionAPI) {
     }
     throw new Error("background chat did not start in time");
   }
-  async function spawnSessionWorker(opts: { file?: string; sessionId?: string; cwd?: string }): Promise<any> {
-    const hostPty = process.env.APPELLO_HOST_PTY_SCRIPT
-      || join(TERMINAL_DIR, "host-pty.mjs");
-    if (!existsSync(hostPty)) {
-      throw new Error("Could not locate host-pty.mjs for background chats: " + hostPty);
+  async function spawnSessionWorker(opts: { file?: string; sessionId?: string; cwd?: string; mode?: "headless" | "tui" }): Promise<any> {
+    const mode = opts.mode === "tui" ? "tui" : "headless";
+    const hostPty = hostPtyScript();
+    if (mode === "tui" && !existsSync(hostPty)) {
+      throw new Error("Could not locate host-pty.mjs for the pi console: " + hostPty);
     }
+    const cli = mode === "headless" ? findPiCliEntry() : null;
+    if (mode === "headless" && !cli) throw new Error("Could not locate the pi CLI for background chats");
     const port = await freePort();
-    let terminalPort = await freePort();
-    while (terminalPort === port || terminalPort === HOST_TERMINAL_PORT) terminalPort = await freePort();
+    let terminalPort = 0;
+    if (mode === "tui") {
+      terminalPort = await freePort();
+      while (terminalPort === port || terminalPort === HOST_TERMINAL_PORT) terminalPort = await freePort();
+    }
     const cwd = opts.cwd || (opts.file ? fileCwd(opts.file) : null) || process.cwd();
     // --session-id resolves the existing session in the worker's cwd and avoids
     // cmd.exe path quoting issues for workspaces whose path contains spaces.
     const sid = opts.file
       ? (sessionIdFromFile(opts.file) || ("appello-" + Date.now().toString(36) + "-" + randomBytes(3).toString("hex")))
       : (opts.sessionId || ("appello-" + Date.now().toString(36) + "-" + randomBytes(3).toString("hex")));
-    const args = ["--approve", "--session-id", sid];
-    const env = {
+    const env: any = {
       ...process.env,
       PI_REMOTE_PORT: String(port),
       PI_REMOTE_HOST: "127.0.0.1",
       PI_REMOTE_TOKEN: TOKEN,
       PI_REMOTE_WEB: WEB_DIR,
       APPELLO_MULTI_SESSION_CHILD: "1",
-      APPELLO_HOST_TERMINAL_FIXED_PORT: String(terminalPort),
-      APPELLO_PI_ARGS: JSON.stringify(args),
     };
-    delete (env as any).APPELLO_AUTOMATION_CHILD;
-    const child = spawn(process.execPath, [hostPty], { cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    delete env.APPELLO_AUTOMATION_CHILD;
+    let child: any;
+    if (mode === "tui") {
+      const args = ["--approve", "--session-id", sid];
+      env.APPELLO_HOST_TERMINAL_FIXED_PORT = String(terminalPort);
+      env.APPELLO_PI_ARGS = JSON.stringify(args);
+      child = spawn(process.execPath, [hostPty], { cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    } else {
+      // Normal chats stay headless: one pi RPC process, no PTY or TUI. Only the
+      // selected chat is promoted to a TUI when its pi console is opened.
+      env.APPELLO_HOST_TERMINAL_PORT = "0";
+      const args = [cli, "--mode", "rpc", "--approve", "--session-id", sid];
+      child = spawn(process.execPath, args, { cwd, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    }
     const worker: any = {
-      port, terminalPort, cwd, file: opts.file || null, child, ready: false, stopping: false,
+      mode, port, terminalPort, cwd, file: opts.file || null, child, ready: false, stopping: false,
       exitCode: null as number | null, stderr: "", reconnectTimer: null,
+      pendingHandback: false, handoffTimer: null, transitioning: false, consoleOpen: false,
     };
     if (opts.file) WORKERS.set(sessionKey(opts.file), worker);
-    child.stdout?.on("data", () => { /* host-pty streams the TUI over HTTP */ });
+    child.stdout?.on("data", () => { /* RPC JSON is unused; the bridge talks over HTTP */ });
     child.stderr?.on("data", (chunk: Buffer) => {
       worker.stderr = (worker.stderr + chunk.toString("utf8")).slice(-8000);
     });
@@ -2197,7 +2291,6 @@ export default function piRemote(pi: ExtensionAPI) {
         worker.cwd = fileCwd(sessionFile) || cwd;
         WORKERS.set(sessionKey(worker.file), worker);
       } else {
-        // --session opens the requested file; keep the resolved path for the hub.
         try {
           const res = await workerRequest(worker, "/debug", "GET", undefined, 5000);
           const data = JSON.parse(res.text || "{}");
@@ -2206,6 +2299,7 @@ export default function piRemote(pi: ExtensionAPI) {
       }
       attachWorkerEvents(worker);
       worker.ready = true;
+      if (worker.file) flushWorkerCommands(sessionKey(worker.file), worker);
       return worker;
     } catch (err) {
       stopWorker(worker);
@@ -2232,11 +2326,19 @@ export default function piRemote(pi: ExtensionAPI) {
   async function hubSwitchSession(file: string): Promise<void> {
     const seq = (SHARED.workerSeq || 0) + 1;
     SHARED.workerSeq = seq;
+    const prevActive = activeSessionFile();
+    if (prevActive && !samePath(prevActive, file)) void closeConsole("switch");
     const parent = parentSessionFile();
     if (parent && samePath(parent, file)) {
       if (SHARED.workerSeq === seq) {
         SHARED.activeSessionFile = file;
-        refreshHostTerminalStreams();
+        broadcast({ type: "session_switched", file, sessionFile: file });
+      }
+      return;
+    }
+    if (prevActive && samePath(prevActive, file)) {
+      if (SHARED.workerSeq === seq) {
+        SHARED.activeSessionFile = file;
         broadcast({ type: "session_switched", file, sessionFile: file });
       }
       return;
@@ -2244,21 +2346,345 @@ export default function piRemote(pi: ExtensionAPI) {
     const worker = await ensureWorkerForFile(file);
     if (SHARED.workerSeq !== seq) return;
     SHARED.activeSessionFile = worker.file || file;
-    refreshHostTerminalStreams();
     broadcast({ type: "session_switched", file: worker.file || file, sessionFile: worker.file || file });
   }
   async function hubNewSession(): Promise<any> {
     const seq = (SHARED.workerSeq || 0) + 1;
     SHARED.workerSeq = seq;
+    const prevActive = activeSessionFile();
+    if (prevActive) void closeConsole("switch");
     const cwd = selectedCwd();
     const sessionId = "appello-" + Date.now().toString(36) + "-" + randomBytes(3).toString("hex");
     const worker = await spawnSessionWorker({ sessionId, cwd });
     if (SHARED.workerSeq === seq) {
       SHARED.activeSessionFile = worker.file;
-      refreshHostTerminalStreams();
       broadcast({ type: "session_switched", file: worker.file, sessionFile: worker.file });
     }
     return worker;
+  }
+
+  // ---------- on-demand pi console (headless chats by default) ----------
+  // A normal chat runs as a headless RPC worker. Clicking the pi console
+  // promotes just the selected chat to an interactive TUI, and closing the
+  // console (or switching away) demotes it back to headless once idle.
+  function consoleDisplayMessage(act: { busy: boolean; runningJobs: number }): string {
+    if (act.busy) return "Pi console will connect when the current turn finishes.";
+    if (act.runningJobs > 0) return "Pi console will connect when running background jobs finish.";
+    return "";
+  }
+  function consoleAvailableFor(file: string | null): boolean {
+    const parent = parentSessionFile();
+    if (file && parent && samePath(file, parent)) return !!HOST_TERMINAL_PORT;
+    return existsSync(hostPtyScript());
+  }
+  function broadcastConsoleState(): void {
+    broadcast({
+      type: "console_state",
+      state: CONSOLE.state,
+      sessionFile: CONSOLE.file,
+      activeSessionFile: activeSessionFile(),
+      reason: CONSOLE.reason || "",
+      message: CONSOLE.message || "",
+    });
+  }
+  function stopConsoleWaitTimer(): void {
+    if (CONSOLE.waitTimer) { clearInterval(CONSOLE.waitTimer); CONSOLE.waitTimer = null; }
+  }
+  function cancelWorkerHandback(worker: any): void {
+    if (!worker) return;
+    if (worker.handoffTimer) { clearTimeout(worker.handoffTimer); worker.handoffTimer = null; }
+    worker.pendingHandback = false;
+  }
+  function consoleOwns(worker: any): boolean {
+    return !!(worker?.file && CONSOLE.file && samePath(CONSOLE.file, worker.file) && CONSOLE.state !== "closed");
+  }
+  function armConsoleWait(seq: number, file: string): void {
+    stopConsoleWaitTimer();
+    CONSOLE.waitTimer = setInterval(() => { void tryOpenConsoleWhenIdle(seq, file); }, 450);
+  }
+  async function tryOpenConsoleWhenIdle(seq: number, file: string): Promise<void> {
+    if (CONSOLE.seq !== seq || CONSOLE.state !== "waiting" || !CONSOLE.file || !samePath(CONSOLE.file, file)) {
+      stopConsoleWaitTimer();
+      return;
+    }
+    if (!samePath(activeSessionFile() || "", file)) { stopConsoleWaitTimer(); return; }
+    const key = sessionKey(file);
+    const worker = WORKERS.get(key);
+    if (!worker || !worker.ready || TRANSITIONS.has(key)) return;
+    if (worker.mode === "tui") cancelWorkerHandback(worker);
+    const act = await workerActivity(worker);
+    if (CONSOLE.seq !== seq || CONSOLE.state !== "waiting") return;
+    if (act.busy || act.runningJobs > 0) {
+      const reason = act.busy ? "busy" : "jobs";
+      const message = consoleDisplayMessage(act);
+      if (CONSOLE.reason !== reason || CONSOLE.message !== message) {
+        CONSOLE.reason = reason;
+        CONSOLE.message = message;
+        broadcastConsoleState();
+      }
+      return;
+    }
+    stopConsoleWaitTimer();
+    CONSOLE.state = "opening";
+    CONSOLE.reason = "";
+    CONSOLE.message = "";
+    broadcastConsoleState();
+    if (worker.mode === "tui") {
+      cancelWorkerHandback(worker);
+      const current = WORKERS.get(key);
+      if (!current || current !== worker || !current.ready) return;
+      current.consoleOpen = true;
+      CONSOLE.state = "open";
+      broadcastConsoleState();
+      return;
+    }
+    const res = await promoteWorkerToTui(worker, seq);
+    if (res.ok) {
+      CONSOLE.state = "open";
+      broadcastConsoleState();
+      return;
+    }
+    if (CONSOLE.seq !== seq || CONSOLE.state !== "opening") return;
+    CONSOLE.state = res.busy ? "waiting" : "closed";
+    CONSOLE.reason = res.busy ? (res.reason || "busy") : "";
+    CONSOLE.message = res.busy ? (res.message || "") : "";
+    if (!res.busy) CONSOLE.file = null;
+    broadcastConsoleState();
+    if (res.busy) armConsoleWait(seq, file);
+  }
+  async function promoteWorkerToTui(worker: any, seq: number): Promise<{ ok: boolean; busy?: boolean; reason?: string; message?: string; error?: string }> {
+    const file = worker?.file;
+    if (!file) return { ok: false, error: "That chat has no session file." };
+    const key = sessionKey(file);
+    if (TRANSITIONS.has(key)) return { ok: false, busy: true, reason: "transition", message: "The chat is reconnecting; the console will connect when it is ready." };
+    TRANSITIONS.add(key);
+    worker.transitioning = true;
+    try {
+      const act = await workerActivity(worker);
+      if (CONSOLE.seq !== seq || CONSOLE.state !== "opening" || !samePath(activeSessionFile() || "", file)) {
+        return { ok: false, error: "Console request was canceled." };
+      }
+      if (act.busy || act.runningJobs > 0) {
+        return { ok: false, busy: true, reason: act.busy ? "busy" : "jobs", message: consoleDisplayMessage(act) };
+      }
+      let next: any;
+      try {
+        next = await swapWorkerMode(worker, "tui");
+      } catch (err: any) {
+        const restored = err?.restored || WORKERS.get(key);
+        if (restored) { restored.transitioning = false; flushWorkerCommands(key, restored); }
+        return { ok: false, error: "Could not start the pi console: " + String(err?.message || err) };
+      }
+      if (CONSOLE.seq !== seq || CONSOLE.state !== "opening" || !samePath(activeSessionFile() || "", file)) {
+        next.consoleOpen = false;
+        next.transitioning = false;
+        flushWorkerCommands(key, next);
+        beginWorkerHandback(next);
+        return { ok: false, error: "Console request was canceled." };
+      }
+      next.consoleOpen = true;
+      next.transitioning = false;
+      flushWorkerCommands(key, next);
+      return { ok: true };
+    } finally {
+      TRANSITIONS.delete(key);
+      const current = WORKERS.get(key);
+      if (current?.transitioning) current.transitioning = false;
+    }
+  }
+  async function swapWorkerMode(worker: any, mode: "headless" | "tui"): Promise<any> {
+    const file = worker?.file;
+    if (!file) throw new Error("That chat has no session file.");
+    const key = sessionKey(file);
+    const cwd = worker.cwd || fileCwd(file) || process.cwd();
+    const previousMode = worker.mode === "tui" ? "tui" : "headless";
+    const snap = await getWorkerJobs(worker);
+    stopWorker(worker);
+    let next: any;
+    try {
+      next = await spawnSessionWorker({ file, cwd, mode });
+    } catch (err: any) {
+      // Put a worker back in the map so the chat stays usable even if TUI/PTY
+      // startup failed; the caller reports the error.
+      let restored: any = null;
+      try { restored = await spawnSessionWorker({ file, cwd, mode: previousMode }); } catch { /* ignore */ }
+      if (restored) {
+        restored.transitioning = false;
+        WORKERS.set(key, restored);
+      }
+      const e: any = new Error(String(err?.message || err));
+      e.restored = restored;
+      throw e;
+    }
+    if (snap.length) await restoreWorkerJobs(next, snap);
+    return next;
+  }
+  function beginWorkerHandback(worker: any): void {
+    if (!worker || worker.mode !== "tui" || worker.transitioning || worker.pendingHandback) return;
+    const file = worker.file;
+    if (!file) return;
+    const key = sessionKey(file);
+    worker.pendingHandback = true;
+    const tick = async () => {
+      worker.handoffTimer = null;
+      if (worker.stopping || WORKERS.get(key) !== worker) { worker.pendingHandback = false; return; }
+      if (consoleOwns(worker)) { worker.pendingHandback = false; return; }
+      if (TRANSITIONS.has(key)) { worker.handoffTimer = setTimeout(tick, 400); return; }
+      const act = await workerActivity(worker);
+      if (worker.stopping || WORKERS.get(key) !== worker) { worker.pendingHandback = false; return; }
+      if (consoleOwns(worker)) { worker.pendingHandback = false; return; }
+      if (act.busy || act.runningJobs > 0) { worker.handoffTimer = setTimeout(tick, 500); return; }
+      TRANSITIONS.add(key);
+      worker.transitioning = true;
+      let swapped = false;
+      try {
+        const act2 = await workerActivity(worker);
+        if (consoleOwns(worker)) return;
+        if (act2.busy || act2.runningJobs > 0) return;
+        let next: any;
+        try {
+          next = await swapWorkerMode(worker, "headless");
+        } catch (err: any) {
+          const restored = err?.restored || WORKERS.get(key);
+          if (restored) {
+            restored.consoleOpen = false;
+            flushWorkerCommands(key, restored);
+            if (restored.mode === "tui" && !consoleOwns(restored)) {
+              restored.pendingHandback = false;
+              setTimeout(() => beginWorkerHandback(restored), 40);
+            }
+          }
+          try { console.error(`pi-remote: could not return chat to headless mode: ${String((err as any)?.message || err)}`); } catch { /* ignore */ }
+          return;
+        }
+        swapped = true;
+        next.consoleOpen = false;
+        next.transitioning = false;
+        next.pendingHandback = false;
+        flushWorkerCommands(key, next);
+      } finally {
+        worker.pendingHandback = false;
+        worker.transitioning = false;
+        TRANSITIONS.delete(key);
+      }
+      if (!swapped && WORKERS.get(key) === worker && !consoleOwns(worker)) {
+        worker.pendingHandback = true;
+        worker.handoffTimer = setTimeout(tick, 600);
+      }
+    };
+    worker.handoffTimer = setTimeout(tick, 40);
+  }
+  async function closeConsole(reason = "user"): Promise<any> {
+    const oldFile = CONSOLE.file;
+    const oldState = CONSOLE.state;
+    ++CONSOLE.seq;
+    stopConsoleWaitTimer();
+    CONSOLE.state = "closed";
+    CONSOLE.file = null;
+    CONSOLE.reason = "";
+    CONSOLE.message = "";
+    broadcastConsoleState();
+    closeHostTerminalStreams();
+    if (oldFile && !(parentSessionFile() && samePath(parentSessionFile()!, oldFile))) {
+      const worker = WORKERS.get(sessionKey(oldFile));
+      if (worker) worker.consoleOpen = false;
+      if (worker?.mode === "tui" && oldState !== "opening" && !worker.transitioning) {
+        beginWorkerHandback(worker);
+      }
+    }
+    return { ok: true, state: "closed", closed: true, reason };
+  }
+  async function openConsoleForActive(): Promise<any> {
+    const file = activeSessionFile();
+    if (!file) return { ok: false, error: "No active chat." };
+    const parent = parentSessionFile();
+    const isParent = !!(parent && samePath(parent, file));
+    if (CONSOLE.file && CONSOLE.state !== "closed" && !samePath(CONSOLE.file, file)) {
+      await closeConsole("switch");
+    }
+    if (CONSOLE.file && samePath(CONSOLE.file, file)) {
+      if (CONSOLE.state === "open") return { ok: true, state: "open", already: true, sessionFile: file };
+      if (CONSOLE.state === "waiting") return { ok: true, state: "waiting", waiting: true, reason: CONSOLE.reason, message: CONSOLE.message, sessionFile: file };
+      if (CONSOLE.state === "opening") return { ok: true, state: "opening", waiting: true, message: "Connecting the pi console…", sessionFile: file };
+    }
+    if (!consoleAvailableFor(file)) {
+      return { ok: false, error: isParent ? "The pi console is not available for the connected session." : "The pi console runtime (host-pty) is not available." };
+    }
+    if (isParent) {
+      stopConsoleWaitTimer();
+      ++CONSOLE.seq;
+      CONSOLE.file = file;
+      CONSOLE.state = "open";
+      CONSOLE.reason = "";
+      CONSOLE.message = "";
+      broadcastConsoleState();
+      return { ok: true, state: "open", sessionFile: file };
+    }
+    const key = sessionKey(file);
+    const worker = WORKERS.get(key);
+    const transitioning = TRANSITIONS.has(key);
+    if (!transitioning && (!worker || !worker.ready)) return { ok: false, error: "That chat is still starting; try again in a moment." };
+    stopConsoleWaitTimer();
+    const seq = ++CONSOLE.seq;
+    CONSOLE.file = file;
+    CONSOLE.reason = "";
+    CONSOLE.message = "";
+    if (transitioning) {
+      CONSOLE.state = "waiting";
+      CONSOLE.message = "The chat is reconnecting; the console will connect when it is ready.";
+      broadcastConsoleState();
+      armConsoleWait(seq, file);
+      return { ok: true, state: "waiting", waiting: true, message: CONSOLE.message, sessionFile: file };
+    }
+    if (worker.mode === "tui") cancelWorkerHandback(worker);
+    const act = await workerActivity(worker);
+    if (CONSOLE.seq !== seq || !samePath(activeSessionFile() || "", file)) {
+      return { ok: false, error: "The active chat changed before the console could connect." };
+    }
+    if (act.busy || act.runningJobs > 0) {
+      CONSOLE.state = "waiting";
+      CONSOLE.reason = act.busy ? "busy" : "jobs";
+      CONSOLE.message = consoleDisplayMessage(act);
+      broadcastConsoleState();
+      armConsoleWait(seq, file);
+      return { ok: true, state: "waiting", waiting: true, reason: CONSOLE.reason, message: CONSOLE.message, sessionFile: file };
+    }
+    if (worker.mode === "tui") {
+      cancelWorkerHandback(worker);
+      worker.consoleOpen = true;
+      CONSOLE.state = "open";
+      broadcastConsoleState();
+      return { ok: true, state: "open", sessionFile: file };
+    }
+    CONSOLE.state = "opening";
+    broadcastConsoleState();
+    const res = await promoteWorkerToTui(worker, seq);
+    if (res.ok) {
+      if (CONSOLE.seq === seq && CONSOLE.state === "opening") {
+        CONSOLE.state = "open";
+        broadcastConsoleState();
+      }
+      return { ok: true, state: "open", sessionFile: file };
+    }
+    if (res.busy) {
+      if (CONSOLE.seq === seq && CONSOLE.state === "opening") {
+        CONSOLE.state = "waiting";
+        CONSOLE.reason = res.reason || "busy";
+        CONSOLE.message = res.message || "";
+        broadcastConsoleState();
+        armConsoleWait(seq, file);
+      }
+      return { ok: true, state: "waiting", waiting: true, reason: CONSOLE.reason, message: CONSOLE.message, sessionFile: file };
+    }
+    if (CONSOLE.seq === seq && CONSOLE.state === "opening") {
+      CONSOLE.state = "closed";
+      CONSOLE.file = null;
+      CONSOLE.reason = "";
+      CONSOLE.message = "";
+      broadcastConsoleState();
+      closeHostTerminalStreams();
+    }
+    return { ok: false, error: res.error || "Could not open the pi console." };
   }
 
   function tailText(s: string, max: number): string {
@@ -2421,16 +2847,34 @@ export default function piRemote(pi: ExtensionAPI) {
         });
         return;
       }
+      if (rec.type === "open_console") {
+        void openConsoleForActive().then((res) => respond("open_console", res, res.ok !== false))
+          .catch((err: any) => respond("open_console", { ok: false, error: String(err?.message || err) }, false));
+        return;
+      }
+      if (rec.type === "close_console") {
+        void closeConsole("user").then((res) => respond("close_console", res))
+          .catch((err: any) => respond("close_console", { ok: false, error: String(err?.message || err) }, false));
+        return;
+      }
       if (!PARENT_ONLY_COMMANDS.has(rec.type)) {
         const active = activeSessionFile();
         const own = parentSessionFile();
         if (active && own && !samePath(active, own)) {
-          const worker = WORKERS.get(sessionKey(active));
+          const key = sessionKey(active);
+          if (TRANSITIONS.has(key)) {
+            queueWorkerCommand(key, rec);
+            return;
+          }
+          const worker = WORKERS.get(key);
           if (worker?.ready) {
             postWorkerCmd(worker, rec);
             return;
           }
-          if (worker) return; // still starting
+          if (worker) {
+            queueWorkerCommand(key, rec);
+            return;
+          }
           broadcast({ type: "session_switch_error", file: active, message: "that background chat is not running yet" });
           return;
         }
@@ -3293,19 +3737,20 @@ export default function piRemote(pi: ExtensionAPI) {
     try { terminalService.killAll(); } catch { /* best effort */ }
   }
 
-  // Each live chat can have its own real pi TUI in a host-pty process. The
-  // bridge routes /host-terminal to the selected chat's TUI, so the pi tab
-  // follows the left chat just like the original single-session setup while
-  // background chats keep running in their own processes.
-  const hostTerminalStreams = new Set<any>();
-  let lastHostTerminalSize = { cols: 100, rows: 30 };
+  // The pi console is on-demand: /host-terminal only proxies while the selected
+  // chat has been promoted to a TUI. All other chats stay headless.
+  const hostTerminalStreams = HOST_TERMINAL_STREAMS;
 
-  function hostTerminalTarget(): { port: number } | null {
-    const active = activeSessionFile();
-    const key = active ? sessionKey(active) : "";
-    const worker = key ? WORKERS.get(key) : null;
-    if (worker?.ready && worker.terminalPort) return { port: worker.terminalPort };
-    return HOST_TERMINAL_PORT ? { port: HOST_TERMINAL_PORT } : null;
+  function hostTerminalTarget(): { port: number; file: string } | null {
+    if (CONSOLE.state !== "open" || !CONSOLE.file) return null;
+    const file = CONSOLE.file;
+    const parent = parentSessionFile();
+    if (parent && samePath(parent, file)) {
+      return HOST_TERMINAL_PORT ? { port: HOST_TERMINAL_PORT, file } : null;
+    }
+    const worker = WORKERS.get(sessionKey(file));
+    if (!worker?.ready || worker.mode !== "tui" || !worker.terminalPort) return null;
+    return { port: worker.terminalPort, file };
   }
 
   function postHostTerminalResize(port: number, cols: number, rows: number): void {
@@ -3333,7 +3778,15 @@ export default function piRemote(pi: ExtensionAPI) {
     setTimeout(() => { try { postHostTerminalResize(port, cols, rows); } catch { /* ignore */ } }, 90);
   }
 
+  function closeHostTerminalStreams(): void {
+    for (const entry of Array.from(hostTerminalStreams)) {
+      try { entry.close?.({ type: "exit", code: 0, message: "pi console closed" }); } catch { try { entry.close?.(); } catch { /* ignore */ } }
+    }
+    hostTerminalStreams.clear();
+  }
+
   function refreshHostTerminalStreams(): void {
+    if (!hostTerminalTarget()) { closeHostTerminalStreams(); return; }
     for (const entry of hostTerminalStreams) {
       try {
         entry.res.write("data: " + JSON.stringify({ type: "data", data: "\u001b[2J\u001b[H\u001b[3J" }) + "\n\n");
@@ -3360,7 +3813,7 @@ export default function piRemote(pi: ExtensionAPI) {
     const connect = () => {
       if (entry.closed || entry.connecting) return;
       const target = hostTerminalTarget();
-      if (!target?.port) { schedule(); return; }
+      if (!target?.port) { entry.close?.(); return; }
       entry.connecting = true;
       const headers: Record<string, any> = { authorization: "Bearer " + TOKEN };
       const up = httpRequest(
@@ -3398,6 +3851,14 @@ export default function piRemote(pi: ExtensionAPI) {
       entry.upstream = null;
       try { old?.destroy(); } catch { /* ignore */ }
     };
+    entry.close = (frame?: any) => {
+      if (entry.closed) return;
+      if (frame) {
+        try { res.write("data: " + JSON.stringify(frame) + "\n\n"); } catch { /* gone */ }
+      }
+      cleanup();
+      try { res.end(); } catch { /* gone */ }
+    };
     entry.reconnect = () => {
       if (entry.closed) return;
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
@@ -3416,6 +3877,12 @@ export default function piRemote(pi: ExtensionAPI) {
     return new Promise((resolve) => {
       const sub = "/" + url.pathname.slice("/host-terminal/".length);
       if (sub === "/stream" && req.method === "GET") {
+        if (!hostTerminalTarget()) {
+          res.writeHead(404, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+          res.end(JSON.stringify({ ok: false, error: "pi console is not open" }));
+          resolve();
+          return;
+        }
         startHostTerminalStream(req, res);
         resolve();
         return;
@@ -3424,7 +3891,7 @@ export default function piRemote(pi: ExtensionAPI) {
       if (!target?.port) {
         if (!res.headersSent) {
           res.writeHead(404, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-          res.end(JSON.stringify({ ok: false, error: "host terminal is not running" }));
+          res.end(JSON.stringify({ ok: false, error: "pi console is not open" }));
         }
         resolve();
         return;
@@ -3436,7 +3903,7 @@ export default function piRemote(pi: ExtensionAPI) {
           try {
             const size = JSON.parse(raw || "{}");
             if (Number.isFinite(size.cols) && Number.isFinite(size.rows)) {
-              lastHostTerminalSize = {
+              lastHostTerminalSize = SHARED.hostTerminalSize = {
                 cols: Math.max(20, Math.min(500, Math.round(size.cols))),
                 rows: Math.max(5, Math.min(200, Math.round(size.rows))),
               };
@@ -3914,12 +4381,73 @@ export default function piRemote(pi: ExtensionAPI) {
         sessionFile: ctxRef?.sessionManager?.getSessionFile?.() || null,
         sessionId: ctxRef?.sessionManager?.getSessionId?.() || null,
         activeSessionFile: activeSessionFile(),
+        isStreaming: !!ctxRef && typeof ctxRef.isIdle === "function" ? !ctxRef.isIdle() : false,
+        runningJobs: [...jobs.values()].filter((j) => j.status === "running").length,
         workers: [...WORKERS.values()].map((w: any) => ({
-        file: w.file || null, cwd: w.cwd || null, port: w.port, terminalPort: w.terminalPort || 0, ready: !!w.ready, alive: w.exitCode == null,
+        file: w.file || null, cwd: w.cwd || null, mode: w.mode || "headless", port: w.port, terminalPort: w.terminalPort || 0, ready: !!w.ready, alive: w.exitCode == null,
         })),
         sseClients: clients.size,
         startedAt,
       }));
+      return;
+    }
+
+    if (url.pathname === "/console/status" && req.method === "GET") {
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({
+        ok: true,
+        available: consoleAvailableFor(activeSessionFile()),
+        state: CONSOLE.state,
+        open: CONSOLE.state === "open",
+        waiting: CONSOLE.state === "waiting" || CONSOLE.state === "opening",
+        sessionFile: CONSOLE.file,
+        activeSessionFile: activeSessionFile(),
+        reason: CONSOLE.reason || "",
+        message: CONSOLE.message || "",
+      }));
+      return;
+    }
+
+    if (url.pathname === "/jobs" && req.method === "GET") {
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ ok: true, jobs: [...jobs.values()].map(publicJob) }));
+      return;
+    }
+
+    if (url.pathname === "/jobs/import" && req.method === "POST") {
+      let raw = "";
+      for await (const chunk of req) {
+        raw += chunk;
+        if (raw.length > 12 * 1024 * 1024) { raw = ""; break; }
+      }
+      let data: any = {};
+      try { data = JSON.parse(raw || "{}"); } catch { data = {}; }
+      let imported = 0;
+      if (Array.isArray(data.jobs)) {
+        for (const rawJob of data.jobs.slice(0, 100)) {
+          if (!rawJob || typeof rawJob !== "object" || !rawJob.id || rawJob.status === "running") continue;
+          const id = String(rawJob.id);
+          if (jobs.has(id)) continue;
+          jobs.set(id, {
+            id,
+            command: String(rawJob.command || ""),
+            cwd: String(rawJob.cwd || ""),
+            sessionFile: rawJob.sessionFile == null ? null : String(rawJob.sessionFile),
+            shell: String(rawJob.shell || "cmd"),
+            startedAt: Number(rawJob.startedAt) || Date.now(),
+            endedAt: Number(rawJob.endedAt) || undefined,
+            status: rawJob.status === "error" || rawJob.status === "killed" ? rawJob.status : "exited",
+            code: rawJob.code === undefined || rawJob.code === null ? null : Number(rawJob.code),
+            output: String(rawJob.output || "").slice(-JOB_MAX_OUTPUT),
+            truncated: !!rawJob.truncated,
+            launcher: rawJob.launcher ? String(rawJob.launcher) : undefined,
+          });
+          imported++;
+        }
+      }
+      pruneJobs();
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ ok: true, imported }));
       return;
     }
 
