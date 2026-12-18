@@ -3674,7 +3674,27 @@ function renderFinalMessage(msg) {
   }
 }
 
+// Events that belong to one chat rather than the whole bridge. Background chats
+// keep streaming into the same SSE connection; only the selected chat's events
+// may touch the visible transcript/status.
+const SESSION_SCOPED_EVENTS = new Set([
+  "agent_start", "agent_end", "agent_settled", "turn_start", "turn_end",
+  "message_start", "message_update", "message_end",
+  "tool_execution_start", "tool_execution_update", "tool_execution_end",
+  "model_select", "thinking_level_select", "compaction_start", "compaction_end",
+  "extension_ui_request", "pi_exit", "teamwork", "teamwork_error",
+  "session_memory", "goal_changed", "todo_changed",
+  "permission_changed", "permission_request", "permission_resolved",
+  "bash_result",
+]);
+function sameSessionPath(a, b) {
+  return String(a || "").replace(/\\/g, "/").toLowerCase()
+    === String(b || "").replace(/\\/g, "/").toLowerCase();
+}
+
 function handleEvent(ev) {
+  if (ev && ev.sessionFile && curSessionFile && !sameSessionPath(ev.sessionFile, curSessionFile)
+      && SESSION_SCOPED_EVENTS.has(ev.type)) return;
   switch (ev.type) {
     case "trust_request": {
       confirmDialog("Trust this project?", (yes) => cmd({ type: "trust", decision: yes ? "yes" : "no" }));
@@ -3820,6 +3840,7 @@ function handleEvent(ev) {
         resetChat();
         requestHistory();
       }
+      fetchSessions();
       break;
     }
     case "tool_execution_start": {
@@ -3858,6 +3879,8 @@ function handleEvent(ev) {
       clearQueued();
       statusEl.textContent = "";
       setTimeout(requestHistory, 250);
+      cmd({ type: "get_state" });
+      askCmd("job_list").then((d) => syncJobs((d && d.jobs) || [])).catch(() => {});
       setTimeout(refreshSessionMemory, 300);
       if (pendingAutomationPrompt != null) setTimeout(applyPendingAutomationPrompt, 300);
       askCmd("get_todos").then((d) => {
@@ -3867,6 +3890,7 @@ function handleEvent(ev) {
         if (d && d.mode) applyPermissionMode(d.mode);
       }).catch(() => {});
       closeDrawer();
+      fetchSessions();
       if (pendingDelete) {
         const f = pendingDelete;
         pendingDelete = null;
@@ -4236,8 +4260,10 @@ function upsertJob(j) {
 // pick up everything it still has, including output produced while we were away.
 function syncJobs(list) {
   const keep = new Set((list || []).map((j) => j && j.id).filter(Boolean));
-  for (const id of [...jobs.keys()]) {
-    if (!keep.has(id)) removeJob(id);
+  for (const [id, j] of [...jobs.entries()]) {
+    // job_list answers for the selected chat's process; do not drop jobs that
+    // belong to other live background chats.
+    if (jobInCurrentSession(j) && !keep.has(id)) removeJob(id);
   }
   for (const j of list || []) upsertJob(j);
   invalidateJobSurfaces();

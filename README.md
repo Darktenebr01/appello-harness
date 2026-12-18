@@ -32,6 +32,10 @@ compaction, context guard and automatic session memory/token trimming, and a one
   blocks, thinking sections, token/context usage and a session drawer. Prompts typed in the browser
   appear in the pi TUI and tool calls stream back the other way. Replies sent while a turn is running
   can be queued above the composer and steered into the current run individually or all at once.
+- **Multiple live chats.** Switching chats no longer aborts the chat you left. Each open chat runs in
+  its own background pi worker process, so generation, background jobs, scheduled automations,
+  session memory and model/thinking settings keep going while you use a different chat. Clicking a
+  previously opened chat reconnects to the same worker; closing the bridge/app stops the workers.
 - **Native desktop app included.** The installer ships the self-contained WebView2 desktop shell
   (`desktop\AppelloHarness.exe`) and points the Desktop and Start Menu shortcuts at it. It opens
   maximized, starts the connected pi inside the harness in a hidden pseudo-console when the bridge is

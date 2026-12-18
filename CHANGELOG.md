@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Multiple live chats:** the bridge now keeps every opened chat alive in its own loopback-only pi worker process. Switching chats only changes which worker the UI talks to; the previous chat keeps generating, and its background jobs, automations, session memory and model/thinking state are preserved. New chats and saved sessions are opened in workers; the original interactive pi session remains the hub and stays alive as well. Worker output is tagged with its session path so background events do not overwrite the visible chat. Delete a chat to stop its worker; closing the bridge/app stops all workers.
+
 ## 1.8
 
 - **Session memory / token trimming:** added `product/extensions/session-memory.ts`. Long chats keep the current turn plus the newest complete turns verbatim, inject a compact hybrid memory card (deterministic facts + optional background model summary), and archive older turns without deleting pi's original session transcript. A new chat in the same workspace automatically carries the previous session's memory and shows a visible **Session memory** bar with an on/off toggle in the web UI; `/session-memory` supports `status`/`on`/`off`/`refresh`. Memory files live under `~/.pi/agent/session-memory/<workspace-hash>/` and the card points at the memory file + full transcript so models use the existing `read`/`grep` tools instead of adding new tool schemas. `pi-vcc`'s default compaction override now ships off so there are not two competing summary systems.

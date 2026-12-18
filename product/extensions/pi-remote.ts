@@ -14,6 +14,7 @@
  */
 
 import { createServer, request as httpRequest } from "node:http";
+import { createServer as createNetServer } from "node:net";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFile, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -45,6 +46,9 @@ const TERMINAL_DIR = (() => {
 })();
 const MODEL_REFRESH_TIMEOUT_MS = 4000;
 const REPLAY_BUFFER = 5000;
+// A background chat worker is a real pi process (so it has the full agent,
+// tools and extensions) but must not run the parent's automation scheduler.
+const MULTI_SESSION_CHILD = process.env.APPELLO_MULTI_SESSION_CHILD === "1";
 
 // ---------- access control ----------
 // This bridge can drive an agent that runs arbitrary shell commands, so it is
@@ -408,6 +412,11 @@ function samePath(a?: string | null, b?: string | null): boolean {
   return a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
 }
 
+function sessionKey(file?: string | null): string {
+  if (!file) return "";
+  try { return resolve(file).replace(/\\/g, "/").toLowerCase(); } catch { return String(file); }
+}
+
 function requestToken(req: { headers: Record<string, any> }, url: URL): string {
   const q = url.searchParams.get("token");
   if (q) return q;
@@ -462,10 +471,20 @@ export default function piRemote(pi: ExtensionAPI) {
   const SHARED: {
     replay: string[]; clients: Set<(line: string) => void>; jobs: Map<string, any>;
     automationTimer?: any; automationRunning?: Set<string>;
+    activeSessionFile?: string | null;
+    workers?: Map<string, any>;
+    workerPromises?: Map<string, Promise<any>>;
+    workerSeq?: number;
   } =
     ((globalThis as any).__piRemoteShared ??= { replay: [], clients: new Set(), jobs: new Map() });
+  SHARED.activeSessionFile ??= null;
+  SHARED.workers ??= new Map();
+  SHARED.workerPromises ??= new Map();
+  SHARED.workerSeq ??= 0;
   const replay: string[] = SHARED.replay;
   const clients = SHARED.clients;
+  const WORKERS = SHARED.workers;
+  const WORKER_PROMISES = SHARED.workerPromises;
   let ctxRef: ExtensionContext | undefined; // captured from the first event handler
   let cmdCtxRef: any = null; // newest /remote-* command context (has reload())
   const pendingUi = new Map<string, (value: unknown) => void>();
@@ -485,13 +504,27 @@ export default function piRemote(pi: ExtensionAPI) {
   );
 
   // ---------- broadcast ----------
-  function broadcast(obj: unknown) {
-    const line = JSON.stringify(obj);
+  function emitLine(line: string) {
     replay.push(line);
     if (replay.length > REPLAY_BUFFER) replay.splice(0, replay.length - REPLAY_BUFFER);
     for (const write of clients) {
       try { write(line); } catch { /* dead client */ }
     }
+  }
+  function broadcast(obj: unknown) {
+    let payload: any = obj;
+    if (payload && typeof payload === "object" && payload.sessionFile === undefined) {
+      try {
+        const file = ctxRef?.sessionManager?.getSessionFile?.();
+        if (file) payload = { ...payload, sessionFile: file };
+      } catch { /* keep payload */ }
+    }
+    emitLine(JSON.stringify(payload));
+  }
+  // Forward an event that already carries the identity of the session that
+  // produced it (the multi-session worker proxy below).
+  function broadcastRaw(obj: unknown) {
+    emitLine(JSON.stringify(obj));
   }
   function respond(command: string, data: unknown, success = true) {
     broadcast({ type: "response", command, success, data });
@@ -1846,6 +1879,310 @@ export default function piRemote(pi: ExtensionAPI) {
     }
     return null;
   }
+
+  // ---------- live multi-chat workers ----------
+  // The bridge lives inside the interactive pi process. Switching session there
+  // aborts the current turn, so the web UI keeps chat execution in independent
+  // pi worker processes instead. Each worker runs the same pi-remote extension
+  // on a loopback-only port; this process proxies its SSE stream/commands. That
+  // keeps every chat alive (and concurrently generating) when the user clicks
+  // another chat.
+  const delayP = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  const PARENT_ONLY_COMMANDS = new Set([
+    "switch_session", "new_session", "delete_session",
+    "get_automations", "create_automation", "update_automation",
+    "delete_automation", "run_automation",
+    "get_workspaces", "add_workspace", "remove_workspace",
+  ]);
+
+  function parentSessionFile(): string | null {
+    try { return ctxRef?.sessionManager?.getSessionFile?.() || null; } catch { return null; }
+  }
+  function activeSessionFile(): string | null {
+    if (MULTI_SESSION_CHILD) return parentSessionFile();
+    return SHARED.activeSessionFile || parentSessionFile();
+  }
+  function fileCwd(file?: string | null): string | null {
+    if (!file) return null;
+    try {
+      const first = readFileSync(file, "utf8").split("\n", 1)[0];
+      const header = JSON.parse(first);
+      if (typeof header.cwd === "string" && header.cwd) return header.cwd;
+    } catch { /* fall through */ }
+    return null;
+  }
+  function selectedCwd(): string {
+    const active = activeSessionFile();
+    const p = parentSessionFile();
+    if (active && p && samePath(active, p)) {
+      try { return ctxRef?.cwd || process.cwd(); } catch { return process.cwd(); }
+    }
+    const worker = active ? WORKERS.get(sessionKey(active)) : null;
+    if (worker?.cwd) return worker.cwd;
+    return fileCwd(active) || process.cwd();
+  }
+  function freePort(): Promise<number> {
+    return new Promise((resolvePort, rejectPort) => {
+      const s = createNetServer();
+      s.on("error", rejectPort);
+      s.listen(0, "127.0.0.1", () => {
+        const addr = s.address();
+        const port = typeof addr === "object" && addr ? addr.port : 0;
+        s.close(() => port ? resolvePort(port) : rejectPort(new Error("no free port")));
+      });
+    });
+  }
+  function workerRequest(worker: any, path: string, method = "GET", body?: string, timeoutMs = 2500): Promise<{ status: number; text: string }> {
+    return new Promise((resolveReq, rejectReq) => {
+      let settled = false;
+      const sep = path.includes("?") ? "&" : "?";
+      const req = httpRequest({
+        hostname: "127.0.0.1",
+        port: worker.port,
+        path: path + sep + "token=" + encodeURIComponent(TOKEN),
+        method,
+        headers: body
+          ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }
+          : undefined,
+      }, (res) => {
+        let text = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => { text += chunk; });
+        res.on("end", () => {
+          if (!settled) { settled = true; resolveReq({ status: res.statusCode || 0, text }); }
+        });
+      });
+      req.setTimeout(timeoutMs, () => {
+        try { req.destroy(); } catch { /* ignore */ }
+        if (!settled) { settled = true; rejectReq(new Error("worker request timed out")); }
+      });
+      req.on("error", (err) => {
+        if (!settled) { settled = true; rejectReq(err); }
+      });
+      if (body) req.write(body);
+      req.end();
+    });
+  }
+  function postWorkerCmd(worker: any, rec: any): void {
+    if (!worker?.ready) return;
+    void workerRequest(worker, "/cmd", "POST", JSON.stringify(rec), 10000).catch((err) => {
+      try { console.error(`pi-remote: chat worker command failed: ${String((err as any)?.message || err)}`); } catch { /* ignore */ }
+    });
+  }
+  function scheduleWorkerStream(worker: any): void {
+    if (worker.stopping || worker.reconnectTimer) return;
+    worker.reconnectTimer = setTimeout(() => {
+      worker.reconnectTimer = null;
+      if (!worker.stopping) attachWorkerEvents(worker);
+    }, 1000);
+    try { worker.reconnectTimer.unref?.(); } catch { /* ignore */ }
+  }
+  function attachWorkerEvents(worker: any): void {
+    if (worker.stopping || worker.sseReq || worker.sseRes) return;
+    const req = httpRequest({
+      hostname: "127.0.0.1",
+      port: worker.port,
+      path: "/events?token=" + encodeURIComponent(TOKEN),
+      headers: { Accept: "text/event-stream" },
+    }, (res) => {
+      worker.sseRes = res;
+      res.setEncoding("utf8");
+      let buffer = "";
+      res.on("data", (chunk: string) => {
+        buffer += chunk;
+        let at: number;
+        while ((at = buffer.indexOf("\n\n")) >= 0) {
+          const block = buffer.slice(0, at);
+          buffer = buffer.slice(at + 2);
+          const data = block.split("\n")
+            .filter((line) => line.startsWith("data:"))
+            .map((line) => line.slice(5).trimStart())
+            .join("\n");
+          if (!data) continue;
+          try {
+            const event = JSON.parse(data);
+            if (event && typeof event === "object" && event.sessionFile === undefined && worker.file) {
+              event.sessionFile = worker.file;
+            }
+            broadcastRaw(event);
+          } catch { /* ignore malformed line */ }
+        }
+      });
+      const reconnect = () => {
+        worker.sseRes = null;
+        if (!worker.stopping) scheduleWorkerStream(worker);
+      };
+      res.on("end", reconnect);
+      res.on("error", reconnect);
+    });
+    req.on("error", () => {
+      worker.sseReq = null;
+      if (!worker.stopping) scheduleWorkerStream(worker);
+    });
+    req.on("close", () => {
+      worker.sseReq = null;
+    });
+    req.end();
+    worker.sseReq = req;
+  }
+  function workerExited(worker: any): void {
+    if (worker.file) {
+      const key = sessionKey(worker.file);
+      if (WORKERS.get(key) === worker) WORKERS.delete(key);
+      if (WORKER_PROMISES.get(key) === worker.promise) WORKER_PROMISES.delete(key);
+    }
+    if (worker.stopping) return;
+    const active = SHARED.activeSessionFile;
+    if (worker.file && active && samePath(active, worker.file)) {
+      const fallback = parentSessionFile();
+      SHARED.activeSessionFile = fallback;
+      broadcast({ type: "session_switch_error", file: worker.file, message: "background chat process exited" });
+      broadcast({ type: "session_switched", file: fallback, sessionFile: fallback });
+    }
+  }
+  function stopWorker(worker: any): void {
+    if (!worker || worker.stopping) return;
+    worker.stopping = true;
+    worker.ready = false;
+    if (worker.reconnectTimer) { clearTimeout(worker.reconnectTimer); worker.reconnectTimer = null; }
+    try { worker.sseReq?.destroy(); } catch { /* ignore */ }
+    try { worker.child?.stdin?.end(); } catch { /* ignore */ }
+    try { worker.child?.kill(); } catch { /* ignore */ }
+    if (worker.file) {
+      const key = sessionKey(worker.file);
+      if (WORKERS.get(key) === worker) WORKERS.delete(key);
+    }
+  }
+  function stopAllWorkers(): void {
+    for (const worker of WORKERS.values()) stopWorker(worker);
+    WORKERS.clear();
+    WORKER_PROMISES.clear();
+  }
+  async function waitForWorkerReady(worker: any, timeoutMs: number): Promise<void> {
+    const started = Date.now();
+    while (Date.now() - started < timeoutMs) {
+      if (worker.exitCode !== null && worker.exitCode !== undefined) {
+        const detail = worker.stderr
+          ? ": " + tailText(String(worker.stderr).split(TOKEN).join("[token]"), 500)
+          : "";
+        throw new Error("background chat exited" + detail);
+      }
+      try {
+        const res = await workerRequest(worker, "/version", "GET", undefined, 1500);
+        if (res.status === 200) return;
+      } catch { /* not listening yet */ }
+      await delayP(250);
+    }
+    throw new Error("background chat did not start in time");
+  }
+  async function spawnSessionWorker(opts: { file?: string; sessionId?: string; cwd?: string }): Promise<any> {
+    const cli = findPiCliEntry();
+    if (!cli) throw new Error("Could not locate the pi CLI for background chats");
+    const port = await freePort();
+    const cwd = opts.cwd || (opts.file ? fileCwd(opts.file) : null) || process.cwd();
+    const args = [cli, "--mode", "rpc", "--approve"];
+    if (opts.file) args.push("--session", opts.file);
+    else args.push("--session-id", opts.sessionId || ("appello-" + Date.now().toString(36) + "-" + randomBytes(3).toString("hex")));
+    const env = {
+      ...process.env,
+      PI_REMOTE_PORT: String(port),
+      PI_REMOTE_HOST: "127.0.0.1",
+      PI_REMOTE_TOKEN: TOKEN,
+      PI_REMOTE_WEB: WEB_DIR,
+      APPELLO_MULTI_SESSION_CHILD: "1",
+      APPELLO_HOST_TERMINAL_PORT: "0",
+    };
+    delete (env as any).APPELLO_AUTOMATION_CHILD;
+    const child = spawn(process.execPath, args, { cwd, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    const worker: any = {
+      port, cwd, file: opts.file || null, child, ready: false, stopping: false,
+      exitCode: null as number | null, stderr: "", reconnectTimer: null,
+    };
+    if (opts.file) WORKERS.set(sessionKey(opts.file), worker);
+    child.stdout?.on("data", () => { /* RPC JSON is unused; this bridge talks over HTTP */ });
+    child.stderr?.on("data", (chunk: Buffer) => {
+      worker.stderr = (worker.stderr + chunk.toString("utf8")).slice(-8000);
+    });
+    child.on("error", (err: any) => {
+      worker.stderr = (worker.stderr + "\n" + String(err?.message || err)).slice(-8000);
+    });
+    child.on("exit", (code: number | null) => {
+      worker.exitCode = code == null ? 0 : code;
+      worker.ready = false;
+      workerExited(worker);
+    });
+    try {
+      await waitForWorkerReady(worker, 30000);
+      if (!opts.file) {
+        const res = await workerRequest(worker, "/debug", "GET", undefined, 5000);
+        const data = JSON.parse(res.text || "{}");
+        const sessionFile = typeof data.sessionFile === "string" ? data.sessionFile : "";
+        if (!sessionFile) throw new Error("Could not determine the new chat's session file");
+        worker.file = sessionFile;
+        worker.cwd = fileCwd(sessionFile) || cwd;
+        WORKERS.set(sessionKey(worker.file), worker);
+      } else {
+        // --session opens the requested file; keep the resolved path for the hub.
+        try {
+          const res = await workerRequest(worker, "/debug", "GET", undefined, 5000);
+          const data = JSON.parse(res.text || "{}");
+          if (typeof data.sessionFile === "string" && data.sessionFile) worker.file = data.sessionFile;
+        } catch { /* keep the path we passed */ }
+      }
+      attachWorkerEvents(worker);
+      worker.ready = true;
+      return worker;
+    } catch (err) {
+      stopWorker(worker);
+      throw err;
+    }
+  }
+  async function ensureWorkerForFile(file: string): Promise<any> {
+    const key = sessionKey(file);
+    const live = WORKERS.get(key);
+    if (live?.ready) return live;
+    const pending = WORKER_PROMISES.get(key);
+    if (pending) return pending;
+    if (!existsSync(file)) throw new Error("Chat file not found");
+    const promise = spawnSessionWorker({ file });
+    WORKER_PROMISES.set(key, promise);
+    try {
+      const worker = await promise;
+      worker.promise = promise;
+      return worker;
+    } finally {
+      if (WORKER_PROMISES.get(key) === promise) WORKER_PROMISES.delete(key);
+    }
+  }
+  async function hubSwitchSession(file: string): Promise<void> {
+    const seq = (SHARED.workerSeq || 0) + 1;
+    SHARED.workerSeq = seq;
+    const parent = parentSessionFile();
+    if (parent && samePath(parent, file)) {
+      if (SHARED.workerSeq === seq) {
+        SHARED.activeSessionFile = file;
+        broadcast({ type: "session_switched", file, sessionFile: file });
+      }
+      return;
+    }
+    const worker = await ensureWorkerForFile(file);
+    if (SHARED.workerSeq !== seq) return;
+    SHARED.activeSessionFile = worker.file || file;
+    broadcast({ type: "session_switched", file: worker.file || file, sessionFile: worker.file || file });
+  }
+  async function hubNewSession(): Promise<any> {
+    const seq = (SHARED.workerSeq || 0) + 1;
+    SHARED.workerSeq = seq;
+    const cwd = selectedCwd();
+    const sessionId = "appello-" + Date.now().toString(36) + "-" + randomBytes(3).toString("hex");
+    const worker = await spawnSessionWorker({ sessionId, cwd });
+    if (SHARED.workerSeq === seq) {
+      SHARED.activeSessionFile = worker.file;
+      broadcast({ type: "session_switched", file: worker.file, sessionFile: worker.file });
+    }
+    return worker;
+  }
+
   function tailText(s: string, max: number): string {
     return s.length > max ? s.slice(-max) : s;
   }
@@ -1987,6 +2324,40 @@ export default function piRemote(pi: ExtensionAPI) {
   // ---------- /cmd dispatch ----------
   function handleCmd(rec: any) {
     const ctx = ctxRef;
+    // The interactive process is the only bridge hub. Its own pi session stays
+    // alive while other chats run in worker processes; switching chats only
+    // changes which worker receives commands. Worker processes never run the
+    // hub (they are reached over HTTP by the parent bridge).
+    if (!MULTI_SESSION_CHILD) {
+      if (rec.type === "switch_session") {
+        const file = String(rec.file || "");
+        if (!file) return;
+        void hubSwitchSession(file).catch((err: any) => {
+          broadcast({ type: "session_switch_error", file, message: String(err?.message || err) });
+        });
+        return;
+      }
+      if (rec.type === "new_session") {
+        void hubNewSession().catch((err: any) => {
+          broadcast({ type: "session_switch_error", file: null, message: String(err?.message || err) });
+        });
+        return;
+      }
+      if (!PARENT_ONLY_COMMANDS.has(rec.type)) {
+        const active = activeSessionFile();
+        const own = parentSessionFile();
+        if (active && own && !samePath(active, own)) {
+          const worker = WORKERS.get(sessionKey(active));
+          if (worker?.ready) {
+            postWorkerCmd(worker, rec);
+            return;
+          }
+          if (worker) return; // still starting
+          broadcast({ type: "session_switch_error", file: active, message: "that background chat is not running yet" });
+          return;
+        }
+      }
+    }
     switch (rec.type) {
       case "prompt":
         // Native TUI commands aren't dispatched by sendUserMessage, so handle
@@ -2095,10 +2466,17 @@ export default function piRemote(pi: ExtensionAPI) {
           broadcast({ type: "session_delete_error", file: raw, message: "refusing to delete outside the pi sessions folder" });
           return respond(rec.type, null);
         }
-        if (ctxRef && samePath(ctxRef.sessionManager.getSessionFile(), target)) {
-          broadcast({ type: "session_delete_error", file: target, message: "that is the session you are running - switch away first" });
+        const liveWorker = WORKERS.get(sessionKey(target));
+        const activeLive = samePath(activeSessionFile(), target) || samePath(parentSessionFile(), target);
+        if (liveWorker && activeLive) {
+          broadcast({ type: "session_delete_error", file: target, message: "that chat is still live - switch to another chat first" });
           return respond(rec.type, null);
         }
+        if (!liveWorker && ctxRef && samePath(ctxRef.sessionManager.getSessionFile(), target)) {
+          broadcast({ type: "session_delete_error", file: target, message: "that chat is still live - switch to another chat first" });
+          return respond(rec.type, null);
+        }
+        if (liveWorker) stopWorker(liveWorker);
         unlinkP(target)
           .then(() => broadcast({ type: "session_deleted", file: target }))
           .catch((e: any) => broadcast({ type: "session_delete_error", file: target, message: String(e?.message ?? e) }));
@@ -3270,7 +3648,17 @@ export default function piRemote(pi: ExtensionAPI) {
 
     if (url.pathname === "/debug") {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      res.end(JSON.stringify({ ctxBound: !!ctxRef, sseClients: clients.size, startedAt }));
+      res.end(JSON.stringify({
+        ctxBound: !!ctxRef,
+        sessionFile: ctxRef?.sessionManager?.getSessionFile?.() || null,
+        sessionId: ctxRef?.sessionManager?.getSessionId?.() || null,
+        activeSessionFile: activeSessionFile(),
+        workers: [...WORKERS.values()].map((w: any) => ({
+          file: w.file || null, cwd: w.cwd || null, port: w.port, ready: !!w.ready, alive: w.exitCode == null,
+        })),
+        sseClients: clients.size,
+        startedAt,
+      }));
       return;
     }
 
@@ -3286,7 +3674,7 @@ export default function piRemote(pi: ExtensionAPI) {
       // Every project session dir, not just the current one — the phone drawer
       // groups all sessions by workspace folder.
       const base = join(process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi", "agent"), "sessions");
-      const current = ctxRef ? ctxRef.sessionManager.getSessionFile() : undefined;
+      const current = activeSessionFile() || (ctxRef ? ctxRef.sessionManager.getSessionFile() : undefined);
       const out: { sessions: any[]; workspaces: { name: string; path: string }[] } = { sessions: [], workspaces: readWorkspaces() };
       for (const dir of await readdirP(base).catch(() => [])) {
         for (const f of (await readdirP(join(base, dir)).catch(() => [])).filter((f) => f.endsWith(".jsonl"))) {
@@ -3327,7 +3715,7 @@ export default function piRemote(pi: ExtensionAPI) {
       out.sessions.sort((a, b) => b.mtime - a.mtime);
       // getSessionFile() can come back empty mid-session; fall back to the
       // newest session whose cwd is this process's project directory.
-      if (!out.sessions.some((s) => s.current)) {
+      if (!current && !out.sessions.some((s) => s.current)) {
         const live = out.sessions.find((s) => samePath(s.cwd, process.cwd()));
         if (live) live.current = true;
       }
@@ -3651,7 +4039,12 @@ export default function piRemote(pi: ExtensionAPI) {
     },
   });
 
-  startAutomationScheduler();
+  // Background chat workers must never run a second scheduler against the same
+  // automations.json; the interactive hub process owns scheduled runs.
+  if (!MULTI_SESSION_CHILD) {
+    startAutomationScheduler();
+    process.once("exit", stopAllWorkers);
+  }
 }
 
 const MIME_BY_EXT: Record<string, string> = {
