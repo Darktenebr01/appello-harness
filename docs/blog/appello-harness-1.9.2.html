@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appello Harness 1.9.2 — Live Web Research, a Live Run View, and Reliable Automations</title>
+<meta name="description" content="Appello Harness 1.9.2 adds live web research tools and a read-only researcher agent for automations, a read-only Watch live run monitor, compaction recovery, and safer automation history handling.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.2.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Appello Harness 1.9.2 — Live Web Research, a Live Run View, and Reliable Automations">
+<meta property="og:description" content="Live web research, a live run monitor, and automation reliability fixes for long unattended runs.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.2.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Appello Harness 1.9.2: live web research, a live run view, and reliable automations","description":"Release notes for Appello Harness 1.9.2.","datePublished":"2026-12-18","dateModified":"2026-12-18","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.2.html","image":"https://darktenebr01.github.io/appello-harness/ui-overview.png"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../blog/">Blog</a> / Appello Harness 1.9.2</p>
+  <p class="eyebrow">Release · 1.9.2</p>
+  <h1>Appello Harness 1.9.2: live web research, a live run view, and reliable automations</h1>
+  <p class="meta">December 18, 2026 · by Darktenebr01</p>
+  <p class="lead">Version 1.9.2 makes unattended research runs usable end to end. Scheduled agents can now search and fetch live sources, you can watch a run progress without opening its chat, and a long run no longer ends with an empty answer after context compaction.</p>
+
+  <h2>Live web research for automations</h2>
+  <p>The installer now ships <code>product/extensions/web-tools.ts</code> with two keyless tools: <code>web_search_bing</code> for discovery and <code>web_fetch_research</code> for reading source pages. A new read-only pi-crew agent, <code>researcher</code>, uses those tools plus read, grep, find, ls and glob. It returns sourced findings as text and cannot edit files or run shell commands.</p>
+  <p>Automation child processes now load the normal extension stack so research workers actually have those tools. Stock and market prompts are routed to <code>researcher</code> instead of the old explorer role, and agents are forced synchronous because print-mode automation is single-shot. Each researcher call is capped at about 20 web fetches, 20 turns and a 1,500-word final answer, which keeps a large watchlist from exhausting the local model's context.</p>
+
+  <h2>Guardrails that prevent deadlocked runs</h2>
+  <p>Unattended runs previously could get stuck waiting on background agents or old team runs whose processes had already exited. Version 1.9.2 closes those paths:</p>
+  <ul>
+    <li>The automation prompt blocks the <code>team</code> tool, result/steer lookups for old agent IDs, and whole-disk <code>find /</code> commands.</li>
+    <li>A reused automation session that failed or exceeded 2 MB is archived before the next run; if Windows keeps the file locked, the task starts under a fresh session id instead of reusing the poisoned history.</li>
+    <li>The manager receives a planning deadline 15 minutes before the 90-minute watchdog, ignores team-state files from earlier processes, and verifies and reuses same-day complete reports and research files rather than redoing finished work.</li>
+  </ul>
+
+  <h2>Watch the run without opening the chat</h2>
+  <p>An automation card now has <strong>Watch live</strong> while running and <strong>View log</strong> afterward. The dialog is backed by a read-only <code>GET /automation/live?id=&lt;task-id&gt;</code> endpoint and refreshes every two seconds with run status, elapsed time, recent manager messages and tool calls, and each research agent's status and tool count.</p>
+  <p>The interactive automation chat stays closed during a run so it cannot become a second writer and compete with the headless process. The live view is independent of the chat; once the run ends, the chat opens with the fresh transcript.</p>
+
+  <h2>Compaction no longer ends the run empty</h2>
+  <p>The auto-continue extension now sends its post-compaction continuation with <code>deliverAs: "followUp"</code>. Context compaction fires while the agent is still processing; without the delivery mode pi rejects the message with “Agent is already processing,” and a long research run can exit with an empty final answer even after the report was written. The queued continuation lets the run finish normally.</p>
+
+  <h2>Upgrading</h2>
+  <p>Download <code>AppelloHarness-Setup-1.9.2.exe</code> from the <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.2">v1.9.2 release</a> and run it. Settings, sessions, credentials, skills and your launchers folder stay in place. The portable <code>appello-harness.zip</code>, the debug-signed Android client (<code>AppelloHarness-1.9.2.apk</code>) and SHA-256 checksums are on the same release page.</p>
+  <p>The npm package remains at 1.8.0; publishing 1.9.2 is pending. The live browser demo and the guides have been refreshed for 1.9.2. The 1.9.1 release post remains available for the scheduling and automation-chat fixes.</p>
+
+  <div class="note">Appello Harness is an independent open-source project for the pi coding agent. pi is developed by pi.dev and is not affiliated with this project.</div>
+  <p><a class="readmore" href="../blog/">← All posts</a> · <a href="appello-harness-1.9.1.html">Read the 1.9.1 release post</a> · <a href="../guides/">Guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · MIT license</p>
+  </div>
+</footer>
+</body>
+</html>

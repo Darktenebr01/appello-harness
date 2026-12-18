@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.2
+
+**Reliable unattended web research, live run visibility, and compaction recovery.**
+
+- **Live web research for automations:** added `product/extensions/web-tools.ts` with the keyless `web_search_bing` and `web_fetch_research` tools, plus the read-only `researcher` pi-crew agent. Automation children now load ambient extensions so research workers get the web tools; stock/market prompts are routed to `researcher`, and agents are forced synchronous.
+- **Automation guardrails:** the automation prompt and tool guards block `team`, result/steer lookups, whole-disk `find /` commands, and polling stale team runs. The watchdog defaults to 90 minutes, with a planning deadline 15 minutes before the process is stopped. Researcher calls are instructed to stay within about 20 web fetches and 1,500 words, and same-day complete reports/research files are verified and reused instead of redoing the work.
+- **Read-only live monitoring:** Automation cards add **Watch live** while running and **View log** afterward, backed by `GET /automation/live?id=<task-id>`. The dialog refreshes every two seconds with run status, elapsed time, manager tool activity, and team-agent progress/tool counts, without creating a second writer. The interactive automation chat is closed during a run and opens fresh after it finishes.
+- **Compaction recovery fixed:** `auto-continue.ts` now sends its post-compaction continuation with `deliverAs: "followUp"`. Pi previously rejected the message while compaction was still finishing ("Agent is already processing"), which could end a long run with an empty final answer even after the report was written.
+- **Failed sessions no longer poison the next run:** a reused automation session is archived before the next run after a failure/timeout or when it exceeds 2 MB; if Windows keeps the JSONL locked, the task switches to a fresh session id. The prompt also tells the manager to ignore team-state files from earlier processes.
+- **Broader regression checks:** the release workflow tests remain in place, and the installer/portable payload now ships the `researcher` agent and `web-tools` extension.
+
 ## 1.9.1
 
 **Automation scheduling, automation session opening, and Local Launchers fixes.**
