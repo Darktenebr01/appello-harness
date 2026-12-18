@@ -29,26 +29,26 @@
 
   <div class="card">
     <h2>Boilerplate</h2>
-    <p><strong>Appello Harness</strong> is an open-source Windows distribution of the pi coding agent with a desktop app, self-hosted web UI, optional Android client, embedded terminal, split workspace, native browser tabs, local Ollama model discovery, scheduled automation tasks and automatic session memory for long conversations. It is MIT licensed and not affiliated with pi.dev.</p>
-    <p><strong>One-line description:</strong> A self-hosted desktop, web and phone UI for the pi coding agent, with session memory, context guard and a one-file Windows installer.</p>
+    <p><strong>Appello Harness</strong> is an open-source Windows distribution of the pi coding agent with a desktop app, self-hosted web UI, optional Android client, multiple live chats whose on-demand pi console follows the selected chat, per-chat memory isolation, embedded terminal, split workspace, native browser tabs, local Ollama model discovery and scheduled automation tasks. It is MIT licensed and not affiliated with pi.dev.</p>
+    <p><strong>One-line description:</strong> A self-hosted desktop, web and phone UI for the pi coding agent, with parallel live chats, an on-demand pi console, isolated session memory, context guard and a one-file Windows installer.</p>
   </div>
 
   <h2>Current release</h2>
   <ul>
-    <li><b>Version:</b> 1.8 (released December 17, 2026)</li>
-    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.8.exe</code></li>
+    <li><b>Version:</b> 1.9 (released December 18, 2026)</li>
+    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.exe</code></li>
     <li><b>Portable archive:</b> <code>appello-harness.zip</code> with SHA-256 sidecar</li>
-    <li><b>Android client:</b> <code>AppelloHarness-1.8.apk</code> (debug-signed, sideload; Android 8.0+)</li>
+    <li><b>Android client:</b> <code>AppelloHarness-1.9.apk</code> (debug-signed, sideload; Android 8.0+)</li>
     <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a>; install with <code>pi install npm:appello-harness</code></li>
-    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.8">GitHub v1.8</a></li>
+    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9">GitHub v1.9</a></li>
   </ul>
 
-  <h2>What changed in 1.8</h2>
+  <h2>What changed in 1.9</h2>
   <ul>
-    <li><b>Session memory:</b> recent turns stay verbatim; older turns become a compact memory card and the full transcript stays archived. New chats in the same workspace inherit the memory.</li>
-    <li><b>Context guard:</b> caps dense tool output and trims oversized results already in a session, preventing a single command from filling a local model's window.</li>
-    <li><b>Active memory dialog:</b> the composer's document icon shows the current session memory archive.</li>
-    <li><b>Composer:</b> Copy/Branch actions and a live clock beside the workspace folder; unused Good/Bad response buttons removed.</li>
+    <li><b>Multiple live chats:</b> switching chats no longer aborts the chat you left. Each chat runs in its own headless pi worker, keeps generating, and shows a spinner beside its title while busy.</li>
+    <li><b>On-demand pi console:</b> background chats stay headless to keep memory low. Clicking pi (connected session) promotes only the selected chat to an interactive TUI; if a turn or background job is running it waits for it to settle instead of aborting, and closing or switching away returns the chat to headless once idle.</li>
+    <li><b>Per-chat memory isolation:</b> session memory and ongoing goals are isolated per chat. The composer footer's New chats inherit memory pill opts into carrying the latest chat into the next new chat.</li>
+    <li><b>Composer polish:</b> the memory carry toggle lives in the footer with a hover explanation, and finished background-job history survives a headless/TUI handoff.</li>
   </ul>
 
   <h2>Links</h2>
@@ -56,7 +56,7 @@
     <li><a href="https://darktenebr01.github.io/appello-harness/">Website</a></li>
     <li><a href="https://darktenebr01.github.io/appello-harness/demo.html">Interactive live demo</a> (sample data, no installation)</li>
     <li><a href="https://darktenebr01.github.io/appello-harness/guides/">Setup guides</a></li>
-    <li><a href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.8.html">Release post</a></li>
+    <li><a href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.html">Release post</a></li>
     <li><a href="https://github.com/Darktenebr01/appello-harness">Source on GitHub</a></li>
     <li><a href="https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md">Changelog</a></li>
   </ul>

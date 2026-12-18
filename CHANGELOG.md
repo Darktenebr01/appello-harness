@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.9
+
+**Multiple live chats (headless by default), an on-demand pi console, per-chat memory isolation, a running indicator, and a New chats inherit memory toggle.**
 
 - **Multiple live chats (headless by default, pi console on demand):** the bridge keeps every opened chat alive in its own loopback-only **headless** pi RPC worker process, so generation, background jobs, automations, session memory and model/thinking state keep going while you use a different chat without paying for a TUI per chat. The **pi (connected session)** console is no longer auto-opened: clicking it promotes just the selected chat to an interactive TUI worker and routes the pi tab/input to it. If the selected chat is still generating or has running background jobs, the console waits for it to settle (showing a message) instead of aborting; when the console closes or you switch away, that chat returns to headless once idle. Finished background-job history is carried across the handoff. The original interactive pi session remains the hub; new chats and saved sessions open as headless workers. Worker output is tagged with its session path so background events do not overwrite the visible chat. A spinner next to a chat title shows while its agent is generating. Delete a chat to stop its worker; closing the bridge/app stops all workers.
 - **Chat isolation:** session memory is per-chat by default, so starting or running two conversations in the same workspace no longer copies one chat's facts, summary or archive references into the other. Existing chats that inherited memory under the old default are cleaned automatically from their own transcript on the next request. Cross-chat carry is now a per-workspace **New chats inherit memory** pill in the composer footer (`/session-memory carry on|off`; `APPELLO_SESSION_MEMORY_AUTOCARRY` only provides the unset default). The ongoing-goal state is also stored per chat instead of in one bridge-global file, so goals and continuation loops cannot leak between live chats.
+- **Docs, website and demo refreshed:** the site documents the multi-chat model and on-demand pi console, the live demo includes the memory bar, the New chats inherit memory pill and the updated composer, and the version metadata, Android client and release notes are aligned with 1.9.
 
 ## 1.8
 

@@ -46,7 +46,7 @@
 
   <h2>Install Appello Harness</h2>
   <ol>
-    <li>Download <code>AppelloHarness-Setup-1.8.exe</code> from <a href="https://github.com/Darktenebr01/appello-harness/releases/latest">GitHub Releases</a> and run it.</li>
+    <li>Download <code>AppelloHarness-Setup-1.9.exe</code> from <a href="https://github.com/Darktenebr01/appello-harness/releases/latest">GitHub Releases</a> and run it.</li>
     <li>Leave the optional Qwen4 download unchecked if you already have Ollama models or do not want a ~38 GB download. You can run the Qwen4 setup later.</li>
     <li>Finish setup and launch <b>Appello Harness</b>. The desktop shell starts the connected pi and the pi-remote bridge if needed.</li>
     <li>Open the printed bridge URL in a browser if you want the web UI; the desktop app uses the same session.</li>
@@ -65,7 +65,7 @@
   <p>The recommended baseline for the 65,536-token local context is to keep <code>maxTokens</code> at 16,384 in the model settings. That leaves room for input without asking a smaller context window to hold an oversized response budget.</p>
 
   <h2>Keep a local session healthy</h2>
-  <p>Local models are more sensitive to long tool output because their context and memory bandwidth are limited. Appello Harness 1.8 includes two protections that are on by default:</p>
+  <p>Local models are more sensitive to long tool output because their context and memory bandwidth are limited. Appello Harness includes two protections that are on by default:</p>
   <ul>
     <li><b>Context guard</b> caps oversized shell and search results and trims dense tool results already in a session. It also fixes the output-token clamp that can happen after stale high-water usage. Run <code>/context-guard</code> in the chat to see the current limits.</li>
     <li><b>Session memory</b> keeps recent turns verbatim and replaces older completed turns with a compact memory card; the full transcript stays archived. Memory is isolated per chat so separate conversations do not leak into each other.</li>

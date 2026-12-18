@@ -44,7 +44,7 @@
   </ul>
 
   <h2>Option A: install from the Appello installer</h2>
-  <p>When running <code>AppelloHarness-Setup-1.8.exe</code>, tick the optional Qwen4 model, llama.cpp runtime and Local Launchers items. The installer runs the same download and setup logic described below, reports live progress and keeps the files in the standard user folders.</p>
+  <p>When running <code>AppelloHarness-Setup-1.9.exe</code>, tick the optional Qwen4 model, llama.cpp runtime and Local Launchers items. The installer runs the same download and setup logic described below, reports live progress and keeps the files in the standard user folders.</p>
 
   <h2>Option B: run the setup script</h2>
   <p>From a checkout of the repository, or from the <code>examples/qwen4-local</code> folder inside the portable archive:</p>
@@ -80,7 +80,7 @@
   <p>If you see OOM or truncated responses, check the launcher window first; a smaller context or <code>NCMOE=6</code> can help on a 24 GB card if your build fits, otherwise let the adaptive profile choose. You can override paths or settings with environment variables such as <code>LLAMACPP</code>, <code>MODELDIR</code>, <code>CTX</code>, <code>NCMOE</code> and <code>PORT</code>.</p>
 
   <h2>Keep long Qwen4 sessions healthy</h2>
-  <p>Qwen4 can tokenize dense command output at nearly one token per character, so one large tool result can look small to a character-based estimate and still consume most of a 64K window. Appello Harness 1.8 includes:</p>
+  <p>Qwen4 can tokenize dense command output at nearly one token per character, so one large tool result can look small to a character-based estimate and still consume most of a 64K window. Appello Harness includes:</p>
   <ul>
     <li><b>Context guard:</b> caps shell/search output and file reads before saving, trims oversized results already in a session, and recovers the output budget after stale high-water usage.</li>
     <li><b>Session memory:</b> replaces older completed turns with a compact memory card while preserving the full transcript. Memory stays isolated per chat, so separate conversations do not leak into each other.</li>
