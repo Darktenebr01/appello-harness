@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appello Harness 1.9.5 — Agent Teamwork Indicator Restored and a Live Run View</title>
+<meta name="description" content="Appello Harness 1.9.5 restores the Agent teamwork indicator for pi-crew's user-level run storage and adds a read-only Watch live / View log dialog with agent tools, output, team activity and summaries.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.5.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Appello Harness 1.9.5 — Agent Teamwork Indicator Restored and a Live Run View">
+<meta property="og:description" content="The crew indicator is back for pi-crew's current state roots, with a persistent teamwork chip and a live view of active team runs.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.5.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Appello Harness 1.9.5: Agent teamwork indicator restored and a live run view","description":"Release notes for Appello Harness 1.9.5.","datePublished":"2026-12-18","dateModified":"2026-12-18","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.5.html","image":"https://darktenebr01.github.io/appello-harness/ui-overview.png"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../blog/">Blog</a> / Appello Harness 1.9.5</p>
+  <p class="eyebrow">Release · 1.9.5</p>
+  <h1>Appello Harness 1.9.5: Agent teamwork indicator restored and a live run view</h1>
+  <p class="meta">December 18, 2026 · by Darktenebr01</p>
+  <p class="lead">Version 1.9.5 brings back the session-bar Agent teamwork indicator for pi-crew's current state layout, keeps the chip visible between runs, and adds a read-only live view for active team runs.</p>
+
+  <h2>Why the crew indicator disappeared</h2>
+  <p>The model-menu switch was never the problem. Current pi-crew versions store user-level and background runs under <code>~/.pi/agent/extensions/pi-crew/state/runs</code>, while project runs stay in <code>.pi/teams</code> and <code>.crew</code>. The bridge only looked at the project roots, so it found no runs, and the badge hides whenever there are no runs. An active Agent run could therefore be underway while the session bar showed nothing.</p>
+  <p>The bridge now scans the project root and its ancestors, the user-level pi-crew root, and the <code>PI_CREW_HOME</code> and <code>PI_TEAMS_HOME</code> overrides. Active pi-crew runs, including background and direct-agent runs, show up in the crew panel again. <code>crew_list</code> and <code>crew_clear</code> are handled by the hub using the active chat's workspace, so the panel still answers while a worker is busy.</p>
+  <p>The session-bar chip also no longer disappears between runs. While Agent teamwork is on, it shows <b>teamwork on</b> when there is no active run, switches to the active or latest crew run when one exists, and hides when the switch is off. The Agent teamwork control in the model menu is unchanged.</p>
+
+  <h2>Watch live, or read the log</h2>
+  <p>Each run in the crew panel now has a <b>Watch live</b> button while it is active and a <b>View log</b> button once it has finished. Both open a read-only dialog that polls <code>GET /crew/live?runId=...</code> every two seconds. The dialog shows the run goal and team, agent status and model, tool counts, recent tool calls and output, the team activity feed from <code>events.jsonl</code>, and the finished run's summary.</p>
+  <p>The live endpoint is served by the hub rather than the selected worker, so it keeps working while a chat is busy. The dialog is strictly read-only: the team keeps running in the background and the main chat stays usable.</p>
+
+  <h2>Also in this release</h2>
+  <ul>
+    <li>The jobs and teamwork chips in the session bar no longer wrap their labels into narrow columns when both are visible. Narrower panels switch to shorter labels and keep the title readable.</li>
+    <li>The live demo's <b>Clear finished</b> action now actually removes the seeded crew runs, so the empty <b>teamwork on</b> chip and its empty-state panel can be tried in the browser.</li>
+    <li>The bridge maintenance notes now document both pi-crew state roots, the hub-owned crew commands, and the <code>/crew/live</code> endpoint.</li>
+  </ul>
+
+  <h2>Upgrade</h2>
+  <p>Download <code>AppelloHarness-Setup-1.9.5.exe</code> from the <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.5">v1.9.5 release</a> and run it, or accept the in-client update from Settings. Settings, credentials, sessions and the bridge token stay in place. The portable <code>appello-harness.zip</code>, the debug-signed Android client (<code>AppelloHarness-1.9.5.apk</code>) and SHA-256 checksums are on the same release page.</p>
+  <p>The npm package remains at 1.8.0; publishing 1.9.5 is pending. The live browser demo and the guides have been refreshed for 1.9.5. The 1.9.4 release post remains available for the per-model compaction thresholds and the chat-switch fix.</p>
+
+  <div class="note">Appello Harness is an independent open-source project for the pi coding agent. pi is developed by pi.dev and is not affiliated with this project.</div>
+  <p><a class="readmore" href="../blog/">← All posts</a> · <a href="appello-harness-1.9.4.html">Read the 1.9.4 release post</a> · <a href="../guides/">Guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · MIT license</p>
+  </div>
+</footer>
+</body>
+</html>

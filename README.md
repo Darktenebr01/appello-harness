@@ -1,13 +1,13 @@
 # Appello Harness — Pi Remote web UI, scheduled automation tasks, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.9.4-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.9.5-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-15%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.9.4` now, `1.9.x` for small fixes, `1.10` and above for major features.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.9.5` now, `1.9.x` for small fixes, `1.10` and above for major features.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
@@ -20,7 +20,7 @@ on-demand pi console, plus a one-file Windows installer.
 **Website:** [darktenebr01.github.io/appello-harness](https://darktenebr01.github.io/appello-harness/) ·
 **Live demo:** [Try the UI in your browser](https://darktenebr01.github.io/appello-harness/demo.html) ·
 **Guides:** [Setup and long-session guides](https://darktenebr01.github.io/appello-harness/guides/) ·
-**Blog:** [Appello Harness 1.9.4 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.4.html) ·
+**Blog:** [Appello Harness 1.9.5 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.5.html) ·
 **Download:** [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -86,7 +86,8 @@ on-demand pi console, plus a one-file Windows installer.
   context, token, image and reasoning settings. It can open the local configuration files directly.
 - **Agent teamwork, on your terms.** One switch in the model menu loads or unloads `pi-crew` and
   `pi-dev-team`. Off returns the agent to single-model mode; the crew panel shows every explore,
-  execute and verify step.
+  execute and verify step, and **Watch live** opens a read-only view of agent tool activity,
+  progress and team events.
 - **Background jobs that survive reloads.** The Environment card lists jobs from every live chat with
   live status, chat label, age, expandable command/output and Copy/Stop controls. The hub aggregates
   the per-chat worker job tables and forwards stop/clear to the owning worker. Detached commands
@@ -127,7 +128,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.9.4.exe`** from the
+Download **`AppelloHarness-Setup-1.9.5.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. The setup is a native Windows wizard with
 Next/Back pages, the Appello logo, a live progress log with download percentages and optional
@@ -178,7 +179,7 @@ PATH entries and the payload. Your data in `.pi\agent` and your skills stay unle
 
 If you use plain pi, the repository root is also a Pi package: `package.json` exposes the
 `pi-remote`, `local-models`, `auto-continue`, `context-guard`, `session-memory` and `web-tools` extensions plus the `appello-harness` skill and the read-only `researcher` pi-crew agent, and
-includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.4 publish is pending):
+includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.5 publish is pending):
 
 ```powershell
 pi install npm:appello-harness
@@ -325,8 +326,12 @@ The **Agent teamwork** row in the web UI model menu is the on/off switch for `pi
 clients survive the reload (shared registry in `pi-remote.ts`). While a turn is streaming, the
 reload is deferred until the agent is idle.
 
-The crew panel reads finished and active runs from `.pi/teams/state/runs` and `.crew/state/runs`,
-shows each step's model, duration and summary, and lets you clear finished runs.
+The crew panel reads finished and active runs from `.pi/teams/state/runs`, `.crew/state/runs` and
+pi-crew's user-level `~/.pi/agent/extensions/pi-crew/state/runs` (plus
+`PI_CREW_HOME`/`PI_TEAMS_HOME` overrides). It shows each step's model, duration and summary, keeps
+the session-bar indicator visible as **teamwork on** between runs, and lets you clear finished runs.
+**Watch live** / **View log** opens a read-only run dialog with agent progress, recent tools and
+output, team activity and the summary; the `GET /crew/live?runId=...` endpoint is served by the hub.
 
 ## How it works
 

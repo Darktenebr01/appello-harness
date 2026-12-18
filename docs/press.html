@@ -35,20 +35,20 @@
 
   <h2>Current release</h2>
   <ul>
-    <li><b>Version:</b> 1.9.4 (released December 18, 2026)</li>
-    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.4.exe</code></li>
+    <li><b>Version:</b> 1.9.5 (released December 18, 2026)</li>
+    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.5.exe</code></li>
     <li><b>Portable archive:</b> <code>appello-harness.zip</code> with SHA-256 sidecar</li>
-    <li><b>Android client:</b> <code>AppelloHarness-1.9.4.apk</code> (debug-signed, sideload; Android 8.0+)</li>
-    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.4 publish pending); install with <code>pi install npm:appello-harness</code></li>
-    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.4">GitHub v1.9.4</a></li>
+    <li><b>Android client:</b> <code>AppelloHarness-1.9.5.apk</code> (debug-signed, sideload; Android 8.0+)</li>
+    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.5 publish pending); install with <code>pi install npm:appello-harness</code></li>
+    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.5">GitHub v1.9.5</a></li>
   </ul>
 
-  <h2>What changed in 1.9.4</h2>
+  <h2>What changed in 1.9.5</h2>
   <ul>
-    <li><b>Per-model compaction thresholds:</b> the Model menu now has a Compact threshold editor with presets and a custom whole-number range of 15–98. Overrides are stored per provider/model in ~/.pi/agent/pi-auto-compact.json with the global threshold as fallback. Appello ships a patched pi-auto-compact extension with per-model thresholds and a 15% floor, reapplied by the installer, portable restore and CI bootstrap.</li>
-    <li><b>All-chat background jobs:</b> the hub merges jobs from every live chat worker, forwards stop/clear to the owning worker, and shows a chat label on each Environment card row. Clear finished covers every chat; inline job blocks stay scoped to the current chat.</li>
-    <li><b>Chat switching fixed:</b> the hub follows a worker's canonical session file after a pi console promotion or a late session resolution, updates active/console/queued state, and falls back to matching a live worker by session id. This removes the "that background chat is not running yet" error after a stale path.</li>
-    <li><b>Raw extension copy fallback:</b> a pi-remote.ts copy placed directly in ~/.pi/agent/extensions now finds ~/pi-remote/web when the installer placeholder rewrite did not run.</li>
+    <li><b>Agent teamwork indicator restored:</b> pi-crew now stores user-level and background runs under ~/.pi/agent/extensions/pi-crew/state/runs. The bridge scans that root, project roots and PI_CREW_HOME/PI_TEAMS_HOME overrides, so active Agent runs appear in the session-bar crew chip again. The chip stays visible as "teamwork on" between runs and hides when the switch is off.</li>
+    <li><b>Hub-owned crew commands:</b> crew_list and crew_clear are handled by the hub with the active chat's workspace, so the panel still answers while a worker is busy.</li>
+    <li><b>Watch live / View log:</b> each run opens a read-only dialog polling GET /crew/live?runId=... every two seconds. It shows agent status, model, tool count, recent tools and output, team activity from events.jsonl, and the finished run summary.</li>
+    <li><b>Header layout:</b> the jobs and teamwork chips no longer wrap into narrow columns; labels shorten automatically when panels narrow. The live demo's Clear finished clears the seeded runs.</li>
   </ul>
 
   <h2>What changed in 1.9</h2>
@@ -64,7 +64,7 @@
     <li><a href="https://darktenebr01.github.io/appello-harness/">Website</a></li>
     <li><a href="https://darktenebr01.github.io/appello-harness/demo.html">Interactive live demo</a> (sample data, no installation)</li>
     <li><a href="https://darktenebr01.github.io/appello-harness/guides/">Setup guides</a></li>
-    <li><a href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.4.html">Release post</a></li>
+    <li><a href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.5.html">Release post</a></li>
     <li><a href="https://github.com/Darktenebr01/appello-harness">Source on GitHub</a></li>
     <li><a href="https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md">Changelog</a></li>
   </ul>

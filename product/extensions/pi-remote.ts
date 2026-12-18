@@ -2285,6 +2285,10 @@ export default function piRemote(pi: ExtensionAPI) {
     // them instead of forwarding the request to whichever worker is active.
     "job_list", "job_kill", "job_clear",
     "get_compact_thresholds", "set_compact_threshold",
+    // pi-crew state is stored outside the worker's workspace as well; the hub
+    // reads it for the selected chat and can see runs even while a worker is
+    // starting or streaming.
+    "crew_list", "crew_clear",
     "get_automations", "create_automation", "update_automation",
     "delete_automation", "run_automation",
     "get_workspaces", "add_workspace", "remove_workspace",
@@ -2305,6 +2309,14 @@ export default function piRemote(pi: ExtensionAPI) {
       if (typeof header.cwd === "string" && header.cwd) return header.cwd;
     } catch { /* fall through */ }
     return null;
+  }
+  function activeCrewCwd(): string {
+    const file = activeSessionFile();
+    if (file) {
+      const cwd = fileCwd(file);
+      if (cwd) return cwd;
+    }
+    try { return ctxRef?.cwd || process.cwd(); } catch { return process.cwd(); }
   }
   function selectedCwd(): string {
     const active = activeSessionFile();
@@ -3327,7 +3339,7 @@ export default function piRemote(pi: ExtensionAPI) {
       } catch { /* the child may be appending while we read */ }
     }
     const teams: any[] = [];
-    for (const runsRoot of [join(workspace, ".pi", "teams", "state", "runs"), join(workspace, ".crew", "state", "runs")]) {
+    for (const runsRoot of crewRunRoots(workspace)) {
       let names: string[] = [];
       try {
         names = readdirSync(runsRoot, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
@@ -4377,7 +4389,7 @@ export default function piRemote(pi: ExtensionAPI) {
       }
       case "crew_list": {
         // Teamwork panel: pi-crew owns these files, the bridge only reads them.
-        currentCwd()
+        Promise.resolve(activeCrewCwd())
           .then((cwd) => readCrewRuns(cwd))
           .then((runs) => respond("crew_list", { runs }))
           .catch((e: any) => respond("crew_list", { runs: [], error: String(e?.message ?? e) }));
@@ -4388,7 +4400,7 @@ export default function piRemote(pi: ExtensionAPI) {
         // artifacts) so the list does not grow forever. A run that is still
         // active is never touched.
         const runId = rec.runId ? String(rec.runId) : "";
-        currentCwd()
+        Promise.resolve(activeCrewCwd())
           .then((cwd) => clearCrewRuns(cwd, runId))
           .then((res) => respond("crew_clear", res))
           .catch((e: any) => respond("crew_clear", { ok: false, removed: [], skipped: [], error: String(e?.message ?? e) }, false));
@@ -4747,15 +4759,57 @@ export default function piRemote(pi: ExtensionAPI) {
   }
 
   // ---------- pi-crew run state (the teamwork panel) ----------
-  // pi-crew keeps every run under <cwd>/.pi/teams/state/runs/<runId>/:
-  // manifest.json (run meta), tasks.json and agents.json. We only read them
-  // and ship a compact snapshot to the browser - pi-crew owns every write.
+  // pi-crew keeps runs under a project root (project .crew or .pi/teams) and
+  // under its user root, %USERPROFILE%/.pi/agent/extensions/pi-crew. Current
+  // pi-crew versions write Agent / background runs to the user root, so scan
+  // both. Each run has manifest.json (run meta), tasks.json and agents.json.
+  // We only read them and ship a compact snapshot to the browser - pi-crew
+  // owns every write.
+  function crewRoots(cwd: string): string[] {
+    const roots: string[] = [];
+    const seen = new Set<string>();
+    const add = (dir: string): void => {
+      if (!dir) return;
+      const full = resolve(dir);
+      const key = process.platform === "win32" ? full.toLowerCase() : full;
+      if (seen.has(key)) return;
+      seen.add(key);
+      roots.push(full);
+    };
+    const home = resolve(homedir());
+    const temp = resolve(tmpdir());
+    const markers = [
+      ".git", ".pi", ".crew", ".hg", ".svn", ".factory", ".omc",
+      "package.json", "pyproject.toml", "Cargo.toml", "go.mod", "pom.xml",
+      "composer.json", "build.gradle", "build.gradle.kts",
+    ];
+    let projectRoot = resolve(cwd);
+    let cur = projectRoot;
+    while (cur !== home && cur !== temp) {
+      if (markers.some((m) => existsSync(join(cur, m)))) { projectRoot = cur; break; }
+      const parent = dirname(cur);
+      if (parent === cur) break;
+      cur = parent;
+    }
+    for (const base of new Set([resolve(cwd), projectRoot])) {
+      add(join(base, ".pi", "teams"));
+      add(join(base, ".crew"));
+    }
+    // pi-crew's userCrewRoot(): default ~/.pi/agent/extensions/pi-crew, plus
+    // PI_CREW_HOME / legacy PI_TEAMS_HOME overrides.
+    add(join(AGENT_DIR, "extensions", "pi-crew"));
+    for (const h of [process.env.PI_CREW_HOME, process.env.PI_TEAMS_HOME, homedir()]) {
+      if (h) add(join(h, ".pi", "agent", "extensions", "pi-crew"));
+    }
+    return roots;
+  }
+  function crewRunRoots(cwd: string): string[] {
+    return crewRoots(cwd).map((root) => join(root, "state", "runs"));
+  }
+
   async function readCrewRuns(cwd: string): Promise<any[]> {
-    // pi-crew writes sync (tool) runs under .pi/teams and async/background runs
-    // under .crew - scan both so the panel shows either kind.
-    const roots = [join(cwd, ".pi", "teams", "state", "runs"), join(cwd, ".crew", "state", "runs")];
     const dirs: string[] = [];
-    for (const root of roots) {
+    for (const root of crewRunRoots(cwd)) {
       try {
         const ents = await readdirP(root, { withFileTypes: true });
         for (const d of ents) if (d.isDirectory()) dirs.push(join(root, d.name));
@@ -4801,17 +4855,33 @@ export default function piRemote(pi: ExtensionAPI) {
           endedAt: t.finishedAt || t.attempts?.[t.attempts.length - 1]?.endedAt,
           error: t.error || t.attempts?.[t.attempts.length - 1]?.error || "",
         })),
-        agents: agents.map((a: any) => ({
-          taskId: a.taskId,
-          agent: a.agent,
-          role: a.role,
-          status: a.status,
-          startedAt: a.startedAt,
-          completedAt: a.completedAt,
-          model: a.routing?.resolved || a.model || "",
-          toolUses: a.toolUses || 0,
-          error: a.error ? String(a.error).slice(0, 400) : "",
-        })),
+        agents: agents.map((a: any) => {
+          const pr = a.progress && typeof a.progress === "object" ? a.progress : {};
+          return {
+            taskId: a.taskId,
+            agent: a.agent,
+            role: a.role,
+            status: a.status,
+            startedAt: a.startedAt,
+            completedAt: a.completedAt,
+            model: a.routing?.resolved || a.model || "",
+            toolUses: a.toolUses || 0,
+            error: a.error ? String(a.error).slice(0, 400) : "",
+            progress: {
+              toolCount: pr.toolCount ?? a.toolUses ?? 0,
+              activityState: pr.activityState || "",
+              lastActivityAt: pr.lastActivityAt || "",
+              durationMs: pr.durationMs ?? null,
+              tokens: pr.tokens ?? null,
+              recentTools: Array.isArray(pr.recentTools) ? pr.recentTools.slice(-6).map((r: any) => ({
+                tool: String(r?.tool || r?.name || "tool"),
+                args: String(r?.args || "").slice(0, 300),
+                endedAt: r?.endedAt || null,
+              })) : [],
+              recentOutput: Array.isArray(pr.recentOutput) ? pr.recentOutput.slice(-4).map((line: any) => String(line).slice(0, 500)) : [],
+            },
+          };
+        }),
       });
     }
     runs.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -4822,15 +4892,76 @@ export default function piRemote(pi: ExtensionAPI) {
   // Delete finished crew runs the way the panel lists them. `onlyRunId` limits
   // it to one run (the per-row clear); empty clears every finished run.
   const CREW_ACTIVE = new Set(["queued", "planning", "running"]);
+
+  /** Read one pi-crew run for the read-only Watch live dialog. */
+  async function readCrewLive(cwd: string, runId: string): Promise<any> {
+    if (!/^[A-Za-z0-9._-]{1,160}$/.test(runId)) throw new Error("Invalid run id");
+    const runs = await readCrewRuns(cwd);
+    const run = runs.find((r) => String(r.runId) === runId);
+    if (!run) throw new Error("Team run not found");
+    let runDir = "";
+    for (const root of crewRunRoots(cwd)) {
+      const dir = join(root, runId);
+      if (existsSync(join(dir, "manifest.json"))) { runDir = dir; break; }
+    }
+    const events: any[] = [];
+    if (runDir) {
+      let raw = "";
+      try { raw = await readFileP(join(runDir, "events.jsonl"), "utf-8"); } catch { /* early or cleaned run */ }
+      for (const line of raw.split("\n").slice(-500)) {
+        if (!line.trim()) continue;
+        let e: any;
+        try { e = JSON.parse(line); } catch { continue; }
+        const data = e.data && typeof e.data === "object" ? e.data : {};
+        let message = e.message || "";
+        if (!message) {
+          if (e.type === "task.started") message = "Task " + (data.agent || data.role || e.taskId || "") + " started";
+          else if (e.type === "task.progress") {
+            const bits: string[] = [];
+            if (data.currentTool) bits.push("tool " + data.currentTool);
+            if (data.toolCount != null) bits.push(data.toolCount + " tools");
+            if (data.tokens != null) bits.push(data.tokens + " tokens");
+            message = bits.join(" \u00b7 ") || String(data.eventType || "");
+          } else if (e.type === "task.completed") message = "Task completed";
+          else if (e.type === "task.failed") message = "Task failed" + (data.error ? ": " + String(data.error).slice(0, 200) : "");
+          else if (e.type === "worker.spawned") message = "Worker spawned";
+          else if (e.type === "run.running") message = data.team ? "Running " + data.team : "Running team workflow";
+          else message = String(e.type || "event");
+        }
+        events.push({
+          at: e.time || e.timestamp || null,
+          type: String(e.type || "event"),
+          taskId: String(e.taskId || ""),
+          message: String(message).replace(/\s+/g, " ").trim().slice(0, 400),
+        });
+      }
+    }
+    const activityTimes = (run.agents || [])
+      .map((a: any) => a.progress?.lastActivityAt)
+      .filter(Boolean)
+      .sort();
+    const lastActivityAt = activityTimes[activityTimes.length - 1]
+      || (events.length ? events[events.length - 1].at : null);
+    const active = CREW_ACTIVE.has(String(run.status || ""));
+    const created = Date.parse(String(run.createdAt || ""));
+    const updated = Date.parse(String(run.updatedAt || ""));
+    const end = active || !Number.isFinite(updated) ? Date.now() : updated;
+    return {
+      ok: true,
+      ...run,
+      active,
+      elapsedMs: Number.isFinite(created) ? Math.max(0, end - created) : null,
+      lastActivityAt,
+      events: events.slice(-80),
+      serverNow: Date.now(),
+    };
+  }
+
   async function clearCrewRuns(cwd: string, onlyRunId = ""): Promise<{ ok: boolean; removed: string[]; skipped: string[] }> {
-    const roots = [join(cwd, ".pi", "teams", "state", "runs"), join(cwd, ".crew", "state", "runs")];
     const removed: string[] = [];
     const skipped: string[] = [];
-    const inside = (target: string) => {
-      const rel = relative(resolve(cwd), resolve(target));
-      return !!rel && !rel.startsWith("..") && !isAbsolute(rel);
-    };
-    for (const root of roots) {
+    for (const crewRoot of crewRoots(cwd)) {
+      const root = join(crewRoot, "state", "runs");
       let ents: any[];
       try { ents = await readdirP(root, { withFileTypes: true }); } catch { continue; }
       for (const d of ents) {
@@ -4846,9 +4977,14 @@ export default function piRemote(pi: ExtensionAPI) {
         }
         try {
           await rmP(dir, { recursive: true, force: true });
-          // Artifacts sit beside the state folder (…/teams/artifacts/<runId>).
+          // Artifacts sit beside the state folder (…/pi-crew/artifacts/<runId>).
+          // Only remove a path proven to be inside this crew root's artifacts
+          // directory; the manifest is pi-crew data, not a trusted path input.
           const art = manifest?.artifactsRoot ? String(manifest.artifactsRoot) : "";
-          if (art && inside(art)) await rmP(art, { recursive: true, force: true }).catch(() => {});
+          const artRel = art ? relative(resolve(crewRoot), resolve(art)) : "";
+          const artOk = !!artRel && !artRel.startsWith("..") && !isAbsolute(artRel)
+            && (artRel === "artifacts" || artRel.startsWith("artifacts" + sep));
+          if (artOk) await rmP(art, { recursive: true, force: true }).catch(() => {});
           removed.push(runId);
         } catch {
           skipped.push(runId);
@@ -5274,11 +5410,30 @@ export default function piRemote(pi: ExtensionAPI) {
       return;
     }
 
+    if (url.pathname === "/crew/live") {
+      const runId = String(url.searchParams.get("runId") || "");
+      if (!/^[A-Za-z0-9._-]{1,160}$/.test(runId)) {
+        res.writeHead(400, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ ok: false, error: "Invalid run id" }));
+        return;
+      }
+      try {
+        const snapshot = await readCrewLive(activeCrewCwd(), runId);
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify(snapshot));
+      } catch (e: any) {
+        const notFound = /not found/i.test(String(e?.message ?? e));
+        res.writeHead(notFound ? 404 : 500, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ ok: false, error: String(e?.message ?? e) }));
+      }
+      return;
+    }
+
     if (url.pathname === "/version") {
       let v = String(startedAt);
       try { v += "-" + statSync(join(WEB_DIR, "index.html")).mtimeMs; } catch { /* ignore */ }
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      res.end(JSON.stringify({ version: v, features: ["terminal", "host-terminal", "native-browser"] }));
+      res.end(JSON.stringify({ version: v, features: ["terminal", "host-terminal", "native-browser", "crew-live"] }));
       return;
     }
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.5
+
+**The Agent teamwork indicator is back, with a live window into team runs.**
+
+- **Crew runs found again across pi-crew's state roots:** pi-crew now writes user-level and background runs under `~/.pi/agent/extensions/pi-crew/state/runs`, while project runs stay under `.pi/teams`/`.crew`. The bridge now scans the project root and its ancestors, the user-level pi-crew root, and `PI_CREW_HOME` / `PI_TEAMS_HOME` overrides. Active Agent runs that had vanished from the crew badge are detected again.
+- **Indicator stays visible when Agent teamwork is on:** between runs the session-bar chip stays visible as **teamwork on** instead of disappearing; it switches to the active or latest crew run when one exists and hides when the switch is off. Clicking the idle chip opens the crew panel's empty state.
+- **Hub-owned crew commands:** `crew_list` and `crew_clear` are handled by the hub using the active session's workspace, so they keep working even when the selected worker is busy. No stale worker has to answer the panel.
+- **Watch live / View log for team runs:** each crew entry has a read-only **Watch live** (active) or **View log** (finished) button. The dialog polls `GET /crew/live?runId=...` every two seconds and shows the goal, team agents with status/model/tool count/recent tools and output, team activity from `events.jsonl`, and the finished run summary. Agents keep running in the background.
+- **Session-bar layout fixed:** the jobs and teamwork chips no longer wrap their labels into narrow columns when both are visible; the header switches to shorter labels when the chat panel narrows. The live demo's Clear finished now removes the seeded runs and the empty-teamwork chip stays visible.
+
 ## 1.9.4
 
 **Per-model compaction thresholds, background jobs from every chat, and reliable chat switching.**

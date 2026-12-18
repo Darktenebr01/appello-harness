@@ -194,13 +194,21 @@ The web UI's model menu has Agent teamwork On/Off. State is read from `settings.
 
 ## Crew panel (pi-crew runs)
 
-- Bridge reads `<cwd>/.pi/teams/state/runs` (sync runs) and `<cwd>/.crew/state/runs` (async
-  runs), plus `artifacts/<runId>/summary.md`; `crew_list` returns at most 12 newest
-  snapshots. Active statuses are `queued`, `planning`, `running`.
+- pi-crew writes project runs under `<cwd>/.pi/teams/state/runs` or `<cwd>/.crew/state/runs`
+  and user-level/background runs under `~/.pi/agent/extensions/pi-crew/state/runs`
+  (`userCrewRoot`; `PI_CREW_HOME` / `PI_TEAMS_HOME` can override the home). The bridge scans
+  both the project root (including ancestors) and the user root, plus
+  `artifacts/<runId>/summary.md`; `crew_list` returns at most 12 newest snapshots. Active
+  statuses are `queued`, `planning`, `running`. `crew_list` / `crew_clear` are parent-only
+  commands handled by the hub using the active session cwd.
 - `crew_clear` (optional `runId`) deletes finished run folders and their artifacts — active
-  runs are skipped, artifacts only deleted inside the cwd.
-- Panel: badge hides when no runs; per-run `×` and "Clear finished" remove them locally at
-  once and on disk.
+  runs are skipped, artifacts only deleted inside the owning crew root. The hub also skips
+  active runs when the UI clears.
+- Panel: with Agent teamwork on, the badge shows the active/latest run and otherwise stays
+  visible as "teamwork on"; it hides when the switch is off. Per-run `×` and "Clear finished"
+  remove runs locally at once and on disk. The per-run **Watch live** / **View log** button opens
+  `/crew/live?runId=...` in a read-only dialog with agent progress, recent tools/output, and
+  team activity. The live endpoint is handled by the hub so it works while a worker is busy.
 
 ## Local models (`product/extensions/local-models.ts`)
 

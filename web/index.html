@@ -322,20 +322,36 @@
   #delsessbtn:hover { background: var(--s4); color: var(--t6); filter: none; }
   #delsessbtn svg { width: 15px; height: 15px; color: var(--t2); flex: none; }
   #jobsbtn {
-    display: inline-flex; align-items: center; gap: 9px; min-width: 0;
+    display: inline-flex; align-items: center; gap: 9px; min-width: 0; flex: none; white-space: nowrap;
     background: none; border: 0; border-radius: 8px; padding: 5px 8px;
     color: var(--t3); font-size: 14px; cursor: pointer;
   }
   #jobsbtn:hover { background: var(--s3); filter: none; }
   #jobsbtn[hidden] { display: none; }
   #jobsbtn .chev { font-size: 11px; color: var(--t2); }
+  #crewbtn {
+    display: inline-flex; align-items: center; gap: 9px; min-width: 0; flex: none; white-space: nowrap;
+    background: none; border: 0; border-radius: 8px; padding: 5px 8px;
+    color: var(--t3); font-size: 14px; cursor: pointer;
+  }
+  #crewbtn:hover { background: var(--s3); filter: none; }
+  #crewbtn[hidden] { display: none; }
+  #crewbtn.bad { color: var(--red-soft); }
+  #crewbtn .chev { font-size: 11px; color: var(--t2); }
+  #crewbtn .spin { width: 11px; height: 11px; }
   #jobsfull {}  #jobsshort { display: none; }
-  @container (max-width: 470px) {
+  #crewshort { display: none; }
+  @container (max-width: 900px) {
     #jobsfull { display: none; }
     #jobsshort { display: inline; }
     #delsessbtn .dlabel { display: none; }
+    #renamebtn .rlabel { display: none; }
     #crewfull { display: none; }
     #crewshort { display: inline; }
+  }
+  @container (max-width: 470px) {
+    /* The two session chips shrink and wrap instead of clipping on phones. */
+    #jobsbtn, #crewbtn { flex: 0 1 auto; white-space: normal; }
     #emptyhero h2 { font-size: 21px; }
     #emptyhero .hmark { width: 26px; height: 26px; }
     #emptyhero .hrow { gap: 9px; }
@@ -1498,17 +1514,6 @@
   .envpanel .env-new:hover, .envpanel .env-clear:hover { color: var(--t6); filter: none; }
   .envpanel .env-new:active, .envpanel .env-clear:active { transform: none; }
   /* ---------- teamwork popover (pi-crew runs) ---------- */
-  #crewbtn {
-    display: inline-flex; align-items: center; gap: 9px; min-width: 0;
-    background: none; border: 0; border-radius: 8px; padding: 5px 8px;
-    color: var(--t3); font-size: 14px; cursor: pointer;
-  }
-  #crewbtn:hover { background: var(--s3); filter: none; }
-  #crewbtn[hidden] { display: none; }
-  #crewbtn.bad { color: var(--red-soft); }
-  #crewbtn .chev { font-size: 11px; color: var(--t2); }
-  #crewbtn .spin { width: 11px; height: 11px; }
-  #crewfull {}  #crewshort { display: none; }
   #crewpop {
     position: absolute; z-index: 56; max-height: 66vh; overflow-y: auto;
     background: var(--s3); border: 1px solid var(--s5); border-radius: 12px;
@@ -1558,6 +1563,12 @@
     padding: 0 2px; cursor: pointer; flex: none;
   }
   #crewpop .crx:hover { color: var(--red-pale); filter: none; }
+  #crewpop .crlive {
+    border: 1px solid var(--s5); background: var(--s2); color: var(--t2);
+    font-size: 10.5px; line-height: 1.2; padding: 2px 6px; border-radius: 999px;
+    cursor: pointer; flex: none;
+  }
+  #crewpop .crlive:hover { color: var(--t6); border-color: var(--s7); filter: none; }
   .termcheck { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-size: 13px; color: var(--t3); cursor: pointer; }
   .termcheck input { width: auto !important; margin: 0; }
   #cmdmenu {
@@ -1664,6 +1675,11 @@
   .live-badge.running { color: var(--accent-soft); border-color: var(--accent-border); background: var(--accent-bg); }
   .live-section-title { font-size: 10px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin-top: 2px; }
   .live-teams { display: flex; flex-direction: column; gap: 6px; max-height: 21vh; overflow-y: auto; }
+  .live-summary {
+    flex: 0 1 auto; max-height: 26vh; overflow-y: auto; border: 1px solid var(--s5);
+    border-radius: 8px; background: var(--panel); padding: 8px;
+    font-size: 11px; line-height: 1.45; color: var(--t3); white-space: pre-wrap;
+  }
   .live-team { border: 1px solid var(--s5); border-radius: 8px; padding: 6px 8px; background: var(--panel); font-size: 11px; }
   .live-team-head { display: flex; justify-content: space-between; gap: 8px; color: var(--t4); }
   .live-task { margin-top: 3px; color: var(--t2); }
@@ -1768,7 +1784,7 @@
   <div id="sessionbar">
     <span id="sessTitle" title="Current session">New Session</span>
     <span id="planChip" hidden>Plan mode</span>
-    <button class="sbchip" id="renamebtn" type="button" title="Rename this conversation"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.4l2.4 2.4-7.5 7.5-2.9.5.5-2.9z"/></svg>Rename</button>
+    <button class="sbchip" id="renamebtn" type="button" title="Rename this conversation"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.4l2.4 2.4-7.5 7.5-2.9.5.5-2.9z"/></svg><span class="rlabel">Rename</span></button>
     <button id="delsessbtn" type="button" title="Delete this session"><span class="dlabel">Delete session</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.6h10M6.4 4.6V3.2h3.2v1.4M4.4 4.6l.6 8.2h6l.6-8.2M6.7 6.9v3.9M9.3 6.9v3.9"/></svg></button>
     <button id="jobsbtn" type="button" hidden><span class="spin"></span><span id="jobsfull"></span><span id="jobsshort"></span><span class="chev">&#8964;</span></button>
     <button id="crewbtn" type="button" hidden><span class="spin"></span><span id="crewfull"></span><span id="crewshort"></span><span class="chev">&#8964;</span></button>
@@ -2669,7 +2685,7 @@ function handleEvent(ev) {
     case "compaction_end": setStreaming(streaming); break;
     case "extension_ui_request": handleUiRequest(ev); break;
     case "pi_exit": setStreaming(false); statusEl.textContent = " \u2014 pi exited"; break;
-    case "teamwork": teamworkOn = !!ev.enabled; break;
+    case "teamwork": teamworkOn = !!ev.enabled; refreshCrewBadge(); break;
     case "teamwork_error": toast("Agent teamwork: " + (ev.message || "failed")); break;
     case "compact_thresholds": {
       applyCompactThresholdState(ev);
@@ -3561,6 +3577,11 @@ function refreshCrewBadge() {
     paint("crew " + (ok ? "\u2713" : last.status === "failed" ? "\u2717" : "\u00b7") + " " + c.done + "/" + c.total + " \u00b7 " + name,
           "crew " + c.done + "/" + c.total, false);
     btn.classList.toggle("bad", !ok);
+  } else if (teamworkOn) {
+    // Keep an Agent teamwork indicator visible between runs so the switch is
+    // discoverable and the UI never looks like the feature disappeared.
+    paint("teamwork on", "teamwork", false);
+    btn.classList.remove("bad");
   } else {
     btn.hidden = true;
     if (crew.open) setCrewPop(false);
@@ -3590,7 +3611,7 @@ function renderCrewPop() {
   if (!runs.length) {
     const empty = document.createElement("div");
     empty.className = "jpempty";
-    empty.textContent = "No team runs yet. Ask the agent to delegate a task to a team.";
+    empty.textContent = "Agent teamwork is on. No team runs yet. Ask the agent to delegate a task to a team.";
     pop.appendChild(empty);
     pop.scrollTop = 0;
     return;
@@ -3623,6 +3644,19 @@ function renderCrewPop() {
       '<span class="crteam">' + esc(run.team || run.workflow || "team") + "</span>" +
       '<span class="crstatus">' + esc(run.status || "") + " \u00b7 " + c.done + "/" + c.total + "</span>" +
       '<span class="crtime">' + esc(crewAgo(run.createdAt)) + "</span>";
+    if (!window.__APPELLO_DEMO__) {
+      const live = document.createElement("button");
+      live.type = "button";
+      live.className = "crlive";
+      live.textContent = crewIsActive(run) ? "Watch live" : "View log";
+      live.title = crewIsActive(run) ? "Watch this team run live" : "Open the team run log";
+      live.onclick = (e) => {
+        e.stopPropagation();
+        setCrewPop(false);
+        openCrewLive(run);
+      };
+      head.appendChild(live);
+    }
     if (!crewIsActive(run)) {
       const x = document.createElement("button");
       x.type = "button";
@@ -3679,8 +3713,102 @@ function renderCrewPop() {
   pop.scrollTop = keepScroll;
 }
 
+function openCrewLive(run) {
+  if (!run || !run.runId) return;
+  if (window.__autosLiveStop) { try { window.__autosLiveStop(); } catch { /* ignore */ } window.__autosLiveStop = null; }
+  if (window.__crewLiveStop) { try { window.__crewLiveStop(); } catch { /* ignore */ } window.__crewLiveStop = null; }
+  openDialog((card) => {
+    card.classList.add("livedlg");
+    const title = document.createElement("h3");
+    title.textContent = (crewIsActive(run) ? "Live run: " : "Run log: ") + (run.team || run.workflow || "Agent teamwork");
+    card.appendChild(title);
+    const body = document.createElement("div");
+    body.className = "live-body";
+    card.appendChild(body);
+    let stopped = false;
+    let timer = 0;
+    const stop = () => { stopped = true; if (timer) { clearInterval(timer); timer = 0; } };
+    window.__crewLiveStop = stop;
+    const fmtTime = (v) => { if (!v) return ""; const d = new Date(v); return isNaN(d.getTime()) ? String(v) : d.toLocaleTimeString(); };
+    const fmtDur = (ms) => { const s = Math.max(0, Math.floor(Number(ms || 0) / 1000)); return Math.floor(s / 60) + "m " + (s % 60) + "s"; };
+    const render = async () => {
+      if (stopped || !body.isConnected || !$("dialog").classList.contains("on")) { stop(); return; }
+      let d;
+      try {
+        const r = await fetch("/crew/live?runId=" + encodeURIComponent(run.runId), { cache: "no-store" });
+        if (r.status === 404) {
+          if (!stopped) body.innerHTML = '<div class="live-empty">This team run is no longer available.</div>';
+          stop();
+          return;
+        }
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        d = await r.json();
+      } catch (e) {
+        if (!stopped) body.innerHTML = '<div class="live-empty">Could not read team progress: ' + esc(String(e && e.message || e)) + "</div>";
+        return;
+      }
+      if (stopped || !body.isConnected) return;
+      const bits = [];
+      bits.push('<span class="live-badge ' + (d.active ? "running" : "") + '">' + esc(d.active ? "Running" : (d.status || "Stopped")) + "</span>");
+      if (d.elapsedMs != null) bits.push("<span>Elapsed " + esc(fmtDur(d.elapsedMs)) + "</span>");
+      if (d.lastActivityAt) bits.push("<span>Last activity " + esc(fmtTime(d.lastActivityAt)) + "</span>");
+      let html = '<div class="live-statusline">' + bits.join("") + "</div>";
+      const heading = [d.team || "", d.workflow || ""].filter(Boolean).join(" \u00b7 ");
+      if (heading) html += '<div class="live-note">' + esc(heading) + "</div>";
+      if (d.goal) html += '<div class="live-note">' + esc(String(d.goal).slice(0, 600)) + "</div>";
+
+      const agents = Array.isArray(d.agents) ? d.agents : [];
+      if (agents.length) {
+        html += '<div class="live-section-title">Team agents</div><div class="live-teams">';
+        for (const a of agents) {
+          const pr = a.progress || {};
+          const task = (d.tasks || []).find((t) => t.id === a.taskId) || {};
+          const head = [a.agent || a.role || "agent", a.status || "", a.model || ""].filter(Boolean).join(" \u00b7 ");
+          html += '<div class="live-team"><div class="live-team-head"><b>' + esc(head) + "</b><span>" + esc(fmtDur(pr.durationMs || 0)) + "</span></div>";
+          if (task.title) html += '<div class="live-task">' + esc(String(task.title).slice(0, 220)) + "</div>";
+          const meta = [];
+          if (pr.toolCount != null) meta.push(pr.toolCount + " tools");
+          if (pr.tokens != null) meta.push(pr.tokens + " tokens");
+          if (pr.activityState) meta.push(pr.activityState);
+          if (meta.length) html += '<div class="live-task">' + esc(meta.join(" \u00b7 ")) + "</div>";
+          for (const rt of (pr.recentTools || []).slice(-4)) {
+            html += '<div class="live-recent">' + esc((rt.tool || "tool") + (rt.args ? ": " + rt.args : "")) + "</div>";
+          }
+          for (const line of (pr.recentOutput || []).slice(-3)) {
+            if (line) html += '<div class="live-recent">' + esc(String(line).slice(0, 320)) + "</div>";
+          }
+          if (a.error) html += '<div class="live-recent">' + esc(String(a.error).slice(0, 320)) + "</div>";
+          html += "</div>";
+        }
+        html += "</div>";
+      }
+
+      if (d.summary) {
+        html += '<div class="live-section-title">Summary</div><div class="live-summary">' + esc(String(d.summary).slice(0, 8000)) + "</div>";
+      }
+      html += '<div class="live-section-title">Team activity</div><div class="live-feed">';
+      const events = Array.isArray(d.events) ? d.events.slice(-60) : [];
+      if (!events.length) html += '<div class="live-empty">' + (d.active ? "Waiting for team activity\u2026" : "No activity recorded.") + "</div>";
+      for (const ev of events) {
+        const label = String(ev.type || "event") + (ev.taskId ? " \u00b7 " + ev.taskId : "");
+        html += '<div class="live-item event"><div class="live-head"><span class="live-kind">' + esc(label) + "</span><span>" + esc(fmtTime(ev.at)) + '</span></div><div class="live-text">' + esc(String(ev.message || "")) + "</div></div>";
+      }
+      html += "</div>";
+      html += '<div class="live-note">Read-only live view. Team agents keep running in the background; the main chat stays usable.</div>';
+      body.innerHTML = html;
+      const feed = body.querySelector(".live-feed");
+      if (feed) feed.scrollTop = feed.scrollHeight;
+      if (!d.active) stop();
+    };
+    body.innerHTML = '<div class="live-empty">Loading team live view\u2026</div>';
+    setTimeout(() => { if (!stopped) render(); }, 0);
+    timer = setInterval(render, 2000);
+  });
+}
+
 function setCrewPop(open) {
-  crew.open = !!open && (crew.runs || []).length > 0;
+  const hasRuns = (crew.runs || []).length > 0;
+  crew.open = !!open && (hasRuns || teamworkOn);
   const pop = $("crewpop");
   if (!pop) return;
   pop.hidden = !crew.open;
@@ -3705,7 +3833,7 @@ setInterval(refreshCrew, 3000);
 
 $("crewbtn").onclick = (e) => {
   e.stopPropagation();
-  if (!crew.open && (crew.runs || []).length === 0) { refreshCrew(); return; }
+  if (!crew.open && (crew.runs || []).length === 0) refreshCrew();
   setCrewPop(!crew.open);
 };
 document.addEventListener("mousedown", (e) => {
@@ -3937,7 +4065,7 @@ function openDialog(build) {
   stopLauncherDialog();
   const card = $("dialogCard");
   card.innerHTML = "";
-  card.classList.remove("wide", "skillsdlg", "launchdlg", "permdlg");
+  card.classList.remove("wide", "skillsdlg", "launchdlg", "permdlg", "livedlg");
   build(card);
   showDialog();
 }
@@ -6506,6 +6634,7 @@ function renderAutomations() {
 }
 function openAutomationLive(task) {
   if (!task) return;
+  if (window.__crewLiveStop) { try { window.__crewLiveStop(); } catch { /* ignore */ } window.__crewLiveStop = null; }
   if (window.__autosLiveStop) { try { window.__autosLiveStop(); } catch { /* ignore */ } window.__autosLiveStop = null; }
   openDialog((card) => {
     card.classList.add("livedlg");
@@ -9670,7 +9799,7 @@ function updateMeta(data) {
   const modelName = data.model?.name || "";
   if (data.model) curModel = data.model;
   if (data.thinkingLevel) curThink = String(data.thinkingLevel);
-  if (typeof data.teamwork === "boolean") teamworkOn = data.teamwork;
+  if (typeof data.teamwork === "boolean") { teamworkOn = data.teamwork; refreshCrewBadge(); }
   if (modelName) bits.push(modelName);
   if (data.thinkingLevel) bits.push("thinking: " + data.thinkingLevel);
   if (data.sessionFile) {
