@@ -344,7 +344,7 @@ def collect_terminal(c: Collector) -> None:
 
 
 REMOTE_FILES = ("README.md", "CHANGELOG.md", "run.bat", "server.mjs", ".gitignore")
-REMOTE_DIRS = ("web", "portable", "installer", "examples")
+REMOTE_DIRS = ("web", "portable", "installer", "examples", "patches")
 ANDROID_FILES = ("AndroidManifest.xml", "build.ps1", "setup-sdk.ps1")
 
 

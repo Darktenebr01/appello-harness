@@ -136,6 +136,19 @@ def run_npm_install(agent_dir: Path, dry_run: bool) -> None:
         print("npm ci failed - run it yourself after fixing the network/registry")
 
 
+def apply_auto_compact_patch(package: Path, agent_dir: Path, dry_run: bool) -> None:
+    """Reapply Appello's per-model threshold patch after npm may have replaced it."""
+    src = package / "remote" / "patches" / "pi-auto-compact" / "auto-compact.ts"
+    dst = agent_dir / "npm" / "node_modules" / "pi-auto-compact" / "extensions" / "auto-compact.ts"
+    if not src.exists() or not dst.parent.exists():
+        return
+    if dry_run:
+        print("would patch:", dst)
+        return
+    shutil.copyfile(_win_long_path(src), _win_long_path(dst))
+    print("patched pi-auto-compact for per-model thresholds")
+
+
 def parse_args():
     ap = argparse.ArgumentParser(description="Restore the portable appello-harness zip.")
     ap.add_argument("--source", default=str(Path(__file__).resolve().parent), help="unzipped archive folder")
@@ -183,6 +196,7 @@ def main() -> int:
             auth.write_text("{}\n", encoding="utf-8")
     if args.npm_install or not (agent_dir / "npm" / "node_modules").exists():
         run_npm_install(agent_dir, args.dry_run)
+    apply_auto_compact_patch(package, agent_dir, args.dry_run)
 
     if not args.dry_run:
         print()

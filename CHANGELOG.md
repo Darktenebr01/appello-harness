@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.4
+
+**Per-model compaction thresholds, background jobs from every chat, and reliable chat switching.**
+
+- **Per-model auto-compaction thresholds:** The model menu now has a **Compact threshold** row with presets and a custom whole-number range of 15–98. Overrides are stored per `provider/model` in `~/.pi/agent/pi-auto-compact.json` (`modelThresholds`) with the normal global threshold as the fallback, so a 1M-context model can compact at 15% while a 64K local model keeps its default. A `15%` floor is allowed for large windows. The bridge exposes `get_compact_thresholds` and `set_compact_threshold`, broadcasts changes, and applies the current model's threshold from the next prompt. The shipped `pi-auto-compact` package is patched for per-model thresholds and a 15% floor; the installer, portable restore, and CI bootstrap reapply that patch after npm installs the pinned package.
+- **Background jobs from every chat:** Each live chat runs in its own worker process, so job tables are per process. The hub now merges its own jobs with every live worker's jobs for `job_list` and `get_launchers`, forwards `job_kill`, `job_clear`, and `launcher_stop` to the owning workers, and supports clearing finished history across all chats. The Environment card and session-bar job chip show jobs from every chat with a chat label; inline job blocks stay scoped to the current chat. `job_list` responses carry a request nonce so replayed SSE responses cannot overwrite the client job table.
+- **Fixed "that background chat is not running yet" after using the pi console:** Promoting an empty chat to the pi console can make pi resolve the same session id to a new timestamped JSONL file. The hub now adopts the worker's canonical file everywhere (active session, console state, worker map, busy state, queued commands), follows the worker's own events when the file changes, and rechecks `/debug` after spawning. Command dispatch also falls back to matching a live worker by session id, so a stale path self-heals instead of failing.
+- **Raw extension copy fix:** When `pi-remote.ts` is placed directly in `~/.pi/agent/extensions` without the installer's placeholder rewrite, it now finds the web UI in the standard `~/pi-remote/web` folder instead of resolving the `{{REMOTE_FWD}}/web` placeholder against the session workspace.
+- **Docs, demo and site refreshed:** The live demo and release pages cover the new threshold editor, the all-chat job card, and the chat-switch fix. The release workflow now also checks that the patched `pi-auto-compact` extension ships.
+
 ## 1.9.3
 
 **In-client updates without blocking, and a correctly versioned desktop shell.**

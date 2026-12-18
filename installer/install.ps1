@@ -254,6 +254,18 @@ if ($NpmInstall -or (-not (Test-Path (Join-Path $npmDir "node_modules")))) {
   }
 }
 
+# pi-auto-compact 1.4.0 supports only one global threshold. Appello ships a
+# patched copy that adds per-model thresholds (the Model menu's Compact
+# threshold row) and allows a 15% floor for large-context models. The npm
+# package stays pinned to 1.4.0, so reapply the patch after every install or
+# npm ci instead of relying on whatever node_modules currently contains.
+$autoCompactPatch = Join-Path $RemoteDir "patches\pi-auto-compact\auto-compact.ts"
+$autoCompactDest = Join-Path $AgentDir "npm\node_modules\pi-auto-compact\extensions\auto-compact.ts"
+if ((Test-Path -LiteralPath $autoCompactPatch) -and (Test-Path -LiteralPath (Split-Path $autoCompactDest -Parent))) {
+  Copy-Item -LiteralPath $autoCompactPatch -Destination $autoCompactDest -Force
+  Say "  pi-auto-compact patched for per-model thresholds"
+}
+
 # ---- 5. user PATH ---------------------------------------------------------------
 if (-not $SkipSystemChanges) {
 $binDir = Join-Path $AgentDir "bin"

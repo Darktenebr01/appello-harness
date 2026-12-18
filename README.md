@@ -1,13 +1,13 @@
 # Appello Harness — Pi Remote web UI, scheduled automation tasks, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.9.3-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.9.4-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-15%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.9.3` now, `1.9.x` for small fixes, `2.0` and above for major changes.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.9.4` now, `1.9.x` for small fixes, `1.10` and above for major features.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
@@ -20,7 +20,7 @@ on-demand pi console, plus a one-file Windows installer.
 **Website:** [darktenebr01.github.io/appello-harness](https://darktenebr01.github.io/appello-harness/) ·
 **Live demo:** [Try the UI in your browser](https://darktenebr01.github.io/appello-harness/demo.html) ·
 **Guides:** [Setup and long-session guides](https://darktenebr01.github.io/appello-harness/guides/) ·
-**Blog:** [Appello Harness 1.9.3 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.3.html) ·
+**Blog:** [Appello Harness 1.9.4 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.4.html) ·
 **Download:** [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -87,13 +87,19 @@ on-demand pi console, plus a one-file Windows installer.
 - **Agent teamwork, on your terms.** One switch in the model menu loads or unloads `pi-crew` and
   `pi-dev-team`. Off returns the agent to single-model mode; the crew panel shows every explore,
   execute and verify step.
-- **Background jobs that survive reloads.** The Environment card lists jobs with live status, age,
-  expandable command/output and Copy/Stop controls. Detached commands stream over SSE and stay alive
-  when the extension runtime reloads; the agent can start tracked jobs with the `background_job` tool
-  or the UI can start one with New background command.
+- **Background jobs that survive reloads.** The Environment card lists jobs from every live chat with
+  live status, chat label, age, expandable command/output and Copy/Stop controls. The hub aggregates
+  the per-chat worker job tables and forwards stop/clear to the owning worker. Detached commands
+  stream over SSE and stay alive when the extension runtime reloads; the agent can start tracked jobs
+  with the `background_job` tool or the UI can start one with New background command.
 - **Goals that keep going.** Set an ongoing goal and the bridge keeps queueing follow-up turns until
   the agent marks it achieved, pauses with a blocker, or reaches the turn cap.
   Goals are stored per chat, so one chat's continuation loop cannot leak into another chat.
+- **Per-model auto-compaction thresholds.** The model menu has a **Compact threshold** row with
+  presets and a custom 15–98 range. Overrides are saved per `provider/model` in
+  `~/.pi/agent/pi-auto-compact.json` with the global threshold as fallback, broadcast to the UI, and
+  applied from the next prompt. Appello ships the patched `pi-auto-compact` extension that adds the
+  per-model support and the 15% floor; the installer, portable restore and release bootstrap reapply it.
 - **Auto-continue after compaction.** When automatic context compaction (including pi-crew's
   compaction guard) interrupts unfinished work, the task resumes where it stopped.
 - **One-file Windows installer** with a sanitized portable payload, SHA-256 manifest verification,
@@ -121,7 +127,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.9.3.exe`** from the
+Download **`AppelloHarness-Setup-1.9.4.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. The setup is a native Windows wizard with
 Next/Back pages, the Appello logo, a live progress log with download percentages and optional
@@ -172,7 +178,7 @@ PATH entries and the payload. Your data in `.pi\agent` and your skills stay unle
 
 If you use plain pi, the repository root is also a Pi package: `package.json` exposes the
 `pi-remote`, `local-models`, `auto-continue`, `context-guard`, `session-memory` and `web-tools` extensions plus the `appello-harness` skill and the read-only `researcher` pi-crew agent, and
-includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.3 publish is pending):
+includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.4 publish is pending):
 
 ```powershell
 pi install npm:appello-harness

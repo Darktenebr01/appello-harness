@@ -66,4 +66,15 @@ foreach ($spec in $Packages) {
   if ($LASTEXITCODE -ne 0) { throw "pi install $spec failed (exit $LASTEXITCODE)" }
 }
 
+# The pinned pi-auto-compact@1.4.0 has only a global threshold. Appello ships a
+# patched extension that adds per-model thresholds and a 15% floor, so apply it
+# after the package install before the portable exporter archives node_modules.
+$repoRoot = Split-Path $PSScriptRoot -Parent
+$autoCompactPatch = Join-Path $repoRoot "patches\pi-auto-compact\auto-compact.ts"
+$autoCompactDest = Join-Path $agentDir "npm\node_modules\pi-auto-compact\extensions\auto-compact.ts"
+if ((Test-Path -LiteralPath $autoCompactPatch) -and (Test-Path -LiteralPath (Split-Path $autoCompactDest -Parent))) {
+  Copy-Item -LiteralPath $autoCompactPatch -Destination $autoCompactDest -Force
+  Say "patched pi-auto-compact for per-model thresholds"
+}
+
 Say "pi $PiVersion and $($Packages.Count) extension packages are ready in $agentDir"

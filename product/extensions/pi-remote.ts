@@ -37,6 +37,12 @@ const WEB_DIR = (() => {
   if (process.env.PI_REMOTE_WEB) return process.env.PI_REMOTE_WEB;
   const packageWeb = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "web");
   if (existsSync(join(packageWeb, "index.html"))) return packageWeb;
+  // A source copy placed directly in ~/.pi/agent/extensions does not go through
+  // the installer's {{REMOTE_FWD}} rewrite. Fall back to the standard install
+  // folder so it still finds the web UI instead of resolving the placeholder
+  // against the session workspace.
+  const standardWeb = join(homedir(), "pi-remote", "web");
+  if (existsSync(join(standardWeb, "index.html"))) return standardWeb;
   return "{{REMOTE_FWD}}/web";
 })();
 const TERMINAL_DIR = (() => {
@@ -89,6 +95,7 @@ const LAUNCHERS_DIR = process.env.PI_LAUNCHERS_DIR
   ? resolve(process.env.PI_LAUNCHERS_DIR)
   : join(AGENT_DIR, "launchers");
 const AGENT_SETTINGS = join(AGENT_DIR, "settings.json");
+const AGENT_AUTO_COMPACT = join(AGENT_DIR, "pi-auto-compact.json");
 // ---------- Provider / model settings ----------
 const AGENT_AUTH = join(AGENT_DIR, "auth.json");
 const AGENT_MODELS = join(AGENT_DIR, "models.json");
@@ -118,6 +125,35 @@ function readHiddenProviderIds(): Set<string> {
 
 function writeJsonObjectFile(path: string, data: any): void {
   writeFileSync(path, JSON.stringify(data, null, 2) + "\n", "utf8");
+}
+
+// ---------- per-model auto-compaction thresholds ----------
+// pi-auto-compact stores its default in pi-auto-compact.json (`threshold`) and
+// (with our per-model patch) an optional `modelThresholds` map keyed by
+// `provider/model`. Each live chat worker re-reads that file before prompts,
+// turn ends and tool calls, so every model running in its own process picks
+// the threshold for its own model.
+const COMPACT_THRESHOLD_MIN = 15;
+const COMPACT_THRESHOLD_MAX = 98;
+const COMPACT_THRESHOLD_FALLBACK = 78;
+
+function compactThresholdValue(value: unknown): number | null {
+  const n = typeof value === "number" ? value : NaN;
+  return Number.isFinite(n) && n >= COMPACT_THRESHOLD_MIN && n < COMPACT_THRESHOLD_MAX + 1 ? n : null;
+}
+
+function readCompactThresholdState() {
+  const loaded = readJsonObjectFile(AGENT_AUTO_COMPACT);
+  const data = loaded.ok ? loaded.data : {};
+  const defaultThreshold = compactThresholdValue(data.threshold) ?? COMPACT_THRESHOLD_FALLBACK;
+  const modelThresholds: Record<string, number> = {};
+  if (data.modelThresholds && typeof data.modelThresholds === "object" && !Array.isArray(data.modelThresholds)) {
+    for (const [key, value] of Object.entries(data.modelThresholds)) {
+      const n = compactThresholdValue(value);
+      if (key && n !== null) modelThresholds[key] = n;
+    }
+  }
+  return { defaultThreshold, modelThresholds, min: COMPACT_THRESHOLD_MIN, max: COMPACT_THRESHOLD_MAX };
 }
 
 function asRecord(value: any): any {
@@ -734,6 +770,7 @@ export default function piRemote(pi: ExtensionAPI) {
     pendingWorkerCmds?: Map<string, any[]>;
     hostTerminalStreams?: Set<any>;
     hostTerminalSize?: { cols: number; rows: number };
+    workerJobCache?: Map<number, any[]>;
   } =
     ((globalThis as any).__piRemoteShared ??= { replay: [], clients: new Set(), jobs: new Map() });
   SHARED.activeSessionFile ??= null;
@@ -746,6 +783,8 @@ export default function piRemote(pi: ExtensionAPI) {
   SHARED.pendingWorkerCmds ??= new Map();
   SHARED.hostTerminalStreams ??= new Set();
   SHARED.hostTerminalSize ??= { cols: 100, rows: 30 };
+  SHARED.workerJobCache ??= new Map();
+  const WORKER_JOB_CACHE = SHARED.workerJobCache;
   const replay: string[] = SHARED.replay;
   const clients = SHARED.clients;
   const WORKERS = SHARED.workers;
@@ -1505,6 +1544,20 @@ export default function piRemote(pi: ExtensionAPI) {
     for (const j of [...jobs.values()]) if (j.status === "running") killJob(j.id);
   }
 
+  function clearLocalJobs(sessionFile?: string): string[] {
+    const removed: string[] = [];
+    const hasFilter = sessionFile !== undefined;
+    const want = String(sessionFile || "").replace(/\\/g, "/").toLowerCase();
+    for (const j of [...jobs.values()]) {
+      if (j.status === "running") continue;
+      if (hasFilter && String(j.sessionFile || "").replace(/\\/g, "/").toLowerCase() !== want) continue;
+      jobs.delete(j.id);
+      removed.push(j.id);
+    }
+    if (removed.length) broadcast({ type: "job_cleared", ids: removed });
+    return removed;
+  }
+
   // ---------- custom .cmd launchers ----------
   // The Extensions dialog lists .cmd/.bat files from this folder and offers a
   // checkbox per file. Ticking starts the file as a normal background job (so
@@ -1533,14 +1586,15 @@ export default function piRemote(pi: ExtensionAPI) {
     return full;
   }
 
-  function runningLauncher(full: string): BgJob | undefined {
-    for (const j of jobs.values()) {
-      if (j.status === "running" && j.launcher === full) return j;
+  function runningLauncher(full: string, all?: any[]): any | undefined {
+    const source = all || jobs.values();
+    for (const j of source) {
+      if (j && j.status === "running" && j.launcher === full) return j;
     }
     return undefined;
   }
 
-  function launchersState() {
+  function launchersState(all?: any[]) {
     const dir = launchersDir();
     let names: string[] = [];
     try {
@@ -1551,7 +1605,7 @@ export default function piRemote(pi: ExtensionAPI) {
     } catch { /* missing or unreadable */ }
     const launchers = names.map((name) => {
       const path = join(dir, name);
-      const job = runningLauncher(path);
+      const job = runningLauncher(path, all);
       return {
         name,
         path,
@@ -2226,7 +2280,11 @@ export default function piRemote(pi: ExtensionAPI) {
   const PARENT_ONLY_COMMANDS = new Set([
     "switch_session", "new_session", "delete_session",
     "open_console", "close_console",
-    "get_launchers",
+    "get_launchers", "launcher_stop",
+    // Background jobs live in per-chat worker processes; the hub aggregates
+    // them instead of forwarding the request to whichever worker is active.
+    "job_list", "job_kill", "job_clear",
+    "get_compact_thresholds", "set_compact_threshold",
     "get_automations", "create_automation", "update_automation",
     "delete_automation", "run_automation",
     "get_workspaces", "add_workspace", "remove_workspace",
@@ -2346,6 +2404,44 @@ export default function piRemote(pi: ExtensionAPI) {
       await workerRequest(worker, "/jobs/import", "POST", JSON.stringify({ jobs }), 5000);
     } catch { /* finished job history is best-effort across a console handoff */ }
   }
+  // Every chat worker owns a separate in-memory job table (SHARED.jobs is
+  // process-wide). The hub asks each live worker for its jobs and merges them,
+  // keeping the last known list for a worker that is briefly unreachable so
+  // jobs do not vanish from the UI during a slow request.
+  async function workerJobsSnapshot(worker: any): Promise<any[] | null> {
+    if (!worker?.ready || worker.stopping) return null;
+    try {
+      const res = await workerRequest(worker, "/jobs", "GET", undefined, 3000);
+      if (res.status !== 200) return null;
+      const data = JSON.parse(res.text || "{}");
+      if (!Array.isArray(data.jobs)) return null;
+      const list = data.jobs.filter((j: any) => j && j.id);
+      WORKER_JOB_CACHE.set(worker.port, list);
+      return list;
+    } catch {
+      return WORKER_JOB_CACHE.get(worker.port) || null;
+    }
+  }
+  async function collectAllJobs(): Promise<any[]> {
+    const out: any[] = [];
+    const seen = new Set<string>();
+    const push = (raw: any) => {
+      if (!raw || typeof raw !== "object" || !raw.id || seen.has(String(raw.id))) return;
+      seen.add(String(raw.id));
+      out.push({ ...raw, id: String(raw.id) });
+    };
+    for (const j of jobs.values()) push(publicJob(j));
+    const workers = [...WORKERS.values()].filter((w: any) => w?.ready && !w.stopping);
+    const lists = await Promise.all(workers.map((w: any) => workerJobsSnapshot(w)));
+    for (const list of lists) if (list) for (const j of list) push(j);
+    return out;
+  }
+  async function postJobsCommandToWorkers(rec: any): Promise<void> {
+    const workers = [...WORKERS.values()].filter((w: any) => w?.ready && !w.stopping);
+    await Promise.all(workers.map((w: any) =>
+      workerRequest(w, "/cmd", "POST", JSON.stringify(rec), 4000).catch(() => null)
+    ));
+  }
   function scheduleWorkerStream(worker: any): void {
     if (worker.stopping || worker.reconnectTimer) return;
     worker.reconnectTimer = setTimeout(() => {
@@ -2378,6 +2474,14 @@ export default function piRemote(pi: ExtensionAPI) {
           if (!data) continue;
           try {
             const event = JSON.parse(data);
+            if (event && typeof event === "object" && typeof event.sessionFile === "string" && event.sessionFile && worker.file && !samePath(event.sessionFile, worker.file)) {
+              // pi may have resolved --session-id to a fresh file after the
+              // worker's first /debug response. Its own event carries the real
+              // path; follow it so the hub's active/console state stays in sync.
+              const previousFile = worker.file;
+              worker.file = event.sessionFile;
+              adoptWorkerFile(worker, previousFile);
+            }
             if (event && typeof event === "object" && event.sessionFile === undefined && worker.file) {
               event.sessionFile = worker.file;
             }
@@ -2403,6 +2507,7 @@ export default function piRemote(pi: ExtensionAPI) {
     worker.sseReq = req;
   }
   function workerExited(worker: any): void {
+    if (worker?.port) WORKER_JOB_CACHE.delete(worker.port);
     if (worker.file) {
       const key = sessionKey(worker.file);
       SHARED.busySessions?.delete(key);
@@ -2433,6 +2538,7 @@ export default function piRemote(pi: ExtensionAPI) {
     if (!worker || worker.stopping) return;
     worker.stopping = true;
     worker.ready = false;
+    if (worker.port) WORKER_JOB_CACHE.delete(worker.port);
     if (worker.handoffTimer) { clearTimeout(worker.handoffTimer); worker.handoffTimer = null; }
     worker.pendingHandback = false;
     if (worker.reconnectTimer) { clearTimeout(worker.reconnectTimer); worker.reconnectTimer = null; }
@@ -2586,6 +2692,14 @@ export default function piRemote(pi: ExtensionAPI) {
             if (actualKey !== passedKey) {
               if (WORKERS.get(passedKey) === worker) WORKERS.delete(passedKey);
               WORKERS.set(actualKey, worker);
+              if (SHARED.busySessions?.delete(passedKey)) SHARED.busySessions.add(actualKey);
+              const queued = PENDING_WORKER_CMDS.get(passedKey);
+              if (queued && queued.length) {
+                const pending = PENDING_WORKER_CMDS.get(actualKey);
+                if (pending && pending.length) pending.push(...queued);
+                else PENDING_WORKER_CMDS.set(actualKey, [...queued]);
+                PENDING_WORKER_CMDS.delete(passedKey);
+              }
             }
           }
         } catch { /* keep the path we passed */ }
@@ -2593,6 +2707,29 @@ export default function piRemote(pi: ExtensionAPI) {
       attachWorkerEvents(worker);
       worker.ready = true;
       if (worker.file) flushWorkerCommands(sessionKey(worker.file), worker);
+      // pi can resolve --session-id to a fresh file shortly after the bridge
+      // responds. Re-read /debug a few times so the hub's active/console
+      // references follow that file without waiting for the next event.
+      let fileChecks = 6;
+      const checkWorkerFile = async () => {
+        if (worker.stopping || (worker.exitCode !== null && worker.exitCode !== undefined)) return;
+        let actual = "";
+        try {
+          const res = await workerRequest(worker, "/debug", "GET", undefined, 3000);
+          if (res.status === 200) {
+            const data = JSON.parse(res.text || "{}");
+            if (typeof data.sessionFile === "string") actual = data.sessionFile;
+          }
+        } catch { /* retry below */ }
+        if (actual && worker.file && !samePath(actual, worker.file)) {
+          const previousFile = worker.file;
+          worker.file = actual;
+          adoptWorkerFile(worker, previousFile);
+          return;
+        }
+        if (--fileChecks > 0) setTimeout(checkWorkerFile, 500);
+      };
+      setTimeout(checkWorkerFile, 500);
       return worker;
     } catch (err) {
       stopWorker(worker);
@@ -2608,6 +2745,64 @@ export default function piRemote(pi: ExtensionAPI) {
     }
     return ids;
   }
+
+  /** Find the live worker for a session file, tolerating a stale path after a TUI resume. */
+  function sessionWorkerForFile(file?: string | null): any | undefined {
+    if (!file) return undefined;
+    const exact = WORKERS.get(sessionKey(file));
+    if (exact) return exact;
+    const id = sessionIdFromFile(file);
+    if (!id) return undefined;
+    for (const worker of WORKERS.values()) {
+      if (worker?.file && sessionIdFromFile(worker.file) === id) return worker;
+    }
+    return undefined;
+  }
+
+  /**
+   * When pi reopens the same chat under a new session file (for example, an
+   * empty chat promoted to the TUI), keep the hub's active/console references
+   * and queued commands pointed at the worker's canonical file. Without this,
+   * the hub keeps the old path and every command fails with "that background
+   * chat is not running yet".
+   */
+  function adoptWorkerFile(worker: any, previousFile?: string | null): string {
+    const nextFile = String(worker?.file || "");
+    if (!nextFile) return "";
+    const previous = String(previousFile || "");
+    if (!previous || samePath(previous, nextFile)) return nextFile;
+    const oldKey = sessionKey(previous);
+    const newKey = sessionKey(nextFile);
+    if (WORKERS.get(oldKey) === worker) {
+      WORKERS.delete(oldKey);
+      WORKERS.set(newKey, worker);
+    }
+    if (SHARED.busySessions?.delete(oldKey)) SHARED.busySessions.add(newKey);
+    const queued = PENDING_WORKER_CMDS.get(oldKey);
+    if (queued && queued.length) {
+      const pending = PENDING_WORKER_CMDS.get(newKey);
+      if (pending && pending.length) pending.push(...queued);
+      else PENDING_WORKER_CMDS.set(newKey, [...queued]);
+      PENDING_WORKER_CMDS.delete(oldKey);
+    }
+    let activeChanged = false;
+    if (SHARED.activeSessionFile && samePath(SHARED.activeSessionFile, previous)) {
+      SHARED.activeSessionFile = nextFile;
+      activeChanged = true;
+    }
+    let consoleChanged = false;
+    if (CONSOLE.file && samePath(CONSOLE.file, previous)) {
+      CONSOLE.file = nextFile;
+      consoleChanged = true;
+    }
+    if (activeChanged) {
+      refreshHostTerminalStreams();
+      broadcast({ type: "session_switched", file: nextFile, sessionFile: nextFile });
+    }
+    if (consoleChanged) broadcastConsoleState();
+    return nextFile;
+  }
+
   async function ensureWorkerForFile(file: string): Promise<any> {
     const key = sessionKey(file);
     // A scheduled/manual automation writes this session in a headless child.
@@ -2619,7 +2814,7 @@ export default function piRemote(pi: ExtensionAPI) {
     if (activeAutomationIds.size && activeAutomationIds.has(sessionIdFromFile(file))) {
       throw new Error("An automation run is currently using this chat. Use Automations → Watch live to follow it; open the chat again after the run finishes.");
     }
-    const live = WORKERS.get(key);
+    const live = sessionWorkerForFile(file);
     if (live?.ready) return live;
     const pending = WORKER_PROMISES.get(key);
     if (pending) return pending;
@@ -2782,21 +2977,30 @@ export default function piRemote(pi: ExtensionAPI) {
       try {
         next = await swapWorkerMode(worker, "tui");
       } catch (err: any) {
-        const restored = err?.restored || WORKERS.get(key);
-        if (restored) { restored.transitioning = false; flushWorkerCommands(key, restored); }
+        const restored = err?.restored || sessionWorkerForFile(file);
+        if (restored) {
+          restored.transitioning = false;
+          const restoredKey = sessionKey(adoptWorkerFile(restored, file));
+          flushWorkerCommands(restoredKey, restored);
+        }
         return { ok: false, error: "Could not start the pi console: " + String(err?.message || err) };
       }
-      if (CONSOLE.seq !== seq || CONSOLE.state !== "opening" || !samePath(activeSessionFile() || "", file)) {
+      const canonical = String(next.file || file);
+      const activeNow = activeSessionFile();
+      const stillOnChat = !!(activeNow && (samePath(activeNow, file) || samePath(activeNow, canonical)));
+      if (CONSOLE.seq !== seq || CONSOLE.state !== "opening" || !stillOnChat) {
         next.consoleOpen = false;
         next.transitioning = false;
-        flushWorkerCommands(key, next);
+        const nextKey = sessionKey(adoptWorkerFile(next, file));
+        flushWorkerCommands(nextKey, next);
         beginWorkerHandback(next);
         return { ok: false, error: "Console request was canceled." };
       }
       next.consoleOpen = true;
       next.transitioning = false;
-      flushWorkerCommands(key, next);
-      return { ok: true };
+      const nextKey = sessionKey(adoptWorkerFile(next, file));
+      flushWorkerCommands(nextKey, next);
+      return { ok: true, sessionFile: canonical };
     } finally {
       TRANSITIONS.delete(key);
       const current = WORKERS.get(key);
@@ -2821,7 +3025,7 @@ export default function piRemote(pi: ExtensionAPI) {
       try { restored = await spawnSessionWorker({ file, cwd, mode: previousMode }); } catch { /* ignore */ }
       if (restored) {
         restored.transitioning = false;
-        WORKERS.set(key, restored);
+        WORKERS.set(sessionKey(restored.file || file), restored);
       }
       const e: any = new Error(String(err?.message || err));
       e.restored = restored;
@@ -2856,10 +3060,11 @@ export default function piRemote(pi: ExtensionAPI) {
         try {
           next = await swapWorkerMode(worker, "headless");
         } catch (err: any) {
-          const restored = err?.restored || WORKERS.get(key);
+          const restored = err?.restored || sessionWorkerForFile(file);
           if (restored) {
             restored.consoleOpen = false;
-            flushWorkerCommands(key, restored);
+            const restoredKey = sessionKey(adoptWorkerFile(restored, file));
+            flushWorkerCommands(restoredKey, restored);
             if (restored.mode === "tui" && !consoleOwns(restored)) {
               restored.pendingHandback = false;
               setTimeout(() => beginWorkerHandback(restored), 40);
@@ -2872,7 +3077,8 @@ export default function piRemote(pi: ExtensionAPI) {
         next.consoleOpen = false;
         next.transitioning = false;
         next.pendingHandback = false;
-        flushWorkerCommands(key, next);
+        const nextKey = sessionKey(adoptWorkerFile(next, file));
+        flushWorkerCommands(nextKey, next);
       } finally {
         worker.pendingHandback = false;
         worker.transitioning = false;
@@ -2906,8 +3112,13 @@ export default function piRemote(pi: ExtensionAPI) {
     return { ok: true, state: "closed", closed: true, reason };
   }
   async function openConsoleForActive(): Promise<any> {
-    const file = activeSessionFile();
+    let file = activeSessionFile();
     if (!file) return { ok: false, error: "No active chat." };
+    const known = sessionWorkerForFile(file);
+    if (known?.file && !samePath(known.file, file)) {
+      adoptWorkerFile(known, file);
+      file = known.file;
+    }
     const parent = parentSessionFile();
     const isParent = !!(parent && samePath(parent, file));
     if (CONSOLE.file && CONSOLE.state !== "closed" && !samePath(CONSOLE.file, file)) {
@@ -2975,7 +3186,7 @@ export default function piRemote(pi: ExtensionAPI) {
         CONSOLE.state = "open";
         broadcastConsoleState();
       }
-      return { ok: true, state: "open", sessionFile: file };
+      return { ok: true, state: "open", sessionFile: CONSOLE.file || file };
     }
     if (res.busy) {
       if (CONSOLE.seq === seq && CONSOLE.state === "opening") {
@@ -3371,21 +3582,28 @@ export default function piRemote(pi: ExtensionAPI) {
         return;
       }
       if (!PARENT_ONLY_COMMANDS.has(rec.type)) {
-        const active = activeSessionFile();
+        let active = activeSessionFile();
         const own = parentSessionFile();
         if (active && own && !samePath(active, own)) {
-          const key = sessionKey(active);
+          const live = sessionWorkerForFile(active);
+          if (live?.file && !samePath(live.file, active)) {
+            active = adoptWorkerFile(live, active);
+          }
+          const key = sessionKey(live?.file || active);
           if (TRANSITIONS.has(key)) {
             queueWorkerCommand(key, rec);
             return;
           }
-          const worker = WORKERS.get(key);
-          if (worker?.ready) {
-            postWorkerCmd(worker, rec);
+          if (live?.ready) {
+            postWorkerCmd(live, rec);
             return;
           }
-          if (worker) {
+          if (live) {
             queueWorkerCommand(key, rec);
+            return;
+          }
+          if (TRANSITIONS.has(sessionKey(active))) {
+            queueWorkerCommand(sessionKey(active), rec);
             return;
           }
           broadcast({ type: "session_switch_error", file: active, message: "that background chat is not running yet" });
@@ -3607,6 +3825,43 @@ export default function piRemote(pi: ExtensionAPI) {
         respond(rec.type, { ok: true, enabled: want, reloading });
         broadcast({ type: "teamwork", enabled: want });
         if (reloading) scheduleTeamworkReload();
+        return;
+      }
+
+      case "get_compact_thresholds":
+        return respond(rec.type, { ok: true, ...readCompactThresholdState() });
+
+      case "set_compact_threshold": {
+        const provider = String(rec.provider || "").trim();
+        const modelId = String(rec.modelId || "").trim();
+        const key = provider && modelId ? provider + "/" + modelId : "";
+        if (!key) return respond(rec.type, { ok: false, error: "Active model is unknown." }, false);
+        const clear = rec.threshold === null || rec.threshold === undefined || rec.threshold === "" || rec.threshold === "default";
+        let value: number | null = null;
+        if (!clear) {
+          const n = Number(rec.threshold);
+          if (!Number.isFinite(n) || Math.round(n) !== n || n < COMPACT_THRESHOLD_MIN || n > COMPACT_THRESHOLD_MAX) {
+            return respond(rec.type, { ok: false, error: `Threshold must be a whole number from ${COMPACT_THRESHOLD_MIN} to ${COMPACT_THRESHOLD_MAX}.` }, false);
+          }
+          value = n;
+        }
+        const loaded = readJsonObjectFile(AGENT_AUTO_COMPACT);
+        if (!loaded.ok) return respond(rec.type, { ok: false, error: loaded.error || "Cannot read pi-auto-compact.json" }, false);
+        const data = loaded.data;
+        const existing = data.modelThresholds && typeof data.modelThresholds === "object" && !Array.isArray(data.modelThresholds)
+          ? { ...(data.modelThresholds as Record<string, unknown>) }
+          : {};
+        if (clear) delete existing[key]; else existing[key] = value;
+        if (Object.keys(existing).length) data.modelThresholds = existing;
+        else delete data.modelThresholds;
+        try {
+          writeJsonObjectFile(AGENT_AUTO_COMPACT, data);
+        } catch (e: any) {
+          return respond(rec.type, { ok: false, error: String(e?.message ?? e) }, false);
+        }
+        const state = readCompactThresholdState();
+        respond(rec.type, { ok: true, key, threshold: value, ...state });
+        broadcast({ type: "compact_thresholds", ...state });
         return;
       }
 
@@ -4076,17 +4331,45 @@ export default function piRemote(pi: ExtensionAPI) {
         const job = startJob(command, rec.cwd ? String(rec.cwd) : undefined);
         return respond("job_start", publicJob(job));
       }
-      case "job_list":
-        return respond("job_list", { jobs: [...jobs.values()].map(publicJob) });
-      case "get_launchers":
-        return respond("get_launchers", launchersState());
+      case "job_list": {
+        const nonce = rec.nonce;
+        if (MULTI_SESSION_CHILD) return respond("job_list", { jobs: [...jobs.values()].map(publicJob), nonce, scope: "local" });
+        void collectAllJobs()
+          .then((list) => respond("job_list", { jobs: list, nonce, scope: "all" }))
+          .catch(() => respond("job_list", { jobs: [...jobs.values()].map(publicJob), nonce, scope: "local" }));
+        return;
+      }
+      case "get_launchers": {
+        if (MULTI_SESSION_CHILD) return respond("get_launchers", launchersState());
+        void collectAllJobs()
+          .then((all) => respond("get_launchers", launchersState(all)))
+          .catch(() => respond("get_launchers", launchersState()));
+        return;
+      }
       case "launcher_start": {
         const result = startLauncher(String(rec.name || ""));
         return respond("launcher_start", result, !!(result as any).ok);
       }
       case "launcher_stop": {
-        const result = stopLauncher(String(rec.name || ""));
-        return respond("launcher_stop", result, !!(result as any).ok);
+        const name = String(rec.name || "");
+        if (MULTI_SESSION_CHILD) {
+          const result = stopLauncher(name);
+          return respond("launcher_stop", result, !!(result as any).ok);
+        }
+        void (async () => {
+          const full = launcherPath(name);
+          const local = stopLauncher(name);
+          if (!(local as any).ok) { respond("launcher_stop", local, false); return; }
+          let killed = Number((local as any).killed) || 0;
+          if (full) {
+            const all = await collectAllJobs();
+            const runningElsewhere = all.filter((j: any) => j && j.status === "running" && j.launcher === full).length;
+            await postJobsCommandToWorkers({ type: "launcher_stop", name });
+            killed += runningElsewhere;
+          }
+          respond("launcher_stop", { ok: true, name, killed }, true);
+        })().catch(() => respond("launcher_stop", { ok: false, error: "Could not stop launcher" }, false));
+        return;
       }
       case "add_launcher": {
         const result = addLauncher(String(rec.name || ""), rec.data);
@@ -4112,8 +4395,21 @@ export default function piRemote(pi: ExtensionAPI) {
         return;
       }
       case "job_kill": {
-        const killed = killJob(String(rec.id || ""));
-        return respond("job_kill", { killed });
+        const id = String(rec.id || "");
+        if (MULTI_SESSION_CHILD) return respond("job_kill", { killed: killJob(id) });
+        void (async () => {
+          let killed = jobs.get(id)?.status === "running" ? killJob(id) : false;
+          if (!killed) {
+            const all = await collectAllJobs();
+            const target = all.find((j: any) => j && j.id === id);
+            if (target) {
+              await postJobsCommandToWorkers({ type: "job_kill", id });
+              killed = target.status === "running";
+            }
+          }
+          respond("job_kill", { killed });
+        })().catch(() => respond("job_kill", { killed: false }));
+        return;
       }
       case "get_todos": {
         if (ctxRef) syncTodosFromSession(ctxRef);
@@ -4143,17 +4439,18 @@ export default function piRemote(pi: ExtensionAPI) {
         clearGoal();
         return respond("clear_goal", { goal: publicGoal() });
       case "job_clear": {
-        const removed: string[] = [];
-        const hasFilter = rec.sessionFile !== undefined;
-        const want = String(rec.sessionFile || "").replace(/\\/g, "/").toLowerCase();
-        for (const j of [...jobs.values()]) {
-          if (j.status === "running") continue;
-          if (hasFilter && String(j.sessionFile || "").replace(/\\/g, "/").toLowerCase() !== want) continue;
-          jobs.delete(j.id);
-          removed.push(j.id);
+        const sessionFile = rec.sessionFile === undefined ? undefined : String(rec.sessionFile || "");
+        if (MULTI_SESSION_CHILD) {
+          clearLocalJobs(sessionFile);
+          return respond("job_clear", { jobs: [...jobs.values()].map(publicJob), scope: "local" });
         }
-        if (removed.length) broadcast({ type: "job_cleared", ids: removed });
-        return respond("job_clear", { jobs: [...jobs.values()].map(publicJob) });
+        void (async () => {
+          clearLocalJobs(sessionFile);
+          await postJobsCommandToWorkers({ type: "job_clear", sessionFile });
+          const list = await collectAllJobs();
+          respond("job_clear", { jobs: list, scope: "all" });
+        })().catch(() => respond("job_clear", { jobs: [...jobs.values()].map(publicJob), scope: "local" }));
+        return;
       }
 
       case "get_automations":

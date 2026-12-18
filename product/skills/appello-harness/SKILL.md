@@ -134,6 +134,13 @@ The web UI's model menu has Agent teamwork On/Off. State is read from `settings.
   tools are active.
 - Jobs survive reloads (shared registry above); `job_clear` drops finished ones. The
   Environment card sorts by start time, expands command output, and exposes Copy/Stop.
+- Since v1.9 each live chat runs in its own worker process, so `SHARED.jobs` is per
+  process. `job_list`, `job_kill`, `job_clear`, `launcher_stop` and `get_launchers` are
+  hub-coordinated (`PARENT_ONLY_COMMANDS`): the hub merges its own jobs with every ready
+  worker's `GET /jobs` and forwards kill/clear/launcher-stop to the owning worker. The
+  Environment card and session-bar chip show all chats' jobs with a chat label; inline
+  chat job blocks stay scoped to the current chat. `job_list` responses carry a request
+  `nonce` so replayed SSE responses cannot overwrite the client job table.
 
 ## Automation tasks
 
@@ -255,6 +262,23 @@ Ollama server.
   produces a competing summary.
 - Tests: `node --experimental-strip-types tools/test_session_memory.mjs`; real-model checks cover
   auto-carry of a new chat and trimming a copied session while the transcript stays intact.
+
+## Auto-compaction thresholds
+
+- The pinned `npm:pi-auto-compact@1.4.0` package only supports one global threshold (minimum 30).
+  Appello ships a patched `auto-compact.ts` in `patches/pi-auto-compact/` that adds a
+  `modelThresholds` map keyed by `provider/model` and lowers the floor to 15. The installer,
+  portable restore and `tools/ci-bootstrap-pi.ps1` copy it over
+  `~/.pi/agent/npm/node_modules/pi-auto-compact/extensions/auto-compact.ts` after npm installs,
+  and the release workflow verifies the patch. Keep those three steps when changing packaging.
+- Threshold values are whole numbers from 15 to 98. The bridge reads and writes
+  `~/.pi/agent/pi-auto-compact.json` (`threshold` and `modelThresholds`) through
+  `get_compact_thresholds` and `set_compact_threshold`, broadcasts `compact_thresholds`, and the
+  web Model menu shows a **Compact threshold** editor. The extension exposes
+  `/compact-threshold model [15-98|reset]` in addition to its global command.
+- The patched extension applies the current model's override before prompts and after tool
+  batches, same as the global threshold. The unchanged fallback is the global threshold; missing
+  override means that default.
 
 ## auto-continue.ts
 

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appello Harness 1.9.4 — Per-Model Compaction Thresholds and Jobs Across Chats</title>
+<meta name="description" content="Appello Harness 1.9.4 adds per-model auto-compaction thresholds, shows background jobs from every live chat in one Environment card, and fixes the stale-session 'not running yet' error after using the pi console.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.4.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Appello Harness 1.9.4 — Per-Model Compaction Thresholds and Jobs Across Chats">
+<meta property="og:description" content="Per-model compaction thresholds, all-chat background jobs, and a reliable chat switch after the pi console changes a session file.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.4.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Appello Harness 1.9.4: per-model compaction thresholds, jobs across chats, and a chat-switch fix","description":"Release notes for Appello Harness 1.9.4.","datePublished":"2026-12-18","dateModified":"2026-12-18","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.4.html","image":"https://darktenebr01.github.io/appello-harness/ui-overview.png"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../blog/">Blog</a> / Appello Harness 1.9.4</p>
+  <p class="eyebrow">Release · 1.9.4</p>
+  <h1>Appello Harness 1.9.4: per-model compaction thresholds, jobs across chats, and a chat-switch fix</h1>
+  <p class="meta">December 18, 2026 · by Darktenebr01</p>
+  <p class="lead">Version 1.9.4 makes automatic compaction a per-model choice, brings background jobs from every live chat into one Environment card, and fixes the stale-session error that could appear after a chat had been promoted to the pi console.</p>
+
+  <h2>Compact each model on its own schedule</h2>
+  <p>Different models have very different context windows. A 15% trigger is useful on a 1M-token DeepSeek model, while the same percentage on a 64K local model can ask pi to compact with almost nothing left to summarize. The Model menu now has a <b>Compact threshold</b> row with presets and a custom whole-number field from 15 to 98.</p>
+  <p>Overrides are stored per <code>provider/model</code> in <code>~/.pi/agent/pi-auto-compact.json</code> under <code>modelThresholds</code>, with the normal global threshold as fallback. The bridge reads and writes that file, broadcasts each change to open pages, and each chat worker applies its own model's threshold from the next prompt. The terminal command also has a per-model form: <code>/compact-threshold model 15</code> or <code>/compact-threshold model reset</code>.</p>
+  <p>Stock <code>pi-auto-compact@1.4.0</code> only supports one global threshold and starts at 30%. Appello ships a patched copy alongside the bridge that adds the per-model lookup and allows the 15% floor for large-context models. The Windows installer, portable restore and release bootstrap reapply the patch after npm installs the pinned package, and the release workflow verifies it is present before building the installer.</p>
+
+  <h2>One Environment card for every chat</h2>
+  <p>Since 1.9, every live chat runs in its own worker process, which means each worker has its own job table. Finished and running commands started in another chat could be missed in the Environment card. The hub now merges its own jobs with every live worker's job list and labels each row with the chat it came from.</p>
+  <p>Stop and Clear Finished are forwarded to the owning worker, and Clear Finished covers all live chats while inline job blocks in the conversation stay scoped to that chat. Requests are tagged with a nonce so an older response replayed over the event stream cannot overwrite the current job table.</p>
+
+  <h2>Why the chat switch said it was not running</h2>
+  <p>When an empty chat is promoted to the pi console, pi can resolve the same session id to a new timestamped JSONL file. The hub followed the new file for its worker map, but kept the old path for the active session and console. The next command looked up the old path, found no worker, and reported "that background chat is not running yet". Restarting the Appello window only reattached to the still-running bridge, so the in-memory path stayed stale.</p>
+  <p>The hub now adopts the worker's real session file everywhere: the active chat, console state, worker map, busy state and queued commands. It follows the session file carried by the worker's own events, rechecks <code>/debug</code> after a spawn, and falls back to matching a live worker by session id when a path is out of date. Such a stale path now heals instead of failing.</p>
+
+  <h2>Also in this release</h2>
+  <ul>
+    <li>A raw <code>pi-remote.ts</code> copy placed directly in <code>~/.pi/agent/extensions</code>, without the installer's placeholder rewrite, now finds the web UI in the standard <code>~/pi-remote/web</code> folder.</li>
+    <li>The installer and portable restore reapply the compact-threshold patch after npm installs, and the CI bootstrap applies it before the portable archive is built.</li>
+    <li>The live demo and website feature list cover the new threshold editor, the all-chat job view and the chat-switch fix.</li>
+  </ul>
+
+  <h2>Upgrade</h2>
+  <p>Download <code>AppelloHarness-Setup-1.9.4.exe</code> from the <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.4">v1.9.4 release</a> and run it, or accept the in-client update from Settings. Settings, credentials, sessions and the bridge token stay in place. The portable <code>appello-harness.zip</code>, the debug-signed Android client (<code>AppelloHarness-1.9.4.apk</code>) and SHA-256 checksums are on the same release page.</p>
+  <p>The npm package remains at 1.8.0; publishing 1.9.4 is pending. The live browser demo and the guides have been refreshed for 1.9.4. The 1.9.3 release post remains available for the in-client updater and desktop-shell fix.</p>
+
+  <div class="note">Appello Harness is an independent open-source project for the pi coding agent. pi is developed by pi.dev and is not affiliated with this project.</div>
+  <p><a class="readmore" href="../blog/">← All posts</a> · <a href="appello-harness-1.9.3.html">Read the 1.9.3 release post</a> · <a href="../guides/">Guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · MIT license</p>
+  </div>
+</footer>
+</body>
+</html>

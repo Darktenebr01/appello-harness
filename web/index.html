@@ -904,6 +904,22 @@
     font-size: 12px; font-variant-numeric: tabular-nums; flex: none;
   }
   #modelpop .mpcheck { color: var(--t5); font-size: 13px; width: 14px; text-align: center; flex: none; }
+  #modelpop .mpcustom {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px;
+    margin-top: 2px; border-top: 1px solid var(--s5); color: var(--t3); font-size: 13px;
+  }
+  #modelpop .mpcustom > span { flex: 1; min-width: 0; }
+  #modelpop .mpcustom input {
+    width: 64px; box-sizing: border-box; padding: 5px 7px; border-radius: 7px;
+    border: 1px solid var(--s6); background: var(--s1); color: var(--t5);
+    font: inherit; font-size: 13px; text-align: center;
+  }
+  #modelpop .mpcustom input:focus { outline: none; border-color: var(--accent); }
+  #modelpop .mpcustom button {
+    border: 0; border-radius: 7px; padding: 5px 10px; background: var(--accent-bg2);
+    color: var(--accent-soft); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  #modelpop .mpcustom button:hover { background: var(--accent-dim); color: var(--t6); filter: none; }
   #modelpop .mprow {
     display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
     background: none; border: 0; border-radius: 8px; padding: 10px; cursor: pointer;
@@ -1447,6 +1463,11 @@
   @keyframes envspin { to { transform: rotate(360deg); } }
   .envpanel .env-cmd { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .envpanel .env-age { flex: none; color: var(--t1); font-size: 12px; white-space: nowrap; margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .envpanel .env-chat {
+    flex: none; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--t1); font-size: 11px; line-height: 16px; padding: 0 6px;
+    border: 1px solid var(--s4); border-radius: 999px;
+  }
   .envpanel .env-chev { flex: none; width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; color: var(--t2); }
   .envpanel .env-chev svg { width: 12px; height: 12px; }
   .envpanel .env-outbox {
@@ -2519,7 +2540,7 @@ function handleEvent(ev) {
       break;
     }
     case "job_exited": {
-      const j = jobs.get(ev.id) || { id: ev.id, command: "(unknown command)", startedAt: ev.endedAt || Date.now() };
+      const j = jobs.get(ev.id) || { id: ev.id, command: "(unknown command)", startedAt: ev.endedAt || Date.now(), sessionFile: ev.sessionFile || null };
       j.status = ev.status || "exited";
       j.code = ev.code == null ? null : ev.code;
       j.endedAt = ev.endedAt || Date.now();
@@ -2650,6 +2671,11 @@ function handleEvent(ev) {
     case "pi_exit": setStreaming(false); statusEl.textContent = " \u2014 pi exited"; break;
     case "teamwork": teamworkOn = !!ev.enabled; break;
     case "teamwork_error": toast("Agent teamwork: " + (ev.message || "failed")); break;
+    case "compact_thresholds": {
+      applyCompactThresholdState(ev);
+      if (modelPopOpen) renderModelPop();
+      break;
+    }
     case "automations_changed": {
       if (Array.isArray(ev.automations)) automationTasks = ev.automations;
       renderAutomations();
@@ -2666,7 +2692,7 @@ function handleEvent(ev) {
       statusEl.textContent = "";
       setTimeout(requestHistory, 250);
       cmd({ type: "get_state" });
-      askCmd("job_list").then((d) => syncJobs((d && d.jobs) || [])).catch(() => {});
+      refreshJobList();
       setTimeout(refreshSessionMemory, 300);
       if (pendingAutomationPrompt != null) setTimeout(applyPendingAutomationPrompt, 300);
       askCmd("get_todos").then((d) => {
@@ -2973,6 +2999,24 @@ function jobInCurrentSession(j) {
   if (!j || !curSessionFile) return false;
   return normSession(j.sessionFile) === normSession(curSessionFile);
 }
+// Human-readable chat label for a job row when the Environment card shows
+// jobs from every chat (the hub aggregates all worker job tables).
+function jobChatLabel(j) {
+  const file = j && j.sessionFile;
+  if (!file) return "";
+  const s = (drawerData && drawerData.sessions || []).find((x) => normSession(x.file) === normSession(file));
+  let label = "";
+  if (s) {
+    const nm = String(s.name || "").trim() || String(s.firstUser || "").trim();
+    if (nm) label = nm.split(/\r?\n/)[0].trim();
+  }
+  if (!label) {
+    const base = String(file).replace(/^.*[\\/]/, "").replace(/\.jsonl$/, "");
+    const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}-\d{2})/.exec(base);
+    label = m ? m[1] + " " + m[2].replace("-", ":") : base;
+  }
+  return label.length > 46 ? label.slice(0, 45) + "\u2026" : label;
+}
 
 function jobDuration(j) {
   const end = j.endedAt || Date.now();
@@ -3057,24 +3101,54 @@ function upsertJob(j) {
 }
 
 // Replace the local job map with the bridge's authoritative list (job_list):
-// drop jobs the bridge no longer knows (cleared, or the bridge restarted) and
-// pick up everything it still has, including output produced while we were away.
-function syncJobs(list) {
+// the hub returns the union of its own jobs and every live worker's jobs
+// (scope:"all"), so anything missing was cleared or its process is gone.
+function syncJobs(list, meta) {
   const keep = new Set((list || []).map((j) => j && j.id).filter(Boolean));
+  const authoritative = !meta || meta.scope === "all";
   for (const [id, j] of [...jobs.entries()]) {
-    // job_list answers for the selected chat's process; do not drop jobs that
-    // belong to other live background chats.
-    if (jobInCurrentSession(j) && !keep.has(id)) removeJob(id);
+    if ((authoritative || jobInCurrentSession(j)) && !keep.has(id)) removeJob(id);
   }
   for (const j of list || []) upsertJob(j);
   invalidateJobSurfaces();
   refreshJobs();
 }
+// Response events are replayed from the SSE buffer on reconnect. Tag each
+// job_list request with a nonce so old responses from another chat or an older
+// state can never win the race and overwrite the current job table.
+let jobListReqSeq = 0;
+function requestJobList() {
+  const nonce = "jl_" + (++jobListReqSeq) + "_" + Date.now().toString(36);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      es.removeEventListener("message", onMsg);
+      resolve(value);
+    };
+    const onMsg = (e) => {
+      let ev;
+      try { ev = JSON.parse(e.data); } catch { return; }
+      if (!ev || ev.type !== "response" || ev.command !== "job_list") return;
+      const d = ev.data || {};
+      if (d.nonce !== nonce) return;
+      finish(d);
+    };
+    const timer = setTimeout(() => finish(null), 5000);
+    es.addEventListener("message", onMsg);
+    cmd({ type: "job_list", nonce });
+  });
+}
+function refreshJobList() {
+  return requestJobList().then((d) => { if (d) syncJobs(d.jobs || [], d); }).catch(() => {});
+}
 
 function refreshJobs() {
   const btn = $("jobsbtn"), full = $("jobsfull"), short = $("jobsshort"), chev = btn?.querySelector(".chev"), spin = btn?.querySelector(".spin");
   if (!btn || !full || !short) return;
-  const all = [...jobs.values()].filter(jobInCurrentSession);
+  const all = [...jobs.values()];
   const running = all.filter((j) => j.status === "running");
   const finished = all.filter((j) => j.status !== "running");
   const show = (f, sh, withSpin, withChev) => {
@@ -3252,10 +3326,10 @@ function envOutBox(j) {
 }
 function renderJobSurface(container, key) {
   if (!container) return;
-  const all = [...jobs.values()].filter(jobInCurrentSession);
+  const all = [...jobs.values()];
   const sorted = all.slice().sort((a, b) => (b.startedAt || b.endedAt || 0) - (a.startedAt || a.endedAt || 0));
   const ws = envWorkspaceInfo();
-  const sig = sorted.map((j) => j.id + ":" + j.status + ":" + (j.code == null ? "" : j.code) + ":" + (jobExpanded.has(j.id) ? "1" : "0")).join("|") +
+  const sig = sorted.map((j) => j.id + ":" + j.status + ":" + (j.code == null ? "" : j.code) + ":" + (jobExpanded.has(j.id) ? "1" : "0") + ":" + jobChatLabel(j)).join("|") +
     "|" + (jobSurfaceCollapsed.pop ? "1" : "0") + (jobSurfaceCollapsed.env ? "1" : "0") +
     "|" + ws.name + "|" + ws.path;
   if (sig === jobSurfaceSig[key]) return;
@@ -3333,13 +3407,18 @@ function renderJobSurface(container, key) {
     const cmdEl = document.createElement("span");
     cmdEl.className = "env-cmd";
     cmdEl.textContent = j.command || "(unknown command)";
+    const chat = document.createElement("span");
+    chat.className = "env-chat";
+    chat.textContent = jobChatLabel(j);
+    chat.title = "Chat: " + chat.textContent;
+    chat.style.display = (!jobInCurrentSession(j) && chat.textContent) ? "" : "none";
     const age = document.createElement("span");
     age.className = "env-age";
     age.textContent = jobAgo(j);
     const chev = document.createElement("span");
     chev.className = "env-chev";
     chev.innerHTML = open ? JP_CHEV_UP : JP_CHEV_DOWN;
-    row.append(status, cmdEl, age, chev);
+    row.append(status, cmdEl, chat, age, chev);
     row.onclick = () => {
       if (jobExpanded.has(j.id)) jobExpanded.delete(j.id);
       else jobExpanded.add(j.id);
@@ -3386,9 +3465,11 @@ function renderJobSurfaces() {
 }
 
 function clearFinishedJobs() {
-  cmd({ type: "job_clear", sessionFile: curSessionFile });
+  // The Environment card lists jobs from every chat, so "Clear finished"
+  // clears finished history across all live processes.
+  cmd({ type: "job_clear" });
   for (const j of [...jobs.values()]) {
-    if (j.status === "running" || !jobInCurrentSession(j)) continue;
+    if (j.status === "running") continue;
     jobs.delete(j.id);
     jobExpanded.delete(j.id);
     const el = jobEls.get(j.id);
@@ -5370,11 +5451,61 @@ $("hdr").onkeydown = (e) => {
 };
 $("modelpill").onclick = (e) => { e.stopPropagation(); setModelPop(!modelPopOpen); };
 let modelPopOpen = false;
-let modelPopView = "main"; // "main" | "model" | "effort" | "teamwork"
+let modelPopView = "main"; // "main" | "model" | "effort" | "teamwork" | "compact"
 let curModel = null; // { name, id, provider } of the model pi is using
 let curThink = "";   // thinking level pi is using
 let modelsCache = [];
 let levelsCache = [];
+// Per-model auto-compaction thresholds from the bridge (pi-auto-compact.json).
+// Missing model override means the global default threshold.
+let compactThresholds = { defaultThreshold: 85, modelThresholds: {}, min: 15, max: 98 };
+function compactModelKey(m) {
+  if (!m) return "";
+  let provider = m.provider;
+  if (!provider && m.id) {
+    const hit = (modelsCache || []).find((x) => x && x.id === m.id);
+    if (hit) provider = hit.provider;
+  }
+  return provider && m.id ? provider + "/" + m.id : "";
+}
+function applyCompactThresholdState(d) {
+  if (!d || d.ok === false) return;
+  const def = Number(d.defaultThreshold);
+  const min = Number(d.min);
+  const max = Number(d.max);
+  const map = d.modelThresholds && typeof d.modelThresholds === "object" && !Array.isArray(d.modelThresholds) ? d.modelThresholds : {};
+  compactThresholds = {
+    defaultThreshold: Number.isFinite(def) ? def : compactThresholds.defaultThreshold,
+    min: Number.isFinite(min) ? min : 15,
+    max: Number.isFinite(max) ? max : 98,
+    modelThresholds: { ...map },
+  };
+}
+function loadCompactThresholds() {
+  return askCmd("get_compact_thresholds").then((d) => {
+    applyCompactThresholdState(d);
+    if (modelPopOpen) { renderModelPop(); positionModelPop(); }
+  }).catch(() => {});
+}
+function setCompactThreshold(value) {
+  const key = compactModelKey(curModel);
+  if (!key || !curModel) { toast("No active model"); return; }
+  const label = curModel.name || curModel.id || key;
+  const req = { type: "set_compact_threshold", provider: curModel.provider, modelId: curModel.id, threshold: value == null ? null : value };
+  // Keep the provider in sync if curModel arrived from an event without it.
+  if (!curModel.provider) { const hit = (modelsCache || []).find((x) => x && x.id === curModel.id); if (hit) req.provider = hit.provider; }
+  askCmdRec(req, 4000).then((d) => {
+    if (!d || d.ok === false) {
+      toast((d && d.error) || "Could not save compact threshold");
+      return;
+    }
+    applyCompactThresholdState(d);
+    if (modelPopOpen) { renderModelPop(); positionModelPop(); }
+    toast(value == null
+      ? "Compact threshold reset to default (" + compactThresholds.defaultThreshold + "%) for " + label
+      : "Compact threshold set to " + value + "% for " + label);
+  });
+}
 // "Agent teamwork" (Off / On) is owned by the bridge, not the browser: it is
 // whether the pi-crew and pi-dev-team packages are in pi's settings. get_state
 // reports the real value; toggling rewrites the package list and reloads pi.
@@ -5407,6 +5538,7 @@ function setModelPop(open) {
     renderModelPop();
     positionModelPop();
   }).catch(() => {});
+  loadCompactThresholds();
 }
 
 function mpHeader(title) {
@@ -5461,6 +5593,12 @@ function renderModelPop() {
     pop.appendChild(row("Model", modelLabel, { view: "model", badge: true }));
     pop.appendChild(row("Effort", thinkLabel, { view: "effort" }));
     pop.appendChild(row("Agent teamwork", teamworkOn ? "On" : "Off", { view: "teamwork" }));
+    {
+      const cKey = compactModelKey(curModel);
+      const cOverride = cKey ? compactThresholds.modelThresholds[cKey] : undefined;
+      const cLabel = cOverride !== undefined ? cOverride + "%" : "Default (" + compactThresholds.defaultThreshold + "%)";
+      pop.appendChild(row("Compact threshold", cLabel, { view: "compact" }));
+    }
     const statsTxt = (($("statsGrp") && $("statsGrp").textContent) || "").trim();
     const ctxTxt = (($("statsCtx") && $("statsCtx").textContent) || "").trim();
     const strip = [statsTxt && statsTxt !== "\u2014" ? statsTxt.replace(/\s+/g, "  ") : "", ctxTxt].filter(Boolean).join("   ");
@@ -5557,6 +5695,88 @@ function renderModelPop() {
     const hint = document.createElement("div");
     hint.className = "mpfoot";
     hint.textContent = "Off unloads pi-crew and pi-dev-team, then reloads.";
+    pop.appendChild(hint);
+    return;
+  }
+
+  if (modelPopView === "compact") {
+    pop.appendChild(mpHeader("Compact threshold"));
+    const key = compactModelKey(curModel);
+    if (!key) {
+      const e = document.createElement("div");
+      e.className = "mpgroup";
+      e.textContent = "No active model";
+      pop.appendChild(e);
+      return;
+    }
+    const hd = document.createElement("div");
+    hd.className = "mpgroup";
+    hd.textContent = (curModel && (curModel.name || curModel.id)) || key;
+    pop.appendChild(hd);
+    const def = compactThresholds.defaultThreshold;
+    const cur = compactThresholds.modelThresholds[key];
+    const choose = (value) => {
+      if (value === cur || (value == null && cur === undefined)) { setModelPop(false); return; }
+      setModelPop(false);
+      setCompactThreshold(value);
+    };
+    const option = (label, value) => {
+      const isCur = value == null ? cur === undefined : cur === value;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mpitem";
+      const nm = document.createElement("span");
+      nm.className = "mpname";
+      nm.textContent = label;
+      b.appendChild(nm);
+      if (isCur) {
+        const chk = document.createElement("span");
+        chk.className = "mpcheck";
+        chk.innerHTML = "&#10003;";
+        b.appendChild(chk);
+      }
+      b.onclick = () => choose(value);
+      pop.appendChild(b);
+    };
+    option("Default (" + def + "%)", null);
+    const presets = [30, 40, 50, 60, 70, 75, 80, 90, 95].filter((v) => v !== def);
+    if (!presets.includes(def) && def !== 85) presets.push(85);
+    presets.sort((a, b) => a - b);
+    for (const p of presets) option(p + "%", p);
+    const custom = document.createElement("div");
+    custom.className = "mpcustom";
+    const lab = document.createElement("span");
+    lab.textContent = "Custom (" + compactThresholds.min + "\u2013" + compactThresholds.max + ")";
+    const inp = document.createElement("input");
+    inp.type = "number";
+    inp.min = String(compactThresholds.min);
+    inp.max = String(compactThresholds.max);
+    inp.step = "1";
+    inp.value = cur !== undefined ? String(cur) : "";
+    inp.placeholder = String(def);
+    inp.setAttribute("aria-label", "Custom compact threshold percent");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Set";
+    const applyCustom = (ev) => {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      const v = Number(inp.value);
+      if (!Number.isFinite(v) || Math.round(v) !== v || v < compactThresholds.min || v > compactThresholds.max) {
+        toast("Threshold must be a whole number from " + compactThresholds.min + " to " + compactThresholds.max);
+        return;
+      }
+      choose(v);
+    };
+    btn.onclick = applyCustom;
+    inp.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") applyCustom(e);
+    };
+    custom.append(lab, inp, btn);
+    pop.appendChild(custom);
+    const hint = document.createElement("div");
+    hint.className = "mpfoot";
+    hint.textContent = "Per model, applied from the next prompt (same as /compact-threshold).";
     pop.appendChild(hint);
     return;
   }
@@ -5661,6 +5881,8 @@ function fetchSessions() {
         else sessionBusy.delete(normSession(s.file));
       }
       paintDrawer($("dfilter").value);
+      invalidateJobSurfaces();
+      refreshJobs();
     })
     .catch(() => toast("Could not list sessions"));
 }
@@ -9367,7 +9589,7 @@ es.onopen = () => {
   // Background jobs live in the bridge, not in the page: resync the list so a
   // reload shows what is still running (and can still be cancelled), and drop
   // anything the bridge no longer has.
-  askCmd("job_list").then((d) => syncJobs((d && d.jobs) || [])).catch(() => {});
+  refreshJobList();
   if ($("automationPage") && !$("automationPage").hidden) loadAutomations();
   refreshCrew();
   // The goal also lives in the bridge (it drives the auto-continue loop).

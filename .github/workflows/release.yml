@@ -38,6 +38,14 @@ jobs:
       - name: Bootstrap pinned pi runtime and extension packages
         shell: pwsh
         run: pwsh -NoProfile -File tools/ci-bootstrap-pi.ps1 -PiVersion 1.8.0
+      - name: Verify the pi-auto-compact patch
+        shell: pwsh
+        run: |
+          $patch = Join-Path $env:USERPROFILE ".pi\agent\npm\node_modules\pi-auto-compact\extensions\auto-compact.ts"
+          if (-not (Test-Path -LiteralPath $patch)) { throw "pi-auto-compact package is missing" }
+          if (-not (Select-String -LiteralPath $patch -Pattern "modelThresholds" -Quiet)) {
+            throw "pi-auto-compact per-model threshold patch was not applied"
+          }
       - name: Build zip and installer
         run: powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
       - name: Upload artifacts
