@@ -172,7 +172,7 @@ PATH entries and the payload. Your data in `.pi\agent` and your skills stay unle
 
 If you use plain pi, the repository root is also a Pi package: `package.json` exposes the
 `pi-remote`, `local-models`, `auto-continue`, `context-guard` and `session-memory` extensions plus the `appello-harness` skill, and
-includes the web UI. Install it from npm:
+includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.0 publish is pending):
 
 ```powershell
 pi install npm:appello-harness
