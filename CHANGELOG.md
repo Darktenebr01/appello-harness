@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Multiple live chats:** the bridge now keeps every opened chat alive in its own loopback-only pi worker process. Switching chats only changes which worker the UI talks to; the previous chat keeps generating, and its background jobs, automations, session memory and model/thinking state are preserved. New chats and saved sessions are opened in workers; the original interactive pi session remains the hub and stays alive as well. Worker output is tagged with its session path so background events do not overwrite the visible chat. Delete a chat to stop its worker; closing the bridge/app stops all workers.
+- **Multiple live chats:** the bridge now keeps every opened chat alive in its own loopback-only pi worker process. Switching chats only changes which worker the UI talks to; the previous chat keeps generating, and its background jobs, automations, session memory and model/thinking state are preserved. New chats and saved sessions are opened in workers; the original interactive pi session remains the hub and stays alive as well. Worker output is tagged with its session path so background events do not overwrite the visible chat. A spinner next to a chat title shows while its agent is generating. Delete a chat to stop its worker; closing the bridge/app stops all workers.
 
 ## 1.8
 

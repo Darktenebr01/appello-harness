@@ -36,6 +36,7 @@ compaction, context guard and automatic session memory/token trimming, and a one
   its own background pi worker process, so generation, background jobs, scheduled automations,
   session memory and model/thinking settings keep going while you use a different chat. Clicking a
   previously opened chat reconnects to the same worker; closing the bridge/app stops the workers.
+  A small spinner next to a chat's title shows while that chat's agent is generating.
 - **Native desktop app included.** The installer ships the self-contained WebView2 desktop shell
   (`desktop\AppelloHarness.exe`) and points the Desktop and Start Menu shortcuts at it. It opens
   maximized, starts the connected pi inside the harness in a hidden pseudo-console when the bridge is

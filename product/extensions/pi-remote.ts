@@ -475,12 +475,14 @@ export default function piRemote(pi: ExtensionAPI) {
     workers?: Map<string, any>;
     workerPromises?: Map<string, Promise<any>>;
     workerSeq?: number;
+    busySessions?: Set<string>;
   } =
     ((globalThis as any).__piRemoteShared ??= { replay: [], clients: new Set(), jobs: new Map() });
   SHARED.activeSessionFile ??= null;
   SHARED.workers ??= new Map();
   SHARED.workerPromises ??= new Map();
   SHARED.workerSeq ??= 0;
+  SHARED.busySessions ??= new Set();
   const replay: string[] = SHARED.replay;
   const clients = SHARED.clients;
   const WORKERS = SHARED.workers;
@@ -519,12 +521,21 @@ export default function piRemote(pi: ExtensionAPI) {
         if (file) payload = { ...payload, sessionFile: file };
       } catch { /* keep payload */ }
     }
+    trackSessionActivity(payload);
     emitLine(JSON.stringify(payload));
   }
   // Forward an event that already carries the identity of the session that
   // produced it (the multi-session worker proxy below).
   function broadcastRaw(obj: unknown) {
+    trackSessionActivity(obj);
     emitLine(JSON.stringify(obj));
+  }
+  function trackSessionActivity(event: any) {
+    if (!event || typeof event !== "object" || !event.sessionFile || !SHARED.busySessions) return;
+    const key = sessionKey(event.sessionFile);
+    if (!key) return;
+    if (event.type === "agent_start") SHARED.busySessions.add(key);
+    else if (event.type === "agent_settled" || event.type === "pi_exit") SHARED.busySessions.delete(key);
   }
   function respond(command: string, data: unknown, success = true) {
     broadcast({ type: "response", command, success, data });
@@ -2028,6 +2039,7 @@ export default function piRemote(pi: ExtensionAPI) {
   function workerExited(worker: any): void {
     if (worker.file) {
       const key = sessionKey(worker.file);
+      SHARED.busySessions?.delete(key);
       if (WORKERS.get(key) === worker) WORKERS.delete(key);
       if (WORKER_PROMISES.get(key) === worker.promise) WORKER_PROMISES.delete(key);
     }
@@ -2050,6 +2062,7 @@ export default function piRemote(pi: ExtensionAPI) {
     try { worker.child?.kill(); } catch { /* ignore */ }
     if (worker.file) {
       const key = sessionKey(worker.file);
+      SHARED.busySessions?.delete(key);
       if (WORKERS.get(key) === worker) WORKERS.delete(key);
     }
   }
@@ -3709,6 +3722,7 @@ export default function piRemote(pi: ExtensionAPI) {
             firstUser: (firstUser || anyUser).slice(0, 90),
             name: name.slice(0, 90),
             current: samePath(current, file),
+            busy: SHARED.busySessions?.has(sessionKey(file)) || false,
           });
         }
       }
