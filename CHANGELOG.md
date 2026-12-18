@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.1
+
+**Automation scheduling, automation session opening, and Local Launchers fixes.**
+- **Automation times that run at the configured local time:** the timezone conversion used by the automation scheduler overshot by twice the UTC offset (for America/Chicago, a 07:20 task was scheduled for 19:20). `computeNextRun` now computes the correct instant, and future repeating tasks already stored with the wrong time self-heal on the next scheduler tick. The existing task's next run was corrected to the next 07:20 local occurrence.
+- **Opening automation chats:** session ids were derived from the text after the last underscore, so `automation-auto_<id>` was opened as `<id>` and created an empty session. Session ids are now read from the session file header (with a first-underscore filename fallback). The worker map is also rekeyed to the worker's resolved session file, so the active chat always finds its worker instead of failing with "that background chat is not running yet".
+- **Local Launchers dialog:** `get_launchers` is now handled by the hub instead of the active chat worker, so the launcher folder and list still load if a worker is starting or unavailable.
+
 ## 1.9
 
 **Multiple live chats (headless by default), an on-demand pi console, per-chat memory isolation, a running indicator, and a New chats inherit memory toggle.**

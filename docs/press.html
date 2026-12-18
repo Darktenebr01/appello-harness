@@ -35,12 +35,19 @@
 
   <h2>Current release</h2>
   <ul>
-    <li><b>Version:</b> 1.9 (released December 18, 2026)</li>
-    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.exe</code></li>
+    <li><b>Version:</b> 1.9.1 (released December 18, 2026)</li>
+    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.1.exe</code></li>
     <li><b>Portable archive:</b> <code>appello-harness.zip</code> with SHA-256 sidecar</li>
-    <li><b>Android client:</b> <code>AppelloHarness-1.9.apk</code> (debug-signed, sideload; Android 8.0+)</li>
-    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.0 publish pending); install with <code>pi install npm:appello-harness</code></li>
-    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9">GitHub v1.9</a></li>
+    <li><b>Android client:</b> <code>AppelloHarness-1.9.1.apk</code> (debug-signed, sideload; Android 8.0+)</li>
+    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.1 publish pending); install with <code>pi install npm:appello-harness</code></li>
+    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.1">GitHub v1.9.1</a></li>
+  </ul>
+
+  <h2>What changed in 1.9.1</h2>
+  <ul>
+    <li><b>Automation scheduling fixed:</b> the timezone conversion could overshoot by twice the UTC offset, so a 07:20 task in America/Chicago was scheduled for 19:20. Repeating automation times now compute the configured local instant, and existing future schedules self-heal on the next scheduler tick.</li>
+    <li><b>Automation chats open correctly:</b> session ids are read from the session header, including ids containing underscores such as automation-auto_&lt;id&gt;, and the active worker map is rekeyed to the resolved file. Opening an automation chat no longer creates an empty session or fails with "that background chat is not running yet".</li>
+    <li><b>Local Launchers dialog fixed:</b> get_launchers is handled by the hub so the launcher folder and list load even while a background chat worker is starting or unavailable.</li>
   </ul>
 
   <h2>What changed in 1.9</h2>
@@ -56,7 +63,7 @@
     <li><a href="https://darktenebr01.github.io/appello-harness/">Website</a></li>
     <li><a href="https://darktenebr01.github.io/appello-harness/demo.html">Interactive live demo</a> (sample data, no installation)</li>
     <li><a href="https://darktenebr01.github.io/appello-harness/guides/">Setup guides</a></li>
-    <li><a href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.html">Release post</a></li>
+    <li><a href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.1.html">Release post</a></li>
     <li><a href="https://github.com/Darktenebr01/appello-harness">Source on GitHub</a></li>
     <li><a href="https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md">Changelog</a></li>
   </ul>

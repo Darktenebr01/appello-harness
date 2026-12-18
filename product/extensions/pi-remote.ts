@@ -418,8 +418,16 @@ function sessionKey(file?: string | null): string {
 }
 
 function sessionIdFromFile(file?: string | null): string {
-  const base = basename(String(file || "")).replace(/\.jsonl$/i, "");
-  const i = base.lastIndexOf("_");
+  const path = String(file || "");
+  try {
+    const first = readFileSync(path, "utf8").split("\n", 1)[0];
+    const header = JSON.parse(first);
+    if (header && typeof header.id === "string" && header.id) return header.id;
+  } catch { /* fall back to the filename */ }
+  const base = basename(path).replace(/\.jsonl$/i, "");
+  // Session ids can contain underscores (for example automation-auto_xxx);
+  // only the timestamp prefix before the first underscore is guaranteed safe.
+  const i = base.indexOf("_");
   return i >= 0 ? base.slice(i + 1) : base;
 }
 
@@ -1771,8 +1779,13 @@ export default function piRemote(pi: ExtensionAPI) {
     return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
   }
   function zonedTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, tz: string): number {
-    let guess = Date.UTC(year, month - 1, day, hour, minute, 0);
-    for (let i = 0; i < 3; i++) guess -= tzOffsetMs(guess, tz);
+    const target = Date.UTC(year, month - 1, day, hour, minute, 0);
+    let guess = target;
+    for (let i = 0; i < 3; i++) {
+      const next = target - tzOffsetMs(guess, tz);
+      if (next === guess) break;
+      guess = next;
+    }
     return guess;
   }
   function computeNextRun(task: AutomationTask, fromMs: number): number | null {
@@ -1974,6 +1987,7 @@ export default function piRemote(pi: ExtensionAPI) {
   const PARENT_ONLY_COMMANDS = new Set([
     "switch_session", "new_session", "delete_session",
     "open_console", "close_console",
+    "get_launchers",
     "get_automations", "create_automation", "update_automation",
     "delete_automation", "run_automation",
     "get_workspaces", "add_workspace", "remove_workspace",
@@ -2294,7 +2308,19 @@ export default function piRemote(pi: ExtensionAPI) {
         try {
           const res = await workerRequest(worker, "/debug", "GET", undefined, 5000);
           const data = JSON.parse(res.text || "{}");
-          if (typeof data.sessionFile === "string" && data.sessionFile) worker.file = data.sessionFile;
+          if (typeof data.sessionFile === "string" && data.sessionFile) {
+            worker.file = data.sessionFile;
+            worker.cwd = fileCwd(worker.file) || cwd;
+            // The worker may resolve a different file than the one requested
+            // (for example an older automation id); keep WORKERS keyed by the
+            // real file so the active chat can always find its worker.
+            const passedKey = sessionKey(opts.file);
+            const actualKey = sessionKey(worker.file);
+            if (actualKey !== passedKey) {
+              if (WORKERS.get(passedKey) === worker) WORKERS.delete(passedKey);
+              WORKERS.set(actualKey, worker);
+            }
+          }
         } catch { /* keep the path we passed */ }
       }
       attachWorkerEvents(worker);
@@ -2761,8 +2787,20 @@ export default function piRemote(pi: ExtensionAPI) {
   }
   function automationTick() {
     const now = Date.now();
+    let repaired = false;
     for (const task of automationTasks) {
       if (task.status !== "enabled" || automationRunning.has(task.id)) continue;
+      // Earlier builds could store a repeating task's next run hours in the
+      // future because of the timezone conversion bug. Re-derive any future
+      // repeating schedule so existing tasks self-heal after the upgrade.
+      if (task.repeat !== "once" && task.nextRunAt && task.nextRunAt > now) {
+        const expected = computeNextRun(task, now);
+        if (expected && expected !== task.nextRunAt) {
+          task.nextRunAt = expected;
+          task.updatedAt = now;
+          repaired = true;
+        }
+      }
       if (!task.nextRunAt) {
         const next = computeNextRun(task, now);
         if (next) { task.nextRunAt = next; task.updatedAt = now; saveAutomations(); }
@@ -2776,6 +2814,7 @@ export default function piRemote(pi: ExtensionAPI) {
         runAutomationTask(task, false);
       }
     }
+    if (repaired) { saveAutomations(); broadcastAutomations(); }
   }
   function startAutomationScheduler() {
     if (SHARED.automationTimer) { try { clearInterval(SHARED.automationTimer); } catch { /* ignore */ } }

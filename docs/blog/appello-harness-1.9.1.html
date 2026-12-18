@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appello Harness 1.9.1 — Automation Scheduling, Automation Chats, and Local Launchers Fixed</title>
+<meta name="description" content="Appello Harness 1.9.1 fixes automation scheduling in local timezones, opening automation chats with underscore session ids, and the Local Launchers dialog.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.1.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Appello Harness 1.9.1 — Automation Scheduling, Automation Chats, and Local Launchers Fixed">
+<meta property="og:description" content="A small fix release for timezone-correct automation runs, automation chat hand-off, and the Local Launchers dialog.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.1.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Appello Harness 1.9.1: automation scheduling, automation chats, and Local Launchers fixed","description":"Release notes for the Appello Harness 1.9.1 fixes.","datePublished":"2026-12-18","dateModified":"2026-12-18","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.1.html","image":"https://darktenebr01.github.io/appello-harness/ui-overview.png"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../blog/">Blog</a> / Appello Harness 1.9.1</p>
+  <p class="eyebrow">Release · 1.9.1</p>
+  <h1>Appello Harness 1.9.1: automation scheduling, automation chats, and Local Launchers fixed</h1>
+  <p class="meta">December 18, 2026 · by Darktenebr01</p>
+  <p class="lead">Version 1.9.1 is a focused fix release for the scheduled Automation workflows that ship with Appello Harness. It corrects the local-time schedule calculation, makes automation session chats open under their real session id, and keeps the Local Launchers dialog working while background chats are starting.</p>
+
+  <h2>Automations now run at the configured local time</h2>
+  <p>The scheduler's timezone conversion overshot by twice the UTC offset. In America/Chicago that meant a task set for <code>07:20</code> was stored with a next run at <code>19:20</code>. The conversion now solves for the correct UTC instant, so <code>07:20</code> means 07:20 local. Existing repeating tasks whose stored future time is wrong are re-derived on the next scheduler tick; they do not need to be recreated.</p>
+  <p>Other parts of automation execution are unchanged: tasks still run in their chosen workspace and timezone, background jobs stay visible, and a running automation is protected from duplicate starts.</p>
+
+  <h2>Automation chats open correctly</h2>
+  <p>Session ids can contain underscores, as automation sessions do (<code>automation-auto_&lt;id&gt;</code>). Version 1.9.1 reads the id from the session file header, with a first-underscore filename fallback for older files. It also rekeys the background worker map to the session file the worker actually resolved. Opening an automation chat no longer creates an empty session in its place or fails with "that background chat is not running yet".</p>
+
+  <h2>Local Launchers dialog</h2>
+  <p>The launcher folder is global to the hub, so <code>get_launchers</code> is now answered by the hub rather than by the active background chat worker. The Local Launchers dialog shows the real folder and files even while a worker is starting, restarting, or unavailable.</p>
+
+  <h2>Upgrading</h2>
+  <p>Download <code>AppelloHarness-Setup-1.9.1.exe</code> from the <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.1">v1.9.1 release</a> and run it. Settings, sessions, credentials, skills and your launchers folder stay in place. A running bridge is restarted so the fixed extension and scheduler load, and existing automation schedules are corrected automatically.</p>
+  <p>The portable <code>appello-harness.zip</code>, the debug-signed Android client (<code>AppelloHarness-1.9.1.apk</code>) and SHA-256 checksums are on the same release page. The npm package remains at 1.8.0; publishing 1.9.1 is pending a refreshed npm login.</p>
+  <p>The live browser demo and the guides have been refreshed for 1.9.1. The 1.9 release post remains available for the multi-chat, on-demand pi console and memory-isolation changes.</p>
+
+  <div class="note">Appello Harness is an independent open-source project for the pi coding agent. pi is developed by pi.dev and is not affiliated with this project.</div>
+  <p><a class="readmore" href="../blog/">← All posts</a> · <a href="appello-harness-1.9.html">Read the 1.9 release post</a> · <a href="../guides/">Guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · MIT license</p>
+  </div>
+</footer>
+</body>
+</html>
