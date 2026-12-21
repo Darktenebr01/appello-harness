@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appello Harness 1.9.8 — Teamwork That Survives a Busy Chat</title>
+<meta name="description" content="Appello Harness 1.9.8 makes agent teamwork reliable: team templates ship, the reload after a teamwork toggle can no longer be dropped, and agent calls are forced synchronous.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.8.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Appello Harness 1.9.8 — Teamwork That Survives a Busy Chat">
+<meta property="og:description" content="Team templates ship, the teamwork reload persists, and agent calls are forced synchronous.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.8.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Appello Harness 1.9.8: teamwork that survives a busy chat","description":"Release notes for Appello Harness 1.9.8.","datePublished":"2026-12-21","dateModified":"2026-12-21","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.8.html","image":"https://darktenebr01.github.io/appello-harness/ui-overview.png"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../blog/">Blog</a> / Appello Harness 1.9.8</p>
+  <p class="eyebrow">Release · 1.9.8</p>
+  <h1>Appello Harness 1.9.8: teamwork that survives a busy chat</h1>
+  <p class="meta">December 21, 2026 · by Darktenebr01</p>
+  <p class="lead">Version 1.9.8 makes agent teamwork reliable: team templates ship in the release, the reload after a teamwork toggle can no longer be dropped, and agent calls are forced synchronous so teammates actually come online.</p>
+
+  <h2>Why team runs were failing</h2>
+  <p>Three things combined. Async <code>Agent</code> calls returned "Agent started" but their workers never ran — the background queue is ephemeral, and a lead that keeps streaming never flushes it, so the teammates vanished when the session ended. Flipping the Agent teamwork switch during a busy chat retried its reload for 30 seconds and then gave up, leaving the packages in <code>settings.json</code> without their tools loaded. And the team templates page existed only in a working-copy install, never committed — a fresh release simply lacked the feature.</p>
+
+  <h2>What changed</h2>
+  <ul>
+    <li><b>Team templates ship:</b> the More → Team templates page, its four bridge commands (<code>get_team_templates</code>, <code>create_team_template</code>, <code>update_team_template</code>, <code>delete_team_template</code>) and the skill docs are committed, so releases include them.</li>
+    <li><b>The teamwork reload persists:</b> when a toggle arrives mid-stream, the bridge now queues <code>/remote-reload</code> at the next turn boundary instead of giving up, so packages and loaded tools can no longer diverge.</li>
+    <li><b>Agent calls are synchronous:</b> interactive <code>Agent</code>/<code>crew_agent</code> calls with <code>run_in_background=true</code> are rewritten to sync, because async agents vanish in this setup. The teamwork nudge now says one synchronous Agent call per role.</li>
+  </ul>
+  <p>Subagent model routing also benefits: <code>pi-crew.json</code>'s <code>runtime.modelFallback</code> chain is exercised end to end, so a pinned subagent model with <code>maxAutoFallbacks: 0</code> keeps every teammate on one model.</p>
+
+  <h2>Upgrade</h2>
+  <p>Download <code>AppelloHarness-Setup-1.9.8.exe</code> from the <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.8">v1.9.8 release</a> and run it, or accept the in-client update from Settings. Settings, credentials, sessions and the bridge token stay in place. The portable <code>appello-harness.zip</code>, the debug-signed Android client (<code>AppelloHarness-1.9.8.apk</code>) and SHA-256 checksums are on the same release page.</p>
+  <p>The npm package remains at 1.8.0; publishing 1.9.8 is pending. The 1.9.7 release post remains available for the image-and-text-in-one-turn fix.</p>
+
+  <div class="note">Appello Harness is an independent open-source project for the pi coding agent. pi is developed by pi.dev and is not affiliated with this project.</div>
+  <p><a class="readmore" href="../blog/">← All posts</a> · <a href="appello-harness-1.9.7.html">Read the 1.9.7 release post</a> · <a href="../guides/">Guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · MIT license</p>
+  </div>
+</footer>
+</body>
+</html>

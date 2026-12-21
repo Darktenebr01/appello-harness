@@ -35,12 +35,19 @@
 
   <h2>Current release</h2>
   <ul>
-    <li><b>Version:</b> 1.9.7 (released December 21, 2026)</li>
-    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.7.exe</code></li>
+    <li><b>Version:</b> 1.9.8 (released December 21, 2026)</li>
+    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.8.exe</code></li>
     <li><b>Portable archive:</b> <code>appello-harness.zip</code> with SHA-256 sidecar</li>
-    <li><b>Android client:</b> <code>AppelloHarness-1.9.7.apk</code> (debug-signed, sideload; Android 8.0+)</li>
-    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.7 publish pending); install with <code>pi install npm:appello-harness</code></li>
-    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.7">GitHub v1.9.7</a></li>
+    <li><b>Android client:</b> <code>AppelloHarness-1.9.8.apk</code> (debug-signed, sideload; Android 8.0+)</li>
+    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.8 publish pending); install with <code>pi install npm:appello-harness</code></li>
+    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.8">GitHub v1.9.8</a></li>
+  </ul>
+
+  <h2>What changed in 1.9.8</h2>
+  <ul>
+    <li><b>Team templates ship:</b> the More → Team templates page, its four bridge commands and the skill docs are committed to the repo, so installs from the release include team templates instead of only the working-copy install.</li>
+    <li><b>Teamwork reload no longer drops:</b> toggling Agent teamwork during a busy chat now queues the reload at the next turn boundary instead of giving up after 30 seconds, so packages and loaded tools can no longer diverge.</li>
+    <li><b>Synchronous agent calls:</b> interactive Agent/crew_agent calls are forced synchronous because async agents vanish in this setup, and the teamwork nudge says one synchronous Agent call per role.</li>
   </ul>
 
   <h2>What changed in 1.9.7</h2>

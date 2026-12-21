@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.8
+
+**Teamwork that survives a busy chat, and team templates ship.**
+
+- **Team templates committed:** the More → Team templates page, its bridge commands (`get_team_templates`, `create_team_template`, `update_team_template`, `delete_team_template`) and the skill docs describing them existed only in the installed working copy; they are now part of the repo and this release.
+- **Teamwork reload no longer drops:** flipping Agent teamwork while a chat was streaming retried for 30 seconds and then gave up, leaving the packages in `settings.json` without their tools loaded. It now queues `/remote-reload` at the next turn boundary, so the reload always lands.
+- **Agent calls forced synchronous:** interactive `Agent`/`crew_agent` calls with `run_in_background=true` are rewritten to synchronous, because async agents vanish in this setup; the teamwork nudge now says one synchronous Agent call per role.
+
 ## 1.9.7
 
 **Attached images and prompt text now reach the agent in one turn.**
