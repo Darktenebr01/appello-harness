@@ -9333,7 +9333,7 @@ function syncQueueSendBtn() {
   btn.hidden = !has;
 }
 
-const TEAMWORK_NUDGE = "Agent teamwork is on. When the user asks for a team, a Team Lead, or specialist teammates, act as Team Lead and call the pi-crew `Agent` tool to bring the required teammate roles online before doing their work (one synchronous Agent call per role; never set run_in_background — background agents are dropped in this setup). Do not classify team requests as tiny, do not use dev_team_brief as a substitute for Agent, and do not say teammates are online until Agent calls have returned. For ordinary single-agent tasks, delegate where it helps.";
+const TEAMWORK_NUDGE = "Agent teamwork is on. When the user asks for a team, a Team Lead, or specialist teammates, act as Team Lead and call the pi-crew `Agent` tool to bring the required teammate roles online before doing their work (one synchronous Agent call per role; never set run_in_background — background agents are dropped in this setup). Do not classify team requests as tiny, do not use dev_team_brief as a substitute for Agent, and do not say teammates are online until Agent calls have returned. If an Agent call fails (for example model exhaustion), retry it once with the same roles instead of bash-probing pi-crew internals or reacting to hook advisories. For ordinary single-agent tasks, delegate where it helps.";
 
 function buildSendText(text, files) {
   let sendText = planMode && text && !text.startsWith("/") && !text.startsWith("!")

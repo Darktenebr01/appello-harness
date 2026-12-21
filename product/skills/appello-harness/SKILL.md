@@ -374,6 +374,11 @@ live session. Clean temp files; `rm -rf` is blocked by the destructive guard, us
   issues; prefer sync runs in this setup.
 - pi-crew `agents.overrides.*.thinking = "high"` is set for all built-in agents in
   `pi-crew.json`.
+- pi-crew hermetic workers (`--no-extensions`, default ON) strip the custom model providers
+  from crew workers, so a pinned llama.cpp/ollama subagent model fails with "Model not
+  found". The bridge sets `PI_CREW_HERMETIC_WORKERS=0` at extension load; if a live worker
+  still cannot resolve its model, set `runtime.hermeticWorkers: false` in
+  `~/.pi/agent/pi-crew.json` as well.
 - `settings.json` is rewritten by `setTeamwork`: serialize with 2-space indent + trailing
   newline and keep every unknown key intact.
 - Reloading extensions drops `cmdCtxRef` in the new instance; `reloadExtensions()` falls

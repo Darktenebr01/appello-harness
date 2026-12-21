@@ -726,14 +726,15 @@ export default function piRemote(pi: ExtensionAPI) {
   // Headless pi processes spawned by the automation scheduler must not start
   // a second bridge/server; the interactive instance owns the web UI.
   // They also get the headless-mode tool guards above.
+  // pi-crew workers default to hermetic --no-extensions, which strips both the
+  // ambient web tools (web-tools.ts registers web_search_bing/web_fetch_research;
+  // pi-dev-team contributes web_fetch) and the custom model providers in
+  // models.json — a hermetic worker then reports "Model not found" for llama.cpp
+  // or ollama pins. Let every session load the normal extension stack; the
+  // crew-depth guard below still prevents duplicate bridges.
+  if (!process.env.PI_CREW_HERMETIC_WORKERS) process.env.PI_CREW_HERMETIC_WORKERS = "0";
+  if (!process.env.PI_TEAMS_HERMETIC_WORKERS) process.env.PI_TEAMS_HERMETIC_WORKERS = "0";
   if (process.env.APPELLO_AUTOMATION_CHILD === "1") {
-    // Research subagents need the ambient web tools (web-tools.ts registers
-    // web_search_bing/web_fetch_research; pi-dev-team contributes web_fetch).
-    // pi-crew workers default to hermetic --no-extensions, which would strip
-    // those tools. Let automation workers load the normal extension stack;
-    // the crew-depth guard below still prevents duplicate bridges.
-    if (!process.env.PI_CREW_HERMETIC_WORKERS) process.env.PI_CREW_HERMETIC_WORKERS = "0";
-    if (!process.env.PI_TEAMS_HERMETIC_WORKERS) process.env.PI_TEAMS_HERMETIC_WORKERS = "0";
     // Descendant workers inherit APPELLO_AUTOMATION_CHILD; force their nested
     // agents synchronous too, but only the top-level child gets the
     // main-session guidance injected into its system prompt.
