@@ -3676,13 +3676,27 @@ export default function piRemote(pi: ExtensionAPI) {
         });
         return respond(rec.type, null);
 
-      case "prompt_image":
-        // Base64 image attached from the web UI (/upload or data URL).
-        pi.sendUserMessage(
-          [{ type: "text", text: rec.message || "" }, { type: "image", data: rec.data, mimeType: rec.mimeType || "image/png" }],
-          { deliverAs: rec.streamingBehavior === "steer" ? "steer" : "followUp" },
-        );
+      case "prompt_image": {
+        // Base64 image(s) attached from the web UI (/upload or data URL).
+        // The typed text and every attached image go out as ONE user message
+        // so the agent answers the picture and the text in the same turn.
+        // Legacy clients send a single `data`/`mimeType` pair; accept that too.
+        const imgs = Array.isArray(rec.images) && rec.images.length
+          ? rec.images
+          : rec.data ? [{ data: rec.data, mimeType: rec.mimeType }] : [];
+        const parts: any[] = [];
+        if (rec.message) parts.push({ type: "text", text: rec.message });
+        for (const im of imgs) {
+          if (im && typeof im.data === "string" && im.data) {
+            parts.push({ type: "image", data: im.data, mimeType: im.mimeType || "image/png" });
+          }
+        }
+        if (!parts.length) return respond(rec.type, null);
+        pi.sendUserMessage(parts, {
+          deliverAs: rec.streamingBehavior === "steer" ? "steer" : "followUp",
+        });
         return respond(rec.type, null);
+      }
 
       case "prompt_clipboard":
         // Attach the newest TUI clipboard paste (pi-clipboard-*.png in TEMP),

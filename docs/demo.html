@@ -10373,12 +10373,16 @@ function deliverItem(item, behavior) {
     cmd({ type: "prompt", message: item.sendText, streamingBehavior: behavior });
     return;
   }
+  // Images and the typed text travel in ONE prompt_image message so the agent
+  // answers the picture and the text in the same turn, not two separate turns.
+  const payload = { type: "prompt_image", streamingBehavior: behavior, images: [] };
   for (const img of images) {
     const b64 = (img.dataUrl || "").split(",")[1] || "";
     const mime = ((img.dataUrl || "").match(/^data:([^;]+);/) || [, "image/png"])[1];
-    cmd({ type: "prompt_image", message: "", data: b64, mimeType: mime, streamingBehavior: behavior });
+    payload.images.push({ data: b64, mimeType: mime });
   }
-  if (item.text) cmd({ type: "prompt", message: item.sendText, streamingBehavior: behavior });
+  if (item.sendText) payload.message = item.sendText;
+  cmd(payload);
 }
 
 function commitQueueEdit() {
