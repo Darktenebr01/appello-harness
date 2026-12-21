@@ -1624,6 +1624,8 @@
   /* ---------- automation tasks page (overlays the chat panel) ---------- */
   #automationPage { position: absolute; inset: 0; z-index: 30; background: var(--panel); min-height: 0; }
   #automationPage[hidden] { display: none; }
+  #teamPage { position: absolute; inset: 0; z-index: 30; background: var(--panel); min-height: 0; }
+  #teamPage[hidden] { display: none; }
   body.automation-open #right { display: none; }
   .autos-shell { display: flex; width: 100%; height: 100%; min-height: 0; }
   .autos-main { flex: 1 1 0; min-width: 0; overflow-y: auto; padding: 36px clamp(22px, 5vw, 84px) 64px; }
@@ -1670,6 +1672,7 @@
   .autos-actions button { border: 1px solid var(--s5); border-radius: 8px; background: var(--panel); color: var(--t3); padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
   .autos-actions button:hover { border-color: var(--accent-dim); color: var(--fg); filter: none; }
   .autos-actions button.danger:hover { border-color: var(--red-border); color: var(--red-soft); }
+  .autos-actions button:disabled { opacity: .45; cursor: not-allowed; }
   #dialog .card.livedlg { width: min(780px, 100%); max-width: 780px; height: min(84vh, 820px); display: flex; flex-direction: column; overflow: hidden; }
   .live-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
   .live-statusline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 11.5px; color: var(--t2); }
@@ -1731,6 +1734,13 @@
   .autos-form-foot button { border: 1px solid var(--s5); border-radius: 8px; background: var(--panel); color: var(--t3); padding: 8px 16px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .autos-form-foot button[type="submit"] { background: var(--t5); color: var(--bg); border-color: transparent; }
   .autos-form-foot button:hover { filter: brightness(1.06); }
+  .team-notice {
+    margin: 0 0 12px; padding: 9px 12px; border-radius: 10px;
+    border: 1px solid var(--yellow-border); background: var(--yellow-bg);
+    color: var(--yellow-soft); font-size: 12.5px; line-height: 1.45;
+  }
+  .team-hint { margin: 0 0 12px; font-size: 12px; line-height: 1.5; color: var(--dim); }
+  .team-prompt { min-height: 320px !important; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; font-size: 12px !important; }
   @media (max-width: 760px) {
     .autos-main { padding: 22px 16px 50px; }
     .autos-recgrid { grid-template-columns: 1fr; }
@@ -2046,6 +2056,56 @@
           <div class="autos-form-foot">
             <button id="autosDiscard" type="button">Discard</button>
             <button id="autosSubmit" type="submit">Create</button>
+          </div>
+        </form>
+      </aside>
+    </div>
+  </div>
+  <div id="teamPage" hidden>
+    <div class="autos-shell">
+      <section class="autos-main">
+        <div class="autos-content">
+          <div class="autos-head">
+            <div class="autos-titlewrap">
+              <button id="teamsBack" class="autos-back" type="button" title="Back to chat" aria-label="Back to chat"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 3.4L5 8l4.6 4.6"/></svg></button>
+              <h2 class="autos-title">Team templates</h2>
+            </div>
+            <div class="autos-new">
+              <button id="teamsNewBtn" class="autos-newbtn" type="button">+ New</button>
+            </div>
+          </div>
+          <div id="teamsNotice" class="team-notice" hidden></div>
+          <p class="team-hint">Each template opens a new chat, adds the pi-crew Agent policy, and sends its saved prompt.</p>
+          <div class="autos-search"><input id="teamsSearch" type="search" placeholder="Search team templates" autocomplete="off"></div>
+          <div id="teamsList" class="autos-list"></div>
+        </div>
+      </section>
+      <aside id="teamsPanel" class="autos-panel" hidden>
+        <div class="autos-panel-head">
+          <span id="teamsPanelTitle">Create team template</span>
+          <button id="teamsPanelClose" type="button" title="Close" aria-label="Close">&#10005;</button>
+        </div>
+        <form id="teamsForm" class="autos-form" autocomplete="off">
+          <div class="autos-field">
+            <label for="teamsName">Team template name</label>
+            <input id="teamsName" type="text" maxlength="120" placeholder="E.g. Standby investigation team" required>
+          </div>
+          <div class="autos-field">
+            <label for="teamsDescription">Description</label>
+            <input id="teamsDescription" type="text" maxlength="600" placeholder="What this team is for">
+          </div>
+          <div class="autos-field">
+            <label for="teamsWorkspace">Workspace</label>
+            <select id="teamsWorkspace"></select>
+          </div>
+          <div class="autos-field">
+            <label for="teamsPrompt">Team prompt</label>
+            <textarea id="teamsPrompt" class="team-prompt" maxlength="50000" placeholder="Team roles, project context, rules, activation commands and deliverables.&#10;&#10;Start the team with the pi-crew Agent tool." required></textarea>
+          </div>
+          <p class="autos-section-sub">The saved prompt is the team configuration. Starting this template opens a new chat, adds the pi-crew Agent policy, and sends the prompt.</p>
+          <div class="autos-form-foot">
+            <button id="teamsDiscard" type="button">Discard</button>
+            <button id="teamsSubmit" type="submit">Create</button>
           </div>
         </form>
       </aside>
@@ -3993,7 +4053,11 @@ function handleEvent(ev) {
     case "compaction_end": setStreaming(streaming); break;
     case "extension_ui_request": handleUiRequest(ev); break;
     case "pi_exit": setStreaming(false); statusEl.textContent = " \u2014 pi exited"; break;
-    case "teamwork": teamworkOn = !!ev.enabled; refreshCrewBadge(); break;
+    case "teamwork":
+      teamworkOn = !!ev.enabled;
+      refreshCrewBadge();
+      if ($("teamPage") && !$("teamPage").hidden) renderTeamTemplates();
+      break;
     case "teamwork_error": toast("Agent teamwork: " + (ev.message || "failed")); break;
     case "compact_thresholds": {
       applyCompactThresholdState(ev);
@@ -4004,6 +4068,11 @@ function handleEvent(ev) {
       if (Array.isArray(ev.automations)) automationTasks = ev.automations;
       renderAutomations();
       fetchSessions();
+      break;
+    }
+    case "team_templates_changed": {
+      if (Array.isArray(ev.templates)) teamTemplates = ev.templates;
+      if ($("teamPage") && !$("teamPage").hidden) renderTeamTemplates();
       break;
     }
     case "session_switched": {
@@ -4019,6 +4088,7 @@ function handleEvent(ev) {
       refreshJobList();
       setTimeout(refreshSessionMemory, 300);
       if (pendingAutomationPrompt != null) setTimeout(applyPendingAutomationPrompt, 300);
+      if (pendingTeamStart) setTimeout(applyPendingTeamStart, 450);
       askCmd("get_todos").then((d) => {
         if (d && Array.isArray(d.todos)) applyTodos(d.todos);
       }).catch(() => {});
@@ -4049,7 +4119,11 @@ function handleEvent(ev) {
       }
       break;
     }
-    case "session_switch_error": setStreaming(false); toast("Switch failed: " + (ev.message || "")); break;
+    case "session_switch_error":
+      setStreaming(false);
+      clearPendingTeamStart();
+      toast("Switch failed: " + (ev.message || ""));
+      break;
     case "session_renamed": {
       const list = drawerData.sessions || [];
       const cur = list.find((s) => s.current);
@@ -7422,7 +7496,7 @@ function paintDrawer(filter) {
       });
     };
     row.append(nwrap, tm, del);
-    row.onclick = () => { closeAutomationPage(); cmd({ type: "switch_session", file: s.file }); closeDrawer(); };
+    row.onclick = () => { closeAutomationPage(); closeTeamPage(); cmd({ type: "switch_session", file: s.file }); closeDrawer(); };
     return row;
   };
 
@@ -7482,7 +7556,7 @@ function paintDrawer(filter) {
   invalidateJobSurfaces();
   renderJobSurfaces();
 }
-$("dnewsess").onclick = () => { closeAutomationPage(); cmd({ type: "new_session" }); closeDrawer(); };
+$("dnewsess").onclick = () => { closeAutomationPage(); closeTeamPage(); cmd({ type: "new_session" }); closeDrawer(); };
 $("dsearchbtn").onclick = () => {
   const i = $("dfilter");
   i.hidden = !i.hidden;
@@ -8068,7 +8142,7 @@ function openAutomationPanel(task) {
 function closeAutomationPage() {
   const page = $("automationPage");
   if (page) page.hidden = true;
-  document.body.classList.remove("automation-open");
+  syncPageOverlayClass();
   const menu = $("autosNewMenu");
   if (menu) menu.hidden = true;
   closeAutomationPanel();
@@ -8078,10 +8152,11 @@ function openAutomationPage() {
   closeMenuPop();
   if (typeof closeAllPopovers === "function") closeAllPopovers();
   closeDrawer();
+  closeTeamPage();
   const page = $("automationPage");
   if (!page) return;
   page.hidden = false;
-  document.body.classList.add("automation-open");
+  syncPageOverlayClass();
   $("autosPanel").hidden = true;
   $("autosNewMenu").hidden = true;
   automationEditingId = null;
@@ -8109,6 +8184,237 @@ function automationPrefillComposer(text) {
   setTimeout(applyPendingAutomationPrompt, 3000);
 }
 function automationDialog() { openAutomationPage(); }
+
+// ---------- team templates (saved pi-crew team configurations) ----------
+const TEAM_ICON_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5.4" r="2.2"/><path d="M2.5 13c.5-2 2-3 3.5-3s3 1 3.5 3"/><path d="M9.7 3.6a2.1 2.1 0 0 1 0 4M11.3 10.2c1.2.3 2.1 1.3 2.5 2.8"/></svg>';
+let teamTemplates = [];
+let teamTemplateWorkspaces = [];
+let teamTemplateSearch = "";
+let teamTemplateEditingId = null;
+let pendingTeamStart = null;
+let pendingTeamStartTimer = 0;
+
+function teamTemplatesDialog() { openTeamPage(); }
+async function loadTeamTemplates() {
+  const d = await askCmdRec({ type: "get_team_templates" }, 8000);
+  if (!d) return;
+  if (Array.isArray(d.templates)) teamTemplates = d.templates;
+  if (Array.isArray(d.workspaces)) teamTemplateWorkspaces = d.workspaces;
+  renderTeamTemplates();
+}
+function populateTeamTemplateWorkspaces(selected) {
+  const sel = $("teamsWorkspace");
+  const prev = selected !== undefined ? selected : sel.value;
+  sel.innerHTML = "";
+  const add = (name, path) => {
+    const o = document.createElement("option");
+    o.value = path;
+    o.textContent = name || autosBaseName(path);
+    o.title = path;
+    sel.appendChild(o);
+  };
+  add("Current workspace at start", "");
+  const seen = new Set();
+  const push = (name, path) => {
+    if (!path) return;
+    const key = String(path).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    add(name, path);
+  };
+  for (const w of teamTemplateWorkspaces || []) push(w.name, w.path);
+  for (const w of drawerData.workspaces || []) push(w.name, w.path);
+  push("", autosCurrentCwd());
+  if (prev) push(autosBaseName(prev), prev);
+  sel.value = prev ? prev : "";
+  if (sel.selectedIndex < 0) sel.value = "";
+}
+function openTeamTemplatePanel(template) {
+  teamTemplateEditingId = template ? template.id : null;
+  $("teamsPanelTitle").textContent = template ? "Edit team template" : "Create team template";
+  $("teamsSubmit").textContent = template ? "Save" : "Create";
+  $("teamsName").value = template ? template.name || "" : "";
+  $("teamsDescription").value = template ? template.description || "" : "";
+  $("teamsPrompt").value = template ? template.prompt || "" : "";
+  const ws = template ? template.workspace || "" : autosCurrentCwd();
+  populateTeamTemplateWorkspaces(ws);
+  $("teamsPanel").hidden = false;
+  setTimeout(() => { try { $("teamsName").focus(); } catch { /* ignore */ } }, 30);
+}
+function closeTeamTemplatePanel() {
+  $("teamsPanel").hidden = true;
+  teamTemplateEditingId = null;
+}
+function syncPageOverlayClass() {
+  const a = $("automationPage"), t = $("teamPage");
+  document.body.classList.toggle("automation-open", !!((a && !a.hidden) || (t && !t.hidden)));
+}
+function closeTeamPage() {
+  const page = $("teamPage");
+  if (page) page.hidden = true;
+  closeTeamTemplatePanel();
+  syncPageOverlayClass();
+}
+function openTeamPage() {
+  closeDialog();
+  closeMenuPop();
+  if (typeof closeAllPopovers === "function") closeAllPopovers();
+  closeDrawer();
+  closeAutomationPage();
+  const page = $("teamPage");
+  if (!page) return;
+  page.hidden = false;
+  syncPageOverlayClass();
+  $("teamsPanel").hidden = true;
+  teamTemplateEditingId = null;
+  teamTemplateSearch = "";
+  const search = $("teamsSearch");
+  if (search) search.value = "";
+  renderTeamTemplates();
+  loadTeamTemplates();
+  cmd({ type: "get_state" });
+}
+function renderTeamTemplates() {
+  const page = $("teamPage");
+  if (!page || page.hidden) return;
+  const notice = $("teamsNotice");
+  if (notice) {
+    notice.hidden = teamworkOn;
+    if (!teamworkOn) notice.textContent = "Agent teamwork is off. Team templates need the pi-crew Agent tool; turn Agent teamwork on in the Model menu before starting a team.";
+  }
+  const list = $("teamsList");
+  if (!list) return;
+  const q = teamTemplateSearch.trim().toLowerCase();
+  const filtered = teamTemplates.filter((t) => {
+    if (!q) return true;
+    const hay = [t.name, t.description, t.prompt, t.workspace || ""].join(" ").toLowerCase();
+    return hay.indexOf(q) >= 0;
+  }).slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  list.innerHTML = "";
+  if (!filtered.length) {
+    const empty = document.createElement("div");
+    empty.className = "autos-empty";
+    empty.innerHTML = TEAM_ICON_SVG;
+    const p = document.createElement("p");
+    p.textContent = q ? "No team templates match your search." : "No team templates yet. Save a team prompt and workspace once, then start it in a new chat.";
+    empty.appendChild(p);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = q ? "Clear search" : "Create team template";
+    btn.onclick = () => {
+      if (q) {
+        teamTemplateSearch = "";
+        $("teamsSearch").value = "";
+        renderTeamTemplates();
+      } else {
+        openTeamTemplatePanel(null);
+      }
+    };
+    empty.appendChild(btn);
+    list.appendChild(empty);
+    return;
+  }
+  for (const t of filtered) {
+    const card = document.createElement("article");
+    card.className = "autos-card";
+    const wsLabel = t.workspace ? autosBaseName(t.workspace) : "Current workspace at start";
+    card.innerHTML =
+      '<div class="autos-card-top"><h3>' + esc(t.name) + '</h3><span class="autos-badge enabled">Team</span></div>' +
+      '<div class="autos-meta">Workspace: ' + esc(wsLabel) + "</div>" +
+      (t.description ? '<div class="autos-meta">' + esc(t.description) + "</div>" : "") +
+      '<div class="autos-instr">' + esc(t.prompt) + "</div>";
+    const actions = document.createElement("div");
+    actions.className = "autos-actions";
+    const addBtn = (label, cls, fn) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      if (cls) b.className = cls;
+      b.textContent = label;
+      b.onclick = fn;
+      actions.appendChild(b);
+    };
+    addBtn("Start team", "", () => startTeamTemplate(t));
+    addBtn("Edit", "", () => openTeamTemplatePanel(t));
+    addBtn("Delete", "danger", () => {
+      confirmDialog('Delete team template "' + t.name + '"?', (yes) => { if (yes) deleteTeamTemplate(t); });
+    });
+    card.appendChild(actions);
+    list.appendChild(card);
+  }
+}
+function clearPendingTeamStart() {
+  if (pendingTeamStartTimer) { clearTimeout(pendingTeamStartTimer); pendingTeamStartTimer = 0; }
+  pendingTeamStart = null;
+}
+function startTeamTemplate(t) {
+  if (!t) return;
+  if (!teamworkOn) {
+    toast("Turn on Agent teamwork in the Model menu before starting a team.");
+    return;
+  }
+  const prompt = String(t.prompt || "").trim();
+  if (!prompt) { toast("This team template has no prompt."); return; }
+  clearPendingTeamStart();
+  pendingTeamStart = { name: t.name || "Team", text: prompt };
+  closeTeamPage();
+  closeDialog();
+  try { closeMenuPop(); } catch { /* ignore */ }
+  try { cmd({ type: "new_session", cwd: t.workspace || undefined }); } catch { /* ignore */ }
+  pendingTeamStartTimer = setTimeout(() => {
+    if (!pendingTeamStart) return;
+    const pending = pendingTeamStart;
+    clearPendingTeamStart();
+    toast("Could not open a new chat for " + pending.name);
+  }, 15000);
+}
+function applyPendingTeamStart() {
+  if (!pendingTeamStart) return;
+  if (!teamworkOn) {
+    clearPendingTeamStart();
+    toast("Agent teamwork is off; the team template was not started.");
+    return;
+  }
+  const pending = pendingTeamStart;
+  clearPendingTeamStart();
+  following = true;
+  cmd({ type: "prompt", message: TEAMWORK_NUDGE + "\n\n" + pending.text });
+  toast("Starting team: " + pending.name);
+}
+async function deleteTeamTemplate(t) {
+  const d = await askCmdRec({ type: "delete_team_template", id: t.id }, 15000);
+  if (!d || !d.ok) { toast((d && d.error) || "Could not delete team template"); return; }
+  if (Array.isArray(d.templates)) teamTemplates = d.templates;
+  if (teamTemplateEditingId === t.id) closeTeamTemplatePanel();
+  renderTeamTemplates();
+  toast("Team template deleted");
+}
+
+$("teamsBack").onclick = closeTeamPage;
+$("teamsNewBtn").onclick = () => openTeamTemplatePanel(null);
+$("teamsPanelClose").onclick = closeTeamTemplatePanel;
+$("teamsDiscard").onclick = closeTeamTemplatePanel;
+$("teamsSearch").addEventListener("input", () => {
+  teamTemplateSearch = $("teamsSearch").value || "";
+  renderTeamTemplates();
+});
+$("teamsForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("teamsName").value.trim();
+  const description = $("teamsDescription").value.trim();
+  const workspace = $("teamsWorkspace").value;
+  const prompt = $("teamsPrompt").value.trim();
+  if (!name || !prompt) { toast("Team template name and prompt are required"); return; }
+  const editing = teamTemplateEditingId;
+  const rec = editing
+    ? { type: "update_team_template", id: editing, name, description, workspace, prompt }
+    : { type: "create_team_template", name, description, workspace, prompt };
+  const d = await askCmdRec(rec, 15000);
+  if (!d || !d.ok) { toast((d && d.error) || "Could not save team template"); return; }
+  if (Array.isArray(d.templates)) teamTemplates = d.templates;
+  closeTeamTemplatePanel();
+  renderTeamTemplates();
+  toast(editing ? "Team template saved" : "Team template created");
+};
 
 $("autosBack").onclick = closeAutomationPage;
 $("autosPanelClose").onclick = closeAutomationPanel;
@@ -8175,6 +8481,12 @@ document.addEventListener("mousedown", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
+  const teamPage = $("teamPage");
+  if (teamPage && !teamPage.hidden) {
+    if (!$("teamsPanel").hidden) { e.preventDefault(); closeTeamTemplatePanel(); }
+    else { e.preventDefault(); closeTeamPage(); }
+    return;
+  }
   const page = $("automationPage");
   if (!page || page.hidden) return;
   if (!$("autosPanel").hidden) { e.preventDefault(); closeAutomationPanel(); }
@@ -8228,6 +8540,7 @@ function openMenuPop(anchor) {
     { label: "Theme", kbd: "", icon: ICON_THEME, run: () => themeDialog() },
     { label: "Clone session", kbd: "", icon: ICON_CLONE, run: () => cloneAction() },
     { label: "Active skills", kbd: "", icon: ICON_MODELS, run: () => skillsDialog() },
+    { label: "Team templates", kbd: "", icon: TEAM_ICON_SVG, run: () => teamTemplatesDialog() },
     { label: "Memory files", kbd: "", icon: ICON_LOG, run: () => memoryDialog() },
     { label: "Changelog", kbd: "", icon: ICON_LOG, run: () => showChangelogDialog() },
   ];
@@ -8480,6 +8793,7 @@ function renderMorePop() {
   };
   pop.appendChild(popCloseBtn(() => setMorePop(false)));
   pop.appendChild(item("Settings", ICON_SETTINGS, () => showSettingsDialog()));
+  pop.appendChild(item("Team templates", TEAM_ICON_SVG, () => teamTemplatesDialog()));
   pop.appendChild(item("Copy Session as Markdown", ICON_COPY, copySessionMarkdown));
   pop.appendChild(item("Download session log", ICON_DL, downloadSessionLog));
   pop.appendChild(item("Feedback", ICON_SEND, feedbackDialog));
@@ -10327,6 +10641,8 @@ function syncQueueSendBtn() {
   btn.hidden = !has;
 }
 
+const TEAMWORK_NUDGE = "Agent teamwork is on. When the user asks for a team, a Team Lead, or specialist teammates, act as Team Lead and call the pi-crew `Agent` tool to bring the required teammate roles online before doing their work (one synchronous Agent call per role; never set run_in_background — background agents are dropped in this setup). Do not classify team requests as tiny, do not use dev_team_brief as a substitute for Agent, and do not say teammates are online until Agent calls have returned. For ordinary single-agent tasks, delegate where it helps.";
+
 function buildSendText(text, files) {
   let sendText = planMode && text && !text.startsWith("/") && !text.startsWith("!")
     ? "Plan mode: work out the steps first and do not change anything yet. Task: " + text
@@ -10335,7 +10651,7 @@ function buildSendText(text, files) {
     sendText = "Ongoing goal: " + goalText + "\n\n" + sendText;
   }
   if (teamworkOn && text && !text.startsWith("/") && !text.startsWith("!")) {
-    sendText = "Agent teamwork is on: use the installed multi-agent extensions (pi-crew, pi-dev-team) and delegate to teammates where it helps.\n\n" + sendText;
+    sendText = TEAMWORK_NUDGE + "\n\n" + sendText;
   }
   if (files.length) {
     const note = "Attached files:\n" + files.map((f) => "- " + f.name + ": " + f.path).join("\n");
@@ -11112,6 +11428,7 @@ function updateMeta(data) {
   if (data.model) curModel = data.model;
   if (data.thinkingLevel) curThink = String(data.thinkingLevel);
   if (typeof data.teamwork === "boolean") { teamworkOn = data.teamwork; refreshCrewBadge(); }
+  if ($("teamPage") && !$("teamPage").hidden) renderTeamTemplates();
   if (modelName) bits.push(modelName);
   if (data.thinkingLevel) bits.push("thinking: " + data.thinkingLevel);
   if (data.sessionFile) {

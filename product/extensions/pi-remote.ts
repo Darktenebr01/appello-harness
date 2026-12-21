@@ -29,7 +29,7 @@ import { getShellConfig, SHELL_COMMAND_ENV_VAR } from "@earendil-works/pi-coding
 const PORT = Number(process.env.PI_REMOTE_PORT || 8420);
 const HOST = process.env.PI_REMOTE_HOST || "0.0.0.0";
 const HOST_TERMINAL_PORT = Number(process.env.APPELLO_HOST_TERMINAL_PORT || 0);
-// install-time placeholder: restore/install rewrites {{REMOTE_FWD}} to the
+// install-time placeholder: restore/install rewrites C:/Users/oltim/pi-remote to the
 // folder the pi-remote project was unpacked into.
 // In a source checkout or Pi package the extension sits under a package
 // root's product/extensions dir, so fall back to that package's web/index.html.
@@ -38,12 +38,12 @@ const WEB_DIR = (() => {
   const packageWeb = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "web");
   if (existsSync(join(packageWeb, "index.html"))) return packageWeb;
   // A source copy placed directly in ~/.pi/agent/extensions does not go through
-  // the installer's {{REMOTE_FWD}} rewrite. Fall back to the standard install
+  // the installer's C:/Users/oltim/pi-remote rewrite. Fall back to the standard install
   // folder so it still finds the web UI instead of resolving the placeholder
   // against the session workspace.
   const standardWeb = join(homedir(), "pi-remote", "web");
   if (existsSync(join(standardWeb, "index.html"))) return standardWeb;
-  return "{{REMOTE_FWD}}/web";
+  return "C:/Users/oltim/pi-remote/web";
 })();
 const TERMINAL_DIR = (() => {
   const local = resolve(dirname(fileURLToPath(import.meta.url)), "..", "terminal");
@@ -740,6 +740,20 @@ export default function piRemote(pi: ExtensionAPI) {
     installAutomationHeadlessGuards(pi, crewDepth <= 0);
     return;
   }
+  // Interactive sessions: async Agent calls vanish in this setup (the background
+  // queue is ephemeral and a busy lead never goes idle), so force crew_agent/Agent
+  // synchronous everywhere — the same policy as the automation guards and the
+  // teamwork nudge. Registered for every process, including crew workers.
+  try {
+    pi.on?.("tool_call", (event: any) => {
+      const name = String(event?.toolName || "");
+      if (name !== "Agent" && name !== "crew_agent") return;
+      const input = event?.input;
+      if (input && typeof input === "object" && input.run_in_background === true) {
+        input.run_in_background = false;
+      }
+    });
+  } catch { /* older pi: no tool_call hook */ }
   // pi-crew worker processes (depth > 0) must never start a second bridge even
   // if a user turns off pi-crew's hermetic worker mode. The parent session
   // owns the web UI.
@@ -1974,7 +1988,13 @@ export default function piRemote(pi: ExtensionAPI) {
     const retry = (e: any) => {
       // Still streaming/compacting: try again shortly.
       if (attempt < 20) teamworkReloadTimer = setTimeout(() => reloadExtensions(attempt + 1), 1500);
-      else broadcast({ type: "teamwork_error", message: String(e?.message ?? e) });
+      else {
+        // The agent never settled within the retry window. Queue the reload as
+        // a command message so it runs at the next turn boundary instead of
+        // being silently dropped (the packages are already written to disk).
+        broadcast({ type: "teamwork_error", message: "reload deferred: agent still busy; queued /remote-reload" });
+        try { pi.sendUserMessage("/remote-reload", { expandPromptTemplates: true }); } catch { /* ignore */ }
+      }
     };
     const ctx: any = cmdCtxRef;
     if (ctx && typeof ctx.reload === "function") {
@@ -2245,6 +2265,107 @@ export default function piRemote(pi: ExtensionAPI) {
     return task;
   }
 
+  // ---------- team templates (reusable pi-crew team configurations) ----------
+  // Each template is a saved prompt plus the workspace it should open in. The
+  // web UI creates a fresh chat and sends the prompt with the Agent teamwork
+  // policy, so a team request always reaches the pi-crew Agent tool.
+  type TeamTemplate = {
+    id: string;
+    name: string;
+    description: string;
+    workspace: string;
+    prompt: string;
+    createdAt: number;
+    updatedAt: number;
+  };
+  const TEAM_TEMPLATES_FILE = join(AGENT_DIR, "team-templates.json");
+  let teamTemplates: TeamTemplate[] = [];
+  const publicTeamTemplates = () =>
+    teamTemplates.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map((t) => ({ ...t }));
+
+  function saveTeamTemplates() {
+    try {
+      mkdirSync(dirname(TEAM_TEMPLATES_FILE), { recursive: true });
+      writeFileSync(TEAM_TEMPLATES_FILE, JSON.stringify({ version: 1, templates: teamTemplates }, null, 2));
+    } catch { /* best effort */ }
+  }
+  function broadcastTeamTemplates() {
+    broadcast({ type: "team_templates_changed", templates: publicTeamTemplates() });
+  }
+  function loadTeamTemplates() {
+    try {
+      const raw = JSON.parse(readFileSync(TEAM_TEMPLATES_FILE, "utf-8"));
+      const list = Array.isArray(raw) ? raw : Array.isArray(raw?.templates) ? raw.templates : [];
+      teamTemplates = [];
+      for (const x of list) {
+        if (!x || !x.id) continue;
+        teamTemplates.push({
+          id: String(x.id),
+          name: String(x.name || "Team template"),
+          description: String(x.description || ""),
+          workspace: String(x.workspace || ""),
+          prompt: String(x.prompt || ""),
+          createdAt: Number(x.createdAt) || Date.now(),
+          updatedAt: Number(x.updatedAt) || Date.now(),
+        });
+      }
+    } catch { teamTemplates = []; }
+  }
+  function buildTeamTemplate(input: any, existing?: TeamTemplate): TeamTemplate {
+    const src = input && typeof input === "object" ? input : {};
+    const pick = (key: string, fallback: any) => (src[key] !== undefined ? src[key] : fallback);
+    const name = String(pick("name", existing?.name ?? "")).trim();
+    const description = String(pick("description", existing?.description ?? "")).trim();
+    const prompt = String(pick("prompt", existing?.prompt ?? "")).trim();
+    const workspaceRaw = String(pick("workspace", existing?.workspace ?? "")).trim();
+    if (!name) throw new Error("Team template name is required");
+    if (name.length > 120) throw new Error("Team template name is too long (max 120 characters)");
+    if (description.length > 600) throw new Error("Team template description is too long (max 600 characters)");
+    if (!prompt) throw new Error("Team prompt is required");
+    if (prompt.length > 50000) throw new Error("Team prompt is too long (max 50000 characters)");
+    let workspace = "";
+    if (workspaceRaw) {
+      workspace = resolve(workspaceRaw);
+      try {
+        if (!existsSync(workspace) || !statSync(workspace).isDirectory()) throw new Error("not a directory");
+      } catch {
+        throw new Error("Workspace folder not found: " + workspace);
+      }
+    }
+    const now = Date.now();
+    const template: TeamTemplate = existing ? { ...existing } : {
+      id: "team_" + randomBytes(4).toString("hex"),
+      name: "", description: "", workspace: "", prompt: "",
+      createdAt: now, updatedAt: now,
+    };
+    template.name = name;
+    template.description = description;
+    template.workspace = workspace;
+    template.prompt = prompt;
+    template.updatedAt = now;
+    return template;
+  }
+  function createTeamTemplateFromInput(input: any): TeamTemplate {
+    const template = buildTeamTemplate(input);
+    teamTemplates.push(template);
+    saveTeamTemplates();
+    broadcastTeamTemplates();
+    return template;
+  }
+  function updateTeamTemplateFromInput(input: any): TeamTemplate {
+    const id = String((input && input.id) || "");
+    const idx = teamTemplates.findIndex((t) => t.id === id);
+    if (idx < 0) throw new Error("Team template not found");
+    const existing = teamTemplates[idx];
+    const template = buildTeamTemplate(input, existing);
+    template.id = existing.id;
+    template.createdAt = existing.createdAt;
+    teamTemplates[idx] = template;
+    saveTeamTemplates();
+    broadcastTeamTemplates();
+    return template;
+  }
+
   function findPiCliEntry(): string | null {
     const candidates: string[] = [];
     if (process.env.APPELLO_PI_CLI) candidates.push(process.env.APPELLO_PI_CLI);
@@ -2291,6 +2412,8 @@ export default function piRemote(pi: ExtensionAPI) {
     "crew_list", "crew_clear",
     "get_automations", "create_automation", "update_automation",
     "delete_automation", "run_automation",
+    "get_team_templates", "create_team_template", "update_team_template",
+    "delete_team_template",
     "get_workspaces", "add_workspace", "remove_workspace",
   ]);
 
@@ -2866,12 +2989,21 @@ export default function piRemote(pi: ExtensionAPI) {
     SHARED.activeSessionFile = worker.file || file;
     broadcast({ type: "session_switched", file: worker.file || file, sessionFile: worker.file || file });
   }
-  async function hubNewSession(): Promise<any> {
+  async function hubNewSession(cwdOverride?: string): Promise<any> {
     const seq = (SHARED.workerSeq || 0) + 1;
     SHARED.workerSeq = seq;
     const prevActive = activeSessionFile();
     if (prevActive) void closeConsole("switch");
-    const cwd = selectedCwd();
+    let cwd = selectedCwd();
+    if (cwdOverride) {
+      const want = resolve(String(cwdOverride));
+      try {
+        if (!existsSync(want) || !statSync(want).isDirectory()) throw new Error("not a directory");
+      } catch {
+        throw new Error("Workspace folder not found: " + want);
+      }
+      cwd = want;
+    }
     const sessionId = "appello-" + Date.now().toString(36) + "-" + randomBytes(3).toString("hex");
     const worker = await spawnSessionWorker({ sessionId, cwd });
     if (SHARED.workerSeq === seq) {
@@ -3520,6 +3652,7 @@ export default function piRemote(pi: ExtensionAPI) {
     setTimeout(() => { try { automationTick(); } catch { /* ignore */ } }, 2500);
   }
   loadAutomations();
+  loadTeamTemplates();
   try {
     const anyPi = pi as any;
     if (typeof anyPi.registerTool === "function") {
@@ -3578,7 +3711,7 @@ export default function piRemote(pi: ExtensionAPI) {
         return;
       }
       if (rec.type === "new_session") {
-        void hubNewSession().catch((err: any) => {
+        void hubNewSession(rec.cwd ? String(rec.cwd) : undefined).catch((err: any) => {
           broadcast({ type: "session_switch_error", file: null, message: String(err?.message || err) });
         });
         return;
@@ -4518,6 +4651,37 @@ export default function piRemote(pi: ExtensionAPI) {
         if (automationRunning.has(task.id)) return respond(rec.type, { ok: false, error: "Automation is already running" }, false);
         const started = runAutomationTask(task, true);
         return respond(rec.type, { ok: started, error: started ? "" : "Could not start automation", automations: publicAutomations() }, started);
+      }
+      case "get_team_templates":
+        return respond(rec.type, {
+          ok: true,
+          templates: publicTeamTemplates(),
+          workspaces: readWorkspaces(),
+        });
+      case "create_team_template": {
+        try {
+          const template = createTeamTemplateFromInput(rec.template || rec);
+          return respond(rec.type, { ok: true, template, templates: publicTeamTemplates() });
+        } catch (e: any) {
+          return respond(rec.type, { ok: false, error: String(e?.message ?? e) }, false);
+        }
+      }
+      case "update_team_template": {
+        try {
+          const template = updateTeamTemplateFromInput(rec.template || rec);
+          return respond(rec.type, { ok: true, template, templates: publicTeamTemplates() });
+        } catch (e: any) {
+          return respond(rec.type, { ok: false, error: String(e?.message ?? e) }, false);
+        }
+      }
+      case "delete_team_template": {
+        const id = String(rec.id || "");
+        const before = teamTemplates.length;
+        teamTemplates = teamTemplates.filter((t) => t.id !== id);
+        if (teamTemplates.length === before) return respond(rec.type, { ok: false, error: "Team template not found" }, false);
+        saveTeamTemplates();
+        broadcastTeamTemplates();
+        return respond(rec.type, { ok: true, templates: publicTeamTemplates() });
       }
 
       default:
@@ -5476,8 +5640,15 @@ export default function piRemote(pi: ExtensionAPI) {
               count++;
               const m = e.message;
               if (m && m.role === "user") {
-                const txt = (typeof m.content === "string" ? m.content
-                  : (m.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join(" ")).replace(/\s+/g, " ").trim();
+                const rawTxt = (typeof m.content === "string" ? m.content
+                  : (m.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join(" ")).trim();
+                let txt = rawTxt.replace(/\s+/g, " ").trim();
+                // The web UI prefixes team-mode prompts with a policy nudge for
+                // the model. Keep it out of the sidebar title.
+                if (rawTxt.startsWith("Agent teamwork is on")) {
+                  const split = rawTxt.indexOf("\n\n");
+                  if (split >= 0) txt = rawTxt.slice(split + 2).replace(/\s+/g, " ").trim();
+                }
                 if (txt && !anyUser) anyUser = txt;
                 // compaction rewrites the first user message into a summary;
                 // prefer the real opening line as the session title

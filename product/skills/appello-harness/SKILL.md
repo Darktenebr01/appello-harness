@@ -70,7 +70,9 @@ asset, website edit or demo change. The non-negotiables:
   `get_available_models`, `set_model`, `set_thinking_level`, `set_teamwork`, `crew_list`,
   `crew_clear`, `job_start`, `job_list`, `job_kill`, `job_clear`,
   `get_goal`/`set_goal`/`pause_goal`/`clear_goal`, `get_automations`, `create_automation`,
-  `update_automation`, `delete_automation`, `run_automation`, `get_skills`, `get_memory`, `get_tree`,
+  `update_automation`, `delete_automation`, `run_automation`, `get_team_templates`,
+  `create_team_template`, `update_team_template`, `delete_team_template`, `get_skills`,
+  `get_memory`, `get_tree`,
   `navigate_tree`, `rename_session`, `open_url`, `open_folder`, and the settings commands
   below.
 - The HTTP server is per-instance, but `globalThis.__piRemoteServers` lets a reloaded
@@ -118,10 +120,30 @@ The web UI's model menu has Agent teamwork On/Off. State is read from `settings.
   `@version` pins) from `~/.pi/agent/settings.json` `packages`, then reloads. The packages
   unload, so their tools and prompt sections disappear — single model only.
 - **On**: puts the exact entries back (pin preserved) and reloads.
-- `get_state` reports `teamwork` from the file so the menu never lies. The UI also prefixes
-  outgoing prompts with an "Agent teamwork is on..." nudge only when it is on.
+- `get_state` reports `teamwork` from the file so the menu never lies. The UI prefixes
+  outgoing prompts with the `TEAMWORK_NUDGE` policy only when it is on. For a team request it
+  requires actual pi-crew `Agent` calls before work or announcements, forbids calling the request
+  tiny, forbids substituting `dev_team_brief` for `Agent`, and says teammates are not online until
+  Agent calls return. `/sessions` strips the nudge from the sidebar title. For ordinary single-agent
+  tasks it still allows delegation where it helps.
 - The switch is global (user-level packages), and the running turn defers the reload to
   `agent_settled`.
+
+## Team templates
+
+- **More → Team templates** opens a full-page view using the same shell/card/panel classes as
+  Automation tasks. Each saved template has `id`, `name`, `description`, `workspace` and `prompt`.
+- Templates persist in `~/.pi/agent/team-templates.json`; bridge commands are
+  `get_team_templates`, `create_team_template`, `update_team_template`,
+  `delete_team_template` (all parent-only) and a `team_templates_changed` broadcast.
+- The form defaults a new template to the current workspace; the dropdown also has *Current
+  workspace at start* (empty workspace stored). A concrete workspace must exist when saved.
+- **Start team** requires `teamworkOn`. It hides the page, sends `new_session` with the template
+  `cwd` (optional param on `hubNewSession`), waits for `session_switched`, then sends the prompt
+  prefixed with `TEAMWORK_NUDGE` directly. The new session becomes active; other chats keep
+  running. A 15s guard cancels a start that never switches.
+- Sidebar/top-right More both expose the entry. Demo mock seeds two templates and supports all four
+  commands; `new_session` in the demo ignores `cwd`.
 
 ## Background jobs
 
