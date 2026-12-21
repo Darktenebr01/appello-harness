@@ -48,6 +48,11 @@ in step with a release and verify `npm pack --dry-run` before publishing. See
 
 ## Android APK
 
+The `android` job in `.github/workflows/release.yml` builds and attaches the APK on
+every `v*` tag (and on a `workflow_dispatch` with `apk_only` + `release_tag`), using
+`android/build-android.sh` against the runner's preinstalled Android SDK. The local
+scripts below remain for manual builds; prefer the CI job for releases.
+
 Prerequisites: Android SDK at `android/sdk` (gitignored; `android/setup-sdk.ps1`) and
 JDK 21. `android/build.ps1` expects JDK 21 at
 `C:/Program Files/Android/openjdk/jdk-21.0.8`; update its `$jdk` line if the JDK lives

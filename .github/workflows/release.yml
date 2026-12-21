@@ -4,9 +4,19 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      apk_only:
+        description: "Build only the Android APK and attach it to release_tag"
+        type: boolean
+        default: false
+      release_tag:
+        description: "Release tag to attach the APK to (workflow_dispatch)"
+        type: string
+        default: ""
 
 jobs:
   windows:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.apk_only) }}
     runs-on: windows-latest
     permissions:
       contents: write
@@ -66,3 +76,34 @@ jobs:
             dist/appello-harness.zip.sha256
             dist/AppelloHarness-Setup-*.exe
             dist/AppelloHarness-Setup-*.exe.sha256
+  android:
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.apk_only) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: "21", distribution: temurin }
+      - name: Install Android platform and build-tools
+        run: |
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          cmd="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$cmd" ] || cmd="$sdk/tools/bin/sdkmanager"
+          yes | "$cmd" --sdk_root="$sdk" "platforms;android-34" "build-tools;34.0.0"
+      - name: Build APK
+        run: bash android/build-android.sh
+      - name: Stage APK with checksum sidecar
+        run: |
+          v="$(cat VERSION)"
+          mkdir -p dist
+          cp android/app-debug.apk "dist/AppelloHarness-$v.apk"
+          (cd dist && sha256sum "AppelloHarness-$v.apk" | awk -v n="AppelloHarness-$v.apk" '{print $1"  "n}') > "AppelloHarness-$v.apk.sha256"
+      - name: Attach to GitHub release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          files: |
+            dist/AppelloHarness-*.apk
+            dist/AppelloHarness-*.apk.sha256
