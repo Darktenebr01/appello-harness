@@ -35,18 +35,17 @@
 
   <h2>Current release</h2>
   <ul>
-    <li><b>Version:</b> 1.9.6 (released December 18, 2026)</li>
-    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.6.exe</code></li>
+    <li><b>Version:</b> 1.9.7 (released December 21, 2026)</li>
+    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.7.exe</code></li>
     <li><b>Portable archive:</b> <code>appello-harness.zip</code> with SHA-256 sidecar</li>
-    <li><b>Android client:</b> <code>AppelloHarness-1.9.6.apk</code> (debug-signed, sideload; Android 8.0+)</li>
-    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.6 publish pending); install with <code>pi install npm:appello-harness</code></li>
-    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.6">GitHub v1.9.6</a></li>
+    <li><b>Android client:</b> <code>AppelloHarness-1.9.7.apk</code> (debug-signed, sideload; Android 8.0+)</li>
+    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.7 publish pending); install with <code>pi install npm:appello-harness</code></li>
+    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.7">GitHub v1.9.7</a></li>
   </ul>
 
-  <h2>What changed in 1.9.6</h2>
+  <h2>What changed in 1.9.7</h2>
   <ul>
-    <li><b>Qwen4 reasoning recognized:</b> the local-models extension now treats Qwen4 names and Ollama thinking/reasoning capabilities as reasoning-capable. Models such as qwen4-35b-a3b-uncensored no longer appear with reasoning disabled in the Thinking Level menu.</li>
-    <li><b>Qwen shim advertises thinking:</b> the Qwen4 Ollama shim returns capabilities completion, vision and thinking from /api/show, so clients that discover capabilities see text, image and reasoning support.</li>
+    <li><b>Image and text in one turn:</b> attaching an image with typed text no longer splits the send into two agent turns. The web UI sends one prompt carrying the images and the text together, and the bridge delivers them as a single user message, so the agent answers the picture and the text in the same turn.</li>
   </ul>
 
   <h2>What changed in 1.9</h2>
@@ -62,7 +61,7 @@
     <li><a href="https://darktenebr01.github.io/appello-harness/">Website</a></li>
     <li><a href="https://darktenebr01.github.io/appello-harness/demo.html">Interactive live demo</a> (sample data, no installation)</li>
     <li><a href="https://darktenebr01.github.io/appello-harness/guides/">Setup guides</a></li>
-    <li><a href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.6.html">Release post</a></li>
+    <li><a href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.7.html">Release post</a></li>
     <li><a href="https://github.com/Darktenebr01/appello-harness">Source on GitHub</a></li>
     <li><a href="https://github.com/Darktenebr01/appello-harness/blob/main/CHANGELOG.md">Changelog</a></li>
   </ul>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appello Harness 1.9.7 — Image and Text Arrive in One Turn</title>
+<meta name="description" content="Appello Harness 1.9.7 fixes multimodal sends so an attached image and typed text reach the agent as one user message instead of two turns.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.7.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Appello Harness 1.9.7 — Image and Text Arrive in One Turn">
+<meta property="og:description" content="Image plus text now reach the agent together in a single turn.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.7.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Appello Harness 1.9.7: image and text arrive in one turn","description":"Release notes for Appello Harness 1.9.7.","datePublished":"2026-12-21","dateModified":"2026-12-21","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.7.html","image":"https://darktenebr01.github.io/appello-harness/ui-overview.png"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../blog/">Blog</a> / Appello Harness 1.9.7</p>
+  <p class="eyebrow">Release · 1.9.7</p>
+  <h1>Appello Harness 1.9.7: image and text arrive in one turn</h1>
+  <p class="meta">December 21, 2026 · by Darktenebr01</p>
+  <p class="lead">Version 1.9.7 fixes multimodal sends: an attached image and typed text now reach the agent as a single user message, so the picture and the question are answered together instead of in two separate turns.</p>
+
+  <h2>Why image plus text became two turns</h2>
+  <p>The web UI built its send around single-image commands. <code>deliverItem()</code> emitted one <code>prompt_image</code> per attached image with an empty message and then sent the typed text as a separate <code>prompt</code>. The bridge turned each command into its own <code>sendUserMessage</code>, so the agent received the picture as one user message and the text as another, answered the image first and the text second.</p>
+
+  <h2>What changed</h2>
+  <ul>
+    <li><code>deliverItem()</code> now sends one <code>prompt_image</code> carrying <code>images[]</code> plus the send text; queued and steered sends take the same path.</li>
+    <li>The bridge's <code>prompt_image</code> command accepts the array (a legacy single <code>data</code>/<code>mimeType</code> pair still works) and pushes the text and every image as one <code>sendUserMessage</code> content array.</li>
+    <li>Both the direct send and the steer/queue path deliver the combined message, so a mid-turn attachment still steers as one message.</li>
+  </ul>
+  <p>If a pi process was already running when the extension changed, run <code>/reload</code> in that session or restart it; the web UI reloads itself from the <code>/version</code> poll.</p>
+
+  <h2>Upgrade</h2>
+  <p>Download <code>AppelloHarness-Setup-1.9.7.exe</code> from the <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.7">v1.9.7 release</a> and run it, or accept the in-client update from Settings. Settings, credentials, sessions and the bridge token stay in place. The portable <code>appello-harness.zip</code>, the debug-signed Android client (<code>AppelloHarness-1.9.7.apk</code>) and SHA-256 checksums are on the same release page.</p>
+  <p>The npm package remains at 1.8.0; publishing 1.9.7 is pending. The 1.9.6 release post remains available for the Qwen4 reasoning capability fix.</p>
+
+  <div class="note">Appello Harness is an independent open-source project for the pi coding agent. pi is developed by pi.dev and is not affiliated with this project.</div>
+  <p><a class="readmore" href="../blog/">← All posts</a> · <a href="appello-harness-1.9.6.html">Read the 1.9.6 release post</a> · <a href="../guides/">Guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · MIT license</p>
+  </div>
+</footer>
+</body>
+</html>

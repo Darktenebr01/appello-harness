@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.7
+
+**Attached images and prompt text now reach the agent in one turn.**
+
+- **Single multimodal message:** `deliverItem()` in the web UI sent each attached image as its own `prompt_image` command with empty text and the typed text as a separate `prompt`, so an image + text send became two user messages and the agent answered the picture first and the text second. It now sends one `prompt_image` carrying `images[]` plus the text; the bridge's `prompt_image` accepts that array (a legacy single `data`/`mimeType` pair still works) and sends the text and every image as one `sendUserMessage` content array, so both arrive together in one turn. Queued and steered sends take the same path.
+
 ## 1.9.6
 
 **Qwen4 reasoning and tool thinking levels are recognized again.**
