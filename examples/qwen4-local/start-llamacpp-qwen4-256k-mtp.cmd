@@ -4,7 +4,7 @@ REM ===================================================================
 REM  Appello managed Qwen4 launcher -- Swift-Qwen4-35B-A3B LiberShift
 REM  256K context + vision (mmproj) + MTP drafting (Q3_K_M MACaQ-R)
 REM
-REM  OpenAI-compatible endpoint: http://127.0.0.1:35598/v1
+REM  OpenAI-compatible endpoint: http://127.0.0.1:8080/v1
 REM  Model alias: Swift-Qwen4-35B-A3B-256K-MTP-Vision
 REM  Runs llama-server in router mode with qwen4-256k-mtp.ini so the
 REM  built-in llama.cpp provider discovers the model via GET /v1/models.
@@ -12,7 +12,7 @@ REM ===================================================================
 
 if not defined LLAMACPP set "LLAMACPP=__LLAMACPP__"
 if not defined MODELDIR set "MODELDIR=__MODELDIR__"
-if not defined PORT set "PORT=35598"
+if not defined PORT set "PORT=8080"
 if not defined PRESET set "PRESET=%~dp0qwen4-256k-mtp.ini"
 set "MODEL=%MODELDIR%\Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-Q3_K_M.gguf"
 set "MMPROJ=%MODELDIR%\mmproj-Swift-Qwen4-35B-A3B-LiberShift-F16.gguf"

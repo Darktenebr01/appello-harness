@@ -27,9 +27,9 @@ After the download:
    `-SkipLlamaCpp`).
 2. Open **More → Local Launchers** and tick **start-llamacpp-qwen4-256k-mtp**. A console window
    titled **Qwen4 256K MTP Vision** starts `llama-server.exe` in router mode with the preset on
-   `http://127.0.0.1:35598`.
-3. Point pi's llama.cpp provider at `http://127.0.0.1:35598` with `/login llama.cpp` (or set
-   `LLAMA_BASE_URL=http://127.0.0.1:35598`). Pick `Swift-Qwen4-35B-A3B-256K-MTP-Vision` from the
+   `http://127.0.0.1:8080`.
+3. Point pi's llama.cpp provider at `http://127.0.0.1:8080` with `/login llama.cpp` (or set
+   `LLAMA_BASE_URL=http://127.0.0.1:8080`). Pick `Swift-Qwen4-35B-A3B-256K-MTP-Vision` from the
    Model menu. Pi 1.11.0 (bundled with Appello Harness 1.9.9) has the built-in llama.cpp router
    provider and reads the model's capabilities from the router. If you want to pin thinking
    levels, add a `llama.cpp` → `modelOverrides` entry for the alias in `models.json` (for example
@@ -98,7 +98,7 @@ checkboxes use this same logic, so by default a CUDA 13.5 build is installed.
 ## The launcher and preset
 
 `start-llamacpp-qwen4-256k-mtp.cmd` starts `llama-server.exe` in router mode (no `-m`) with
-`--models-preset qwen4-256k-mtp.ini --host 127.0.0.1 --port 35598`. Router mode lets pi's
+`--models-preset qwen4-256k-mtp.ini --host 127.0.0.1 --port 8080`. Router mode lets pi's
 built-in llama.cpp provider discover the model from `GET /v1/models`. The window is titled
 **Qwen4 256K MTP Vision** and is kept alive with `start "Qwen4 256K MTP Vision" /wait`, so
 stopping the Local Launchers job closes the server tree. Before starting, the launcher stops an
@@ -145,7 +145,7 @@ Defaults for paths are:
 ```text
 LLAMACPP = %USERPROFILE%\llamacpp
 MODELDIR = %USERPROFILE%\models\qwen4-35b-a3b
-PORT     = 35598
+PORT     = 8080
 PRESET   = qwen4-256k-mtp.ini beside the launcher
 ```
 
@@ -154,13 +154,13 @@ Set environment variables before launching to override them, for example:
 ```cmd
 set "LLAMACPP=F:\llm\llamacpp"
 set "MODELDIR=F:\llm\models\qwen4-35b-a3b"
-set "PORT=35598"
+set "PORT=8080"
 start-llamacpp-qwen4-256k-mtp.cmd
 ```
 
-Check the endpoint with `curl http://127.0.0.1:35598/v1/models`; it should list
+Check the endpoint with `curl http://127.0.0.1:8080/v1/models`; it should list
 `Swift-Qwen4-35B-A3B-256K-MTP-Vision`. In pi use `/login llama.cpp` with the router URL
-`http://127.0.0.1:35598` (or set `LLAMA_BASE_URL=http://127.0.0.1:35598`), then choose the model
+`http://127.0.0.1:8080` (or set `LLAMA_BASE_URL=http://127.0.0.1:8080`), then choose the model
 from `/model` or the Appello Model menu.
 
 ## Legacy adaptive launcher
@@ -211,7 +211,7 @@ head. Override any setting via environment variables: `MODELDIR`, `LLAMACPP`, `C
 `BATCH`, `UBATCH`, `VISION`, `SHIM`, `PORT`, `LOG`.
 
 The launcher starts llama-server on `PORT+1` (default `35599`) and the Ollama shim on `PORT`
-(default `35598`), advertising the same `Swift-Qwen4-35B-A3B-256K-MTP-Vision` alias. Run pi and
+(default `8080`), advertising the same `Swift-Qwen4-35B-A3B-256K-MTP-Vision` alias. Run pi and
 the pi-remote web UI manually on macOS; the Windows setup executable and native desktop shell do
 not apply.
 
@@ -243,7 +243,7 @@ and show a **Session memory** bar with an on/off toggle.
 | --- | --- |
 | `setup-qwen4.ps1` | Downloads the two model files, installs the CUDA llama.cpp build and copies the 256K MTP Vision launcher/preset. |
 | `setup-qwen4.cmd` | Double-click wrapper for `setup-qwen4.ps1`. |
-| `start-llamacpp-qwen4-256k-mtp.cmd` | Router-mode llama.cpp launcher on port 35598 with a named window and `/wait`. |
+| `start-llamacpp-qwen4-256k-mtp.cmd` | Router-mode llama.cpp launcher on port 8080 with a named window and `/wait`. |
 | `qwen4-256k-mtp.ini` | llama.cpp router preset template (paths filled in by setup). |
 | `setup-qwen4-macos.sh` | macOS setup: resumable GGUF downloads, macOS llama.cpp lookup/install and launcher installation. |
 | `start-llamacpp-qwen4-macos.command` | macOS Metal/CPU launcher with unified-memory profile, text/vision modes and the Ollama shim. |

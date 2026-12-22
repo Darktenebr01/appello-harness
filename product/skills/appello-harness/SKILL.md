@@ -190,7 +190,7 @@ The web UI's model menu has Agent teamwork On/Off. State is read from `settings.
   RTX 50-series gets CUDA 13.5, other NVIDIA CUDA 12.4, AMD/Intel Vulkan, else CPU. A non-CUDA
   folder is replaced when CUDA is selected; verify `ggml-cuda.dll` + `cudart64_*.dll`.
 - The launcher runs `llama-server.exe --models-preset qwen4-256k-mtp.ini --host 127.0.0.1
-  --port 35598` in router mode (no `-m`; required for pi 1.11's built-in llama.cpp provider),
+  --port 8080` in router mode (no `-m`; required for pi 1.11's built-in llama.cpp provider),
   in a window titled **Qwen4 256K MTP Vision** with `start ... /wait`. Preset alias
   `Swift-Qwen4-35B-A3B-256K-MTP-Vision`, `c=262144`, `np=1`, `ngl=99`, `fa=on`, q8_0 K/V,
   `spec-type=draft-mtp`, `spec-draft-n-max=2`, q8_0 draft K/V, `mmproj-offload=false`,

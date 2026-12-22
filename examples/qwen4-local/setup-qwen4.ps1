@@ -590,7 +590,7 @@ if ($SkipLauncher) {
     Write-Host '  2. Open Appello Harness -> More -> Local Launchers and start'
     Write-Host '     "start-llamacpp-qwen4-256k-mtp". You can also run it directly:'
     Write-Host "     $LauncherDst"
-    Write-Host '     It serves the model on http://127.0.0.1:35598/v1 in router mode.'
+    Write-Host '     It serves the model on http://127.0.0.1:8080/v1 in router mode.'
 }
 Write-Host '  3. In Appello Settings -> Models, the llama.cpp provider lists'
 Write-Host '     Swift-Qwen4-35B-A3B-256K-MTP-Vision (256K context, vision, MTP).'

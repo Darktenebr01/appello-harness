@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Swift-Qwen4-35B-A3B Local Coding Agent Setup on Windows — 256K MTP Vision with llama.cpp and Appello Harness</title>
-<meta name="description" content="Set up Swift-Qwen4-35B-A3B LiberShift locally on Windows for the pi coding agent: download two GGUF files, install a CUDA 13.5 llama.cpp build, start the 256K MTP Vision router preset on port 35598 and connect it in Appello Harness.">
+<meta name="description" content="Set up Swift-Qwen4-35B-A3B LiberShift locally on Windows for the pi coding agent: download two GGUF files, install a CUDA 13.5 llama.cpp build, start the 256K MTP Vision router preset on port 8080 and connect it in Appello Harness.">
 <link rel="canonical" href="https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Qwen4 Local Coding Agent Setup on Windows">
-<meta property="og:description" content="Download Swift-Qwen4-35B-A3B LiberShift, install CUDA llama.cpp, start the 256K MTP Vision router preset on port 35598 and connect it.">
+<meta property="og:description" content="Download Swift-Qwen4-35B-A3B LiberShift, install CUDA llama.cpp, start the 256K MTP Vision router preset on port 8080 and connect it.">
 <meta property="og:url" content="https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html">
 <meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -34,7 +34,7 @@
   <p class="crumbs"><a href="../">Home</a> / <a href="../guides/">Guides</a> / Qwen4 local setup</p>
   <p class="eyebrow">Qwen4 setup</p>
   <h1>Swift-Qwen4-35B-A3B local coding agent setup on Windows</h1>
-  <p class="lead">The optional Qwen4 example downloads Swift-Qwen4-35B-A3B LiberShift (two GGUF files, about 30.4 GB), installs a CUDA llama.cpp build, and adds a ready-made router-mode launcher that serves a 262,144-token vision model with built-in MTP drafting on port 35598. This guide covers the download, backend choice, launcher settings and how to connect the model in Appello Harness.</p>
+  <p class="lead">The optional Qwen4 example downloads Swift-Qwen4-35B-A3B LiberShift (two GGUF files, about 30.4 GB), installs a CUDA llama.cpp build, and adds a ready-made router-mode launcher that serves a 262,144-token vision model with built-in MTP drafting on port 8080. This guide covers the download, backend choice, launcher settings and how to connect the model in Appello Harness.</p>
 
   <h2>Before you download</h2>
   <ul>
@@ -77,9 +77,9 @@
   <h2>Start the model</h2>
   <ol>
     <li>Open <b>More → Local Launchers</b> in Appello Harness and tick <code>start-llamacpp-qwen4-256k-mtp</code>.</li>
-    <li>The launcher opens a window titled <b>Qwen4 256K MTP Vision</b> running <code>llama-server.exe --models-preset qwen4-256k-mtp.ini --host 127.0.0.1 --port 35598</code>. Router mode (no <code>-m</code>) is what lets pi discover the model from <code>GET /v1/models</code>.</li>
-    <li>Wait for the model to load, then verify the endpoint: <code>http://127.0.0.1:35598/v1/models</code> lists <code>Swift-Qwen4-35B-A3B-256K-MTP-Vision</code>.</li>
-    <li>Connect the llama.cpp provider in pi. If you have not configured it yet, run <code>/login llama.cpp</code> and enter the router URL <code>http://127.0.0.1:35598</code> (the default pi uses is 9931), or set <code>LLAMA_BASE_URL=http://127.0.0.1:35598</code> before starting pi. The alias is also listed in the <b>Model</b> menu under the llama.cpp provider.</li>
+    <li>The launcher opens a window titled <b>Qwen4 256K MTP Vision</b> running <code>llama-server.exe --models-preset qwen4-256k-mtp.ini --host 127.0.0.1 --port 8080</code>. Router mode (no <code>-m</code>) is what lets pi discover the model from <code>GET /v1/models</code>.</li>
+    <li>Wait for the model to load, then verify the endpoint: <code>http://127.0.0.1:8080/v1/models</code> lists <code>Swift-Qwen4-35B-A3B-256K-MTP-Vision</code>.</li>
+    <li>Connect the llama.cpp provider in pi. If you have not configured it yet, run <code>/login llama.cpp</code> and enter the router URL <code>http://127.0.0.1:8080</code> (the default pi uses is 9931), or set <code>LLAMA_BASE_URL=http://127.0.0.1:8080</code> before starting pi. The alias is also listed in the <b>Model</b> menu under the llama.cpp provider.</li>
     <li>Pick <code>Swift-Qwen4-35B-A3B-256K-MTP-Vision</code>. Pi's llama.cpp provider reads the alias and its capabilities from the router; to pin thinking levels, add a <code>llama.cpp</code> <code>modelOverrides</code> entry for the alias in <code>models.json</code> (for example <code>reasoning: true</code> with high/xhigh levels in <code>thinkingLevelMap</code>).</li>
   </ol>
 
@@ -104,7 +104,7 @@
       </tbody>
     </table>
   </div>
-  <p>The launcher also accepts environment overrides: <code>LLAMACPP</code> (folder with <code>llama-server.exe</code>), <code>MODELDIR</code>, <code>PORT</code> (default <code>35598</code>) and <code>PRESET</code>. If an older <code>llama-server.exe</code> is already listening on the port, the launcher stops it first; if another program owns the port it exits with a message.</p>
+  <p>The launcher also accepts environment overrides: <code>LLAMACPP</code> (folder with <code>llama-server.exe</code>), <code>MODELDIR</code>, <code>PORT</code> (default <code>8080</code>) and <code>PRESET</code>. If an older <code>llama-server.exe</code> is already listening on the port, the launcher stops it first; if another program owns the port it exits with a message.</p>
 
   <h2>Recommended model settings</h2>
   <p>The 262K context leaves ample room, but keep <code>maxTokens</code> at a sane response budget such as <strong>16,384</strong> (the local-models default) unless you need longer answers. If loading fails or the GPU runs out of memory, lower <code>c</code> in the preset (for example 131072 or 65536) or use the legacy adaptive launcher. Appello Harness still caps dense shell/search output and trims oversized tool results through the context guard.</p>
@@ -113,7 +113,7 @@
   <p><code>start-llamacpp-qwen4-tuned.cmd</code>, <code>qwen4-profile.ps1</code> and <code>qwen4-hardware.ps1</code> remain in <code>examples/qwen4-local</code> for older setups that use the previous three-file Qwen4-35B-A3B-Uncensored model and the Ollama shim. That launcher detects the GPU/VRAM on every start and steps down through 24 GB, 12 GB, 11 GB and 8 GB profiles or CPU fallback. The current setup script installs the new 256K MTP Vision launcher and does not copy these legacy files; Appello-managed old launchers are migrated to the new launcher during app updates. See <code>examples/qwen4-local/README.md</code> for the legacy variables.</p>
 
   <h2>macOS</h2>
-  <p><code>examples/qwen4-local/setup-qwen4-macos.sh</code> downloads the same two GGUF files with resumable <code>curl</code>, finds or installs a macOS <code>llama-server</code>, and installs <code>start-llamacpp-qwen4-macos.command</code> with <code>shim.js</code> into <code>~/.pi/agent/launchers</code>. The macOS launcher uses Metal on Apple Silicon, serves the same alias on port 35598 via the Ollama shim on 35598 and llama-server on 35599, and keeps MTP on by default. The Windows installer and desktop app remain Windows-only.</p>
+  <p><code>examples/qwen4-local/setup-qwen4-macos.sh</code> downloads the same two GGUF files with resumable <code>curl</code>, finds or installs a macOS <code>llama-server</code>, and installs <code>start-llamacpp-qwen4-macos.command</code> with <code>shim.js</code> into <code>~/.pi/agent/launchers</code>. The macOS launcher uses Metal on Apple Silicon, serves the same alias on port 8080 via the Ollama shim on 8080 and llama-server on 35599, and keeps MTP on by default. The Windows installer and desktop app remain Windows-only.</p>
 
   <h2>Keep long Qwen4 sessions healthy</h2>
   <p>Qwen4 can tokenize dense command output at nearly one token per character, so one large tool result can still consume a large share of the window. Appello Harness includes:</p>
@@ -125,8 +125,8 @@
 
   <h2>Troubleshooting</h2>
   <ul>
-    <li><b>Port 35598 is in use:</b> the launcher only replaces an existing <code>llama-server.exe</code> on that port. Stop the other program or set <code>PORT</code> before launching (and point <code>LLAMA_BASE_URL</code> at the same port).</li>
-    <li><b>The model is not in the Model menu:</b> confirm <code>http://127.0.0.1:35598/v1/models</code> answers, check <code>/login llama.cpp</code> has the router URL set to port 35598, and refresh the menu.</li>
+    <li><b>Port 8080 is in use:</b> the launcher only replaces an existing <code>llama-server.exe</code> on that port. Stop the other program or set <code>PORT</code> before launching (and point <code>LLAMA_BASE_URL</code> at the same port).</li>
+    <li><b>The model is not in the Model menu:</b> confirm <code>http://127.0.0.1:8080/v1/models</code> answers, check <code>/login llama.cpp</code> has the router URL set to port 8080, and refresh the menu.</li>
     <li><b>“not a CUDA build” from the launcher:</b> <code>ggml-cuda.dll</code> or the CUDA runtime DLLs are missing in the llama.cpp folder. Run <code>setup-qwen4.ps1 -ForceLlamaCpp</code> (or point <code>LLAMACPP</code> at a CUDA build).</li>
     <li><b>CUDA errors:</b> use <code>-LlamaCppBackend auto</code> so older NVIDIA cards get the CUDA 12.4 build, or pin a release with <code>-LlamaCppTag</code>.</li>
     <li><b>Out of memory:</b> lower <code>c</code> in <code>qwen4-256k-mtp.ini</code> (for example 131072 or 65536), or use the legacy adaptive launcher for smaller cards.</li>

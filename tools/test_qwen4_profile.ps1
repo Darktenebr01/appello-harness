@@ -81,7 +81,7 @@ try {
   $presetPath = Join-Path $examples "qwen4-256k-mtp.ini"
   $launcherText = Get-Content -LiteralPath $launcherPath -Raw
   $presetText = Get-Content -LiteralPath $presetPath -Raw
-  foreach ($needle in @("PORT=35598", "Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-Q3_K_M.gguf",
+  foreach ($needle in @("PORT=8080", "Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-Q3_K_M.gguf",
       "mmproj-Swift-Qwen4-35B-A3B-LiberShift-F16.gguf", "--models-preset", "--host 127.0.0.1",
       "--port %PORT%", 'start "Qwen4 256K MTP Vision" /wait', "ggml-cuda.dll", "cudart64_")) {
     if (-not $launcherText.Contains($needle)) { throw "new launcher is missing: $needle" }
@@ -98,19 +98,29 @@ try {
   }
 
   $installed = Join-Path $base "installed-launchers"
+  $dryModelDir = Join-Path $base "model space"
+  $dryLlamaDir = Join-Path $base "llama space"
   & powershell -NoProfile -ExecutionPolicy Bypass -File $setupPath -SkipDownload -SkipLlamaCpp -NoProgress `
-      -LaunchersDir $installed -ModelDir (Join-Path $base "model space") -LlamaCppDir (Join-Path $base "llama space") | Out-Null
+      -LaunchersDir $installed -ModelDir $dryModelDir -LlamaCppDir $dryLlamaDir | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "setup-qwen4.ps1 dry run failed with exit code $LASTEXITCODE" }
-  $instLauncher = Get-Content -LiteralPath (Join-Path $installed "start-llamacpp-qwen4-256k-mtp.cmd") -Raw
-  $instPreset = Get-Content -LiteralPath (Join-Path $installed "qwen4-256k-mtp.ini") -Raw
-  if ($instLauncher -notmatch [regex]::Escape((Join-Path $base "llama space"))) { throw "installed launcher did not get the llama.cpp path" }
-  if ($instLauncher -notmatch [regex]::Escape((Join-Path $base "model space"))) { throw "installed launcher did not get the model path" }
-  if ($instLauncher -match '__LLAMACPP__|__MODELDIR__') { throw "installed launcher still has placeholders" }
-  $instModel = (Join-Path $base "model space\Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-Q3_K_M.gguf").Replace('\', '/')
-  $instMmproj = (Join-Path $base "model space\mmproj-Swift-Qwen4-35B-A3B-LiberShift-F16.gguf").Replace('\', '/')
+  $instLauncherPath = Join-Path $installed "start-llamacpp-qwen4-256k-mtp.cmd"
+  $instPresetPath = Join-Path $installed "qwen4-256k-mtp.ini"
+  if (-not (Test-Path -LiteralPath $instLauncherPath)) { throw "launcher was not installed at $instLauncherPath" }
+  if (-not (Test-Path -LiteralPath $instPresetPath)) { throw "preset was not installed at $instPresetPath" }
+  $instLauncher = Get-Content -LiteralPath $instLauncherPath -Raw
+  $instPreset = Get-Content -LiteralPath $instPresetPath -Raw
+  if (-not $instLauncher.Contains("LLAMACPP=$dryLlamaDir")) {
+    throw "installed launcher did not get the llama.cpp path '$dryLlamaDir'. Launcher: $instLauncher"
+  }
+  if (-not $instLauncher.Contains("MODELDIR=$dryModelDir")) {
+    throw "installed launcher did not get the model path '$dryModelDir'. Launcher: $instLauncher"
+  }
+  if ($instLauncher.Contains('__LLAMACPP__') -or $instLauncher.Contains('__MODELDIR__')) { throw "installed launcher still has placeholders" }
+  $instModel = (Join-Path $dryModelDir "Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-Q3_K_M.gguf").Replace('\', '/')
+  $instMmproj = (Join-Path $dryModelDir "mmproj-Swift-Qwen4-35B-A3B-LiberShift-F16.gguf").Replace('\', '/')
   if (-not $instPreset.Contains("model = $instModel")) { throw "installed preset model path mismatch: $instPreset" }
-  if (-not $instPreset.Contains("mmproj = $instMmproj")) { throw "installed preset mmproj path mismatch" }
-  if ($instPreset -match '__MODEL__|__MMPROJ__') { throw "installed preset still has placeholders" }
+  if (-not $instPreset.Contains("mmproj = $instMmproj")) { throw "installed preset mmproj path mismatch: $instPreset" }
+  if ($instPreset.Contains('__MODEL__') -or $instPreset.Contains('__MMPROJ__')) { throw "installed preset still has placeholders" }
   if (-not (Test-Path -LiteralPath (Join-Path $installed "shim.js"))) { throw "shim.js was not installed" }
   if (Test-Path -LiteralPath (Join-Path $installed "start-llamacpp-qwen4-tuned.cmd")) { throw "new setup should not install the legacy adaptive launcher" }
 

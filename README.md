@@ -284,7 +284,7 @@ setup used with Appello Harness: a one-command resumable downloader for two GGUF
 `mmproj-Swift-Qwen4-35B-A3B-LiberShift-F16.gguf`, about 30.4 GB total; MTP drafting is built into
 the model, so there is no separate MTP file), plus the ready-made
 `start-llamacpp-qwen4-256k-mtp.cmd` launcher and its `qwen4-256k-mtp.ini` llama.cpp router preset.
-The preset serves the alias `Swift-Qwen4-35B-A3B-256K-MTP-Vision` on **port 35598** in router mode
+The preset serves the alias `Swift-Qwen4-35B-A3B-256K-MTP-Vision` on **port 8080** in router mode
 with 262,144-token context, `ngl=99`, flash attention on, q8_0 K/V cache, `spec-type=draft-mtp`
 with `spec-draft-n-max=2` and q8_0 draft cache, `mmproj-offload=false` and `load-on-startup=true`.
 The launcher opens a **Qwen4 256K MTP Vision** window and waits on it with `/wait`.
@@ -455,7 +455,7 @@ Yes. MIT licensed; the installer and portable zip are free downloads from the re
 Yes. The `local-models` extension registers the Ollama provider and queries `OLLAMA_HOST` every
 refresh. No model ids are hardcoded. A ready-made Swift-Qwen4-35B-A3B LiberShift downloader and the
 256K MTP Vision `llama.cpp` router launcher live in [`examples/qwen4-local`](examples/qwen4-local);
-it serves the model on port 35598, and the legacy adaptive launcher stays available for smaller
+it serves the model on port 8080, and the legacy adaptive launcher stays available for smaller
 GPUs with its 24 GB, 12 GB, 11 GB, 8 GB and CPU fallback profiles.
 
 **Can I schedule tasks to run automatically?**

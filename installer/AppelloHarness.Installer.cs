@@ -742,7 +742,7 @@ class InstallerForm : Form
         _launcherCheck.Bounds = new Rectangle(40, 250, 740, 26);
         _optionalPage.Controls.Add(_launcherCheck);
         AddLabel(_optionalPage,
-            "Copies the 256K MTP Vision launcher and qwen4-256k-mtp.ini preset into %USERPROFILE%\\.pi\\agent\\launchers. The preset serves Swift-Qwen4-35B-A3B-256K-MTP-Vision on port 35598 in router mode.",
+            "Copies the 256K MTP Vision launcher and qwen4-256k-mtp.ini preset into %USERPROFILE%\\.pi\\agent\\launchers. The preset serves Swift-Qwen4-35B-A3B-256K-MTP-Vision on port 8080 in router mode.",
             9F, FontStyle.Regular, TextMuted, 64, 278, 716, 22);
 
         AddLabel(_optionalPage,

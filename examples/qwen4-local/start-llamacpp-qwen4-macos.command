@@ -83,7 +83,7 @@ else
   PROFILE_NOTE="Intel/CPU fallback (${MEM_GB} GB RAM)"
 fi
 
-: "${PORT:=35598}"
+: "${PORT:=8080}"
 : "${CTX:=$CTX_DEFAULT}"
 : "${NCMOE:=0}"
 : "${GPULAYERS:=$GPU_LAYERS_DEFAULT}"

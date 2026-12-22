@@ -45,7 +45,7 @@ downloads the latest Windows x64 `llama.cpp` CUDA build into `%USERPROFILE%\llam
 `llama-server.exe` is missing (CUDA 13.5 by default; a non-CUDA folder is replaced when a CUDA
 backend is selected), and installs `start-llamacpp-qwen4-256k-mtp.cmd`,
 `qwen4-256k-mtp.ini` and `shim.js` into `%USERPROFILE%\.pi\agent\launchers`. The preset
-serves `Swift-Qwen4-35B-A3B-256K-MTP-Vision` on port 35598 in router mode. Downloads are
+serves `Swift-Qwen4-35B-A3B-256K-MTP-Vision` on port 8080 in router mode. Downloads are
 resumable; use `-SkipLlamaCpp` to keep your own build. Start the launcher from
 **More -> Local Launchers**. See the README in that example folder for options.
 
