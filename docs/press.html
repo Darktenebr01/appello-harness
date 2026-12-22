@@ -35,12 +35,17 @@
 
   <h2>Current release</h2>
   <ul>
-    <li><b>Version:</b> 1.9.10 (released December 22, 2026)</li>
-    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.10.exe</code></li>
+    <li><b>Version:</b> 1.9.11 (released December 22, 2026)</li>
+    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.11.exe</code></li>
     <li><b>Portable archive:</b> <code>appello-harness.zip</code> with SHA-256 sidecar</li>
-    <li><b>Android client:</b> <code>AppelloHarness-1.9.10.apk</code> (debug-signed, sideload; Android 8.0+)</li>
-    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.10 publish pending); install with <code>pi install npm:appello-harness</code></li>
-    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.10">GitHub v1.9.10</a></li>
+    <li><b>Android client:</b> <code>AppelloHarness-1.9.11.apk</code> (debug-signed, sideload; Android 8.0+)</li>
+    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.11 publish pending); install with <code>pi install npm:appello-harness</code></li>
+    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.11">GitHub v1.9.11</a></li>
+  </ul>
+
+  <h2>What changed in 1.9.11</h2>
+  <ul>
+    <li><b>Qwen4 regression test fixed:</b> GitHub runners expose <code>$env:TEMP</code> in 8.3 short form; the test now normalizes its expected paths the same way setup-qwen4.ps1 does, so it passes on CI and locally under both forms.</li>
   </ul>
 
   <h2>What changed in 1.9.10</h2>

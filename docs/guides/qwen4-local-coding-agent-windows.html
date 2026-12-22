@@ -40,11 +40,11 @@
   <ul>
     <li>A 64-bit Windows 10/11 machine with a recent NVIDIA GPU and driver. The default 256K preset keeps all layers on the GPU (`ngl=99`) and needs a card with enough VRAM for the Q3_K_M weights plus a 262K q8_0 KV cache; a smaller card can lower the context in the preset or use the legacy adaptive launcher described below.</li>
     <li>About 31 GB of free disk space for the two GGUF files, plus room for llama.cpp (the b13633 CUDA 13.5 archives add about 0.7 GB).</li>
-    <li>Node.js 22.19+ and Appello Harness installed with pi 1.11.0 (bundled with 1.9.10), which provides the built-in llama.cpp router provider. The installer can also tick the Qwen4 download during setup.</li>
+    <li>Node.js 22.19+ and Appello Harness installed with pi 1.11.0 (bundled with 1.9.11), which provides the built-in llama.cpp router provider. The installer can also tick the Qwen4 download during setup.</li>
   </ul>
 
   <h2>Option A: install from the Appello installer</h2>
-  <p>When running <code>AppelloHarness-Setup-1.9.10.exe</code>, tick the optional Swift-Qwen4 model files, the llama.cpp CUDA runtime and the Qwen4 256K MTP Vision launcher items. The installer runs the same download and setup logic described below, reports live progress and keeps the files in the standard user folders.</p>
+  <p>When running <code>AppelloHarness-Setup-1.9.11.exe</code>, tick the optional Swift-Qwen4 model files, the llama.cpp CUDA runtime and the Qwen4 256K MTP Vision launcher items. The installer runs the same download and setup logic described below, reports live progress and keeps the files in the standard user folders.</p>
 
   <h2>Option B: run the setup script</h2>
   <p>From a checkout of the repository, or from the <code>examples/qwen4-local</code> folder inside the portable archive:</p>

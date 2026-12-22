@@ -399,11 +399,11 @@
     <h2 id="install-title">Install on Windows</h2>
     <p class="section-lead">Download the setup exe or the portable archive from the latest release. Both are built by the repository's GitHub Actions workflow from tagged commits.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Get AppelloHarness-Setup-1.9.10.exe</a>
+      <a class="btn primary" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Get AppelloHarness-Setup-1.9.11.exe</a>
       <a class="btn" href="https://github.com/Darktenebr01/appello-harness/releases/latest">Portable zip + checksums</a>
     </div>
     <ol class="steps">
-      <li><b>Run the installer.</b> <code>AppelloHarness-Setup-1.9.10.exe</code> is a native Windows wizard with Next/Back pages and the Appello logo. It embeds the sanitized payload and desktop shell, verifies every file against <code>manifest.json</code>, refreshes the app runtime files (extension, terminal, web UI and desktop app) while keeping your settings and credentials, then copies the pi runtime, extensions, npm packages and themes into <code>%USERPROFILE%\.pi\agent</code>, the skill into <code>%USERPROFILE%\.agents\skills</code>, and the remote project with <code>desktop\AppelloHarness.exe</code> into <code>%USERPROFILE%\pi-remote</code>.</li>
+      <li><b>Run the installer.</b> <code>AppelloHarness-Setup-1.9.11.exe</code> is a native Windows wizard with Next/Back pages and the Appello logo. It embeds the sanitized payload and desktop shell, verifies every file against <code>manifest.json</code>, refreshes the app runtime files (extension, terminal, web UI and desktop app) while keeping your settings and credentials, then copies the pi runtime, extensions, npm packages and themes into <code>%USERPROFILE%\.pi\agent</code>, the skill into <code>%USERPROFILE%\.agents\skills</code>, and the remote project with <code>desktop\AppelloHarness.exe</code> into <code>%USERPROFILE%\pi-remote</code>.</li>
       <li><b>Node.js 22.19 or newer.</b> The installer checks for it and can offer <code>winget install OpenJS.NodeJS.LTS</code> if it is missing. Node is the only external requirement.</li>
       <li><b>Start the agent.</b> The installer creates Desktop and Start Menu shortcuts for the <b>Appello Harness</b> desktop app. On first launch pick a working folder; the app opens maximized, starts the connected pi in a hidden pseudo-console, waits for the bridge, opens the UI, and can open the selected chat in the workspace <b>pi (connected session)</b> console on demand. You can also launch <code>pi</code> from the Start Menu or run <code>run.bat</code> in your pi-remote folder. If your provider needs a key, sign in once with <code>/login</code>. The bridge prints its URL; the token is created on first run in <code>%USERPROFILE%\.pi\agent\pi-remote-token</code>.</li>
       <li><b>Open the web UI.</b> Browse to the printed URL, open the <b>Model</b> menu and pick a model. With Ollama running, the models you have pulled appear automatically. Toggle <b>Agent teamwork</b> to move between a single agent and the pi-crew team, and open <b>Automations</b> to schedule tasks that run in their own sessions while Appello/pi is running.</li>
@@ -462,7 +462,7 @@
       "description": "Portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, automatic session memory and context guard, per-model compaction thresholds, all-chat background jobs, scheduled Automation tasks, embedded terminal and split workspace, native browser tabs, dynamic Ollama local model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, To-dos, a goal loop and an installer.",
       "url": "https://darktenebr01.github.io/appello-harness/",
       "downloadUrl": "https://github.com/Darktenebr01/appello-harness/releases/latest",
-      "softwareVersion": "1.9.10",
+      "softwareVersion": "1.9.11",
       "dateModified": "2026-12-22",
       "inLanguage": "en-US",
       "isAccessibleForFree": true,
@@ -542,7 +542,7 @@
       "name": "Install Appello Harness on Windows",
       "description": "Download and run the Windows installer for Appello Harness.",
       "step": [
-        { "@type": "HowToStep", "position": 1, "name": "Download the installer", "text": "Download AppelloHarness-Setup-1.9.10.exe from the latest GitHub release." },
+        { "@type": "HowToStep", "position": 1, "name": "Download the installer", "text": "Download AppelloHarness-Setup-1.9.11.exe from the latest GitHub release." },
         { "@type": "HowToStep", "position": 2, "name": "Run setup", "text": "Run the installer and choose the optional Qwen4 and llama.cpp downloads if needed." },
         { "@type": "HowToStep", "position": 3, "name": "Launch Appello Harness", "text": "Open the Appello Harness shortcut and pick a working folder. The app starts the connected pi and waits for the bridge." },
         { "@type": "HowToStep", "position": 4, "name": "Choose a model", "text": "Pick a configured provider or running Ollama model, and optionally toggle Agent teamwork." }

@@ -100,6 +100,11 @@ try {
   $installed = Join-Path $base "installed-launchers"
   $dryModelDir = Join-Path $base "model space"
   $dryLlamaDir = Join-Path $base "llama space"
+  # setup-qwen4.ps1 normalizes its paths with [IO.Path]::GetFullPath, which
+  # expands 8.3 short paths (GitHub runners keep TEMP in short form). Normalize
+  # the expected paths the same way so the literal comparison holds on both.
+  $dryModelDir = [IO.Path]::GetFullPath($dryModelDir)
+  $dryLlamaDir = [IO.Path]::GetFullPath($dryLlamaDir)
   # Call setup-qwen4.ps1 in-process with & so its variables and settings stay in
   # its own scope and space-containing paths survive every shell handoff. A
   # failing run must fail the test.
@@ -153,7 +158,7 @@ try {
   if (-not (Test-Path -LiteralPath ($migLauncher + ".bak"))) { throw "migration did not keep a .bak of the old launcher" }
   if (-not (Get-Content -LiteralPath ($migLauncher + ".bak") -Raw).Contains("PORT=35598")) { throw "migration backup lost the 35598 port" }
 
-  Write-Output "qwen4 adaptive profile + 1.9.10 launcher regression: OK"
+  Write-Output "qwen4 adaptive profile + 1.9.11 launcher regression: OK"
 }
 finally {
   if (Test-Path -LiteralPath $base) { Remove-Item -LiteralPath $base -Recurse -Force }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.11
+
+- **Qwen4 regression test fixed for 8.3 short-path TEMP:** GitHub runners expose `$env:TEMP` in 8.3 form (`C:\Users\RUNNER~1\...`); `setup-qwen4.ps1` expands it with `[IO.Path]::GetFullPath` when writing the installed launcher, so the test's raw expectation mismatched on CI. The test now normalizes its expected paths the same way; verified under normal and short TEMP on PS 5.1, pwsh 7.4.6 and 7.5.4.
+
 ## 1.9.10
 
 - **Qwen4 router port fixed:** the 256K MTP Vision launcher serves on http://127.0.0.1:8080 again; 1.9.9 briefly moved it to 35598. `installer/install.ps1` upgrades Appello-managed launchers pinned to 35598 with a `.bak` backup, leaves custom ports alone, and never re-downloads the model or llama.cpp during migration. After updating, set the llama.cpp URL to `http://127.0.0.1:8080` and restart Appello Harness.
