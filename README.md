@@ -1,13 +1,13 @@
 # Appello Harness — Pi Remote web UI, scheduled automation tasks, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.9.8-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.9.9-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
-[![Runtime](https://img.shields.io/badge/pi-1.8.0%20bundled-2a2a2e)](#how-it-works)
+[![Runtime](https://img.shields.io/badge/pi-1.11.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-16%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.9.8` now, `1.9.x` for small fixes, `1.10` and above for major features.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.9.9` now, `1.9.x` for small fixes, `1.10` and above for major features.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
@@ -20,7 +20,7 @@ on-demand pi console, plus a one-file Windows installer.
 **Website:** [darktenebr01.github.io/appello-harness](https://darktenebr01.github.io/appello-harness/) ·
 **Live demo:** [Try the UI in your browser](https://darktenebr01.github.io/appello-harness/demo.html) ·
 **Guides:** [Setup and long-session guides](https://darktenebr01.github.io/appello-harness/guides/) ·
-**Blog:** [Appello Harness 1.9.8 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.8.html) ·
+**Blog:** [Appello Harness 1.9.9 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.9.html) ·
 **Download:** [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest) ·
 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -70,9 +70,17 @@ on-demand pi console, plus a one-file Windows installer.
   tabs to the right-side workspace; split panes side by side, drag tabs between panes, resize the
   divider, and open a browser in a floating window. The on-demand **pi (connected session)** console
   shares the selected chat's session while background chats stay headless.
-- **pi themes and access modes.** More → Theme applies any installed pi theme (light, dark and crew
-  palettes) to the whole desktop and web UI. The composer chip switches between Read Only, Workspace
-  Write and Full access, with Allow/Deny approval prompts for actions outside the current mode.
+- **Named workspaces and access modes.** **Add workspace** in the sidebar opens a named workspace
+  with the native folder picker; chats group under every saved workspace that contains them, and
+  deleting a workspace keeps its chats. More → Theme applies any installed pi theme (light, dark and
+  crew palettes) to the whole desktop and web UI. The composer chip switches between Read Only,
+  Workspace Write and Full access. In Workspace Write, file tools run silently only for paths inside
+  the selected workspace and command tools only when nothing they reference resolves outside it;
+  anything else prompts with a **What this does** summary, the raw command and a deduplicated
+  `Touches:` list (the TUI confirmation shows the same summary).
+- **Clickable paths.** Absolute file and folder paths in chat messages render as accent-colored
+  chips; clicking one offers **Open** (default app) or **Open folder** (File Explorer with the item
+  selected).
 - **To-dos and Local Launchers.** A collapsible To-dos panel tracks checklist items above the composer,
   workspace folders fold in the sidebar, and Local Launchers runs your own `.cmd`/`.bat` files as
   background jobs.
@@ -128,7 +136,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.9.8.exe`** from the
+Download **`AppelloHarness-Setup-1.9.9.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. The setup is a native Windows wizard with
 Next/Back pages, the Appello logo, a live progress log with download percentages and optional
@@ -179,7 +187,7 @@ PATH entries and the payload. Your data in `.pi\agent` and your skills stay unle
 
 If you use plain pi, the repository root is also a Pi package: `package.json` exposes the
 `pi-remote`, `local-models`, `auto-continue`, `context-guard`, `session-memory` and `web-tools` extensions plus the `appello-harness` skill and the read-only `researcher` pi-crew agent, and
-includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.8 publish is pending):
+includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.9 publish is pending):
 
 ```powershell
 pi install npm:appello-harness
@@ -269,34 +277,38 @@ Tests: `node --experimental-strip-types tools/test_session_memory.mjs` and
 
 ### Ready-made Qwen4-35B-A3B local setup
 
-[`examples/qwen4-local`](examples/qwen4-local) packages the local configuration used with
-[OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF](https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF):
-a one-command resumable downloader for the three GGUF files (`Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`,
-`mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` and `mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf`), plus the
-adaptive `start-llamacpp-qwen4-tuned.cmd` launcher, its GPU/VRAM profile helpers
-(`qwen4-profile.ps1`, `qwen4-hardware.ps1`) and the `shim.js` Ollama API shim it needs.
-On macOS, `examples/qwen4-local/setup-qwen4-macos.sh` installs the Apple Silicon Metal /
-Intel CPU launcher (`start-llamacpp-qwen4-macos.command`) and the same `shim.js`; the
-Windows installer and desktop app remain Windows-only.
+[`examples/qwen4-local`](examples/qwen4-local) packages the Swift-Qwen4-35B-A3B LiberShift local
+setup used with Appello Harness: a one-command resumable downloader for two GGUF files from
+[akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF](https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF)
+(`Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-Q3_K_M.gguf` and
+`mmproj-Swift-Qwen4-35B-A3B-LiberShift-F16.gguf`, about 30.4 GB total; MTP drafting is built into
+the model, so there is no separate MTP file), plus the ready-made
+`start-llamacpp-qwen4-256k-mtp.cmd` launcher and its `qwen4-256k-mtp.ini` llama.cpp router preset.
+The preset serves the alias `Swift-Qwen4-35B-A3B-256K-MTP-Vision` on **port 35598** in router mode
+with 262,144-token context, `ngl=99`, flash attention on, q8_0 K/V cache, `spec-type=draft-mtp`
+with `spec-draft-n-max=2` and q8_0 draft cache, `mmproj-offload=false` and `load-on-startup=true`.
+The launcher opens a **Qwen4 256K MTP Vision** window and waits on it with `/wait`.
+
+On macOS, `examples/qwen4-local/setup-qwen4-macos.sh` downloads the same two GGUF files and
+installs the Apple Silicon Metal / Intel CPU launcher (`start-llamacpp-qwen4-macos.command`) and
+the `shim.js` Ollama API shim; the Windows installer and desktop app remain Windows-only.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File examples\qwen4-local\setup-qwen4.ps1
 ```
 
-The script downloads about 38 GB with `hf` or `curl.exe` (resumable), verifies the file sizes,
-downloads a Windows x64 `llama.cpp` build into `%USERPROFILE%\llamacpp` when `llama-server.exe` is
-missing (CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA GPUs, Vulkan for AMD/Intel, CPU
-otherwise; override with `-LlamaCppBackend` or `-SkipLlamaCpp`), and copies the launcher, profile
-helpers and shim into
-`%USERPROFILE%\.pi\agent\launchers` for **More → Local Launchers**.
-The portable restore also includes this folder at `<remote-dir>\examples\qwen4-local`.
-The launcher uses `%USERPROFILE%\llamacpp` by default; override with `-LlamaCppDir` or `LLAMACPP`.
-The launcher profiles the GPU/VRAM on every start: a 24 GB NVIDIA card keeps the tuned NCMOE=8,
-q8_0 KV cache, 64K context, MTP drafts and vision profile, while 12 GB/11 GB/8 GB cards
-automatically use more CPU MoE layers, a smaller context and (where needed) disable MTP/vision.
-`start-llamacpp-qwen4-tuned.cmd profile` prints the chosen settings without starting the model, and
-any knob can still be overridden; see
-[`examples/qwen4-local/README.md`](examples/qwen4-local/README.md) for the table and manual commands.
+The script downloads about 30.4 GB with `hf` or `curl.exe` (resumable), verifies the file sizes,
+downloads the latest Windows x64 `llama.cpp` build into `%USERPROFILE%\llamacpp` when
+`llama-server.exe` is missing (CUDA 13.5 by default; `-LlamaCppBackend auto` picks CUDA 13.5 for
+RTX 50-series, CUDA 12.4 for other NVIDIA GPUs, Vulkan for AMD/Intel and CPU otherwise), replaces
+a Vulkan/CPU folder when a CUDA backend is selected and verifies `ggml-cuda.dll` + `cudart`, then
+copies the launcher, preset and `shim.js` into `%USERPROFILE%\.pi\agent\launchers` for
+**More → Local Launchers**. The portable restore also includes this folder at
+`<remote-dir>\examples\qwen4-local`. Override paths with `-LlamaCppDir`, `-ModelDir`, `LLAMACPP`
+or `MODELDIR`. The legacy adaptive `start-llamacpp-qwen4-tuned.cmd` and its GPU/VRAM profile
+helpers stay in the folder for older setups, and Appello-managed old launchers are migrated to the
+new 256K launcher on update. See
+[`examples/qwen4-local/README.md`](examples/qwen4-local/README.md) for options and manual commands.
 
 ## Scheduled automation tasks
 
@@ -379,7 +391,7 @@ Local builds need the pi managed runtime and the extension packages under
 
 ```powershell
 # requirements: Python 3, .NET Framework 4.x (csc.exe ships with Windows)
-powershell -ExecutionPolicy Bypass -File tools\ci-bootstrap-pi.ps1 -PiVersion 1.8.0
+powershell -ExecutionPolicy Bypass -File tools\ci-bootstrap-pi.ps1 -PiVersion 1.11.0
 powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 ```
 
@@ -441,9 +453,10 @@ Yes. MIT licensed; the installer and portable zip are free downloads from the re
 
 **Does it work with local models and Ollama?**
 Yes. The `local-models` extension registers the Ollama provider and queries `OLLAMA_HOST` every
-refresh. No model ids are hardcoded. A ready-made Qwen4-35B-A3B downloader and tuned `llama.cpp`
-launcher live in [`examples/qwen4-local`](examples/qwen4-local); the launcher detects the GPU and
-uses an adaptive VRAM profile (24 GB, 12 GB, 11 GB, 8 GB or CPU fallback) on every start.
+refresh. No model ids are hardcoded. A ready-made Swift-Qwen4-35B-A3B LiberShift downloader and the
+256K MTP Vision `llama.cpp` router launcher live in [`examples/qwen4-local`](examples/qwen4-local);
+it serves the model on port 35598, and the legacy adaptive launcher stays available for smaller
+GPUs with its 24 GB, 12 GB, 11 GB, 8 GB and CPU fallback profiles.
 
 **Can I schedule tasks to run automatically?**
 Yes. Open **Automations** in the sidebar, then use **+ New → Create manually** for a full schedule form

@@ -58,8 +58,13 @@
     }
   },
   "runtime": {
+    "hermeticWorkers": false,
     "modelFallback": {
-      "defaultSubagentModel": "ollama/qwen4-35b-a3b-uncensored"
+      "defaultSubagentModel": "llama.cpp/Swift-Qwen4-35B-A3B-256K-MTP-Vision",
+      "maxAutoFallbacks": 0
     }
+  },
+  "notifications": {
+    "enabled": false
   }
 }

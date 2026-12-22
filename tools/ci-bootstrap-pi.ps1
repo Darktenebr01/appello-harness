@@ -13,7 +13,7 @@
   and the packages under npm\node_modules.
 #>
 param(
-  [string]$PiVersion = "1.8.0",
+  [string]$PiVersion = "1.11.0",
   [string[]]$Packages = @(
     "npm:pi-ultra-compact@1.3.0",
     "npm:@monotykamary/pi-vcc@0.8.17",

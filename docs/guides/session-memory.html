@@ -81,7 +81,7 @@
 
   <h2>Why this matters for Qwen4 and other local models</h2>
   <p>Local models often have a fixed context window and limited GPU memory. A command dump tokenized at close to one token per character can take a chat from healthy to nearly full in one turn. Keeping tool output bounded and archiving older turns gives the agent room to work, while the transcript remains available for a deliberate look back.</p>
-  <p>For the local Qwen4 profile, keep <code>maxTokens</code> at 16,384 on a 65,536-token context. That leaves space for input without making the response budget oversized.</p>
+  <p>For the local Qwen4 profile, keep <code>maxTokens</code> at 16,384 on the 262,144-token context (and on the legacy 65,536-token profile). That leaves space for input without making the response budget oversized.</p>
 
   <h2>Tips</h2>
   <ul>
@@ -91,7 +91,7 @@
     <li>For exact details the card omitted, ask the agent to read the archive path shown at the bottom of the card.</li>
   </ul>
   <div class="note">Session memory is a prompt-management feature, not a backup system. The original pi session files remain the authoritative transcript; keep your usual backups for important work.</div>
-  <p><a class="readmore" href="../guides/">← All guides</a> · <a href="../blog/appello-harness-1.9.8.html">Read the 1.9.8 release post</a></p>
+  <p><a class="readmore" href="../guides/">← All guides</a> · <a href="../blog/appello-harness-1.9.9.html">Read the 1.9.9 release post</a></p>
 </main>
 <footer>
   <div class="wrap">

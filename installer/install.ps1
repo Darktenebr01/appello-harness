@@ -153,7 +153,8 @@ function Rewrite-Placeholders([string]$root) {
 Say "copying files..."
 $agentPreserve = @(
   "auth.json", "pi-remote-token", "settings.json", "models.json", "keybindings.json",
-  "pi-crew.json", "pi-auto-compact.json", "pi-vcc-config.json", "web-search.json"
+  "pi-crew.json", "pi-auto-compact.json", "pi-vcc-config.json", "web-search.json",
+  "team-templates.json"
 )
 $r1 = Copy-Section (Join-Path $Payload "pi\agent") $AgentDir $agentPreserve
 Say "  agent: $($r1.copied) copied, $($r1.kept) kept"
@@ -170,26 +171,27 @@ if (-not (Test-Path -LiteralPath $desktopExe)) {
   throw "desktop app missing from payload: desktop\AppelloHarness.exe"
 }
 
-# Upgrade an existing Appello-managed old Qwen4 launcher in place. This runs
-# during normal app updates too, so Local Launchers cards become adaptive
-# without the user having to re-tick the optional launcher download.
+# Install the managed 256K MTP Vision Qwen4 launcher during normal app
+# updates when an older Appello-managed launcher is present and no new
+# launcher exists yet. Custom launchers are never touched.
 function Get-LauncherSetting([string]$text, [string]$name) {
   $pattern = '(?im)^\s*(?:if not defined ' + [regex]::Escape($name) + ' )?set "' + [regex]::Escape($name) + '=([^"]*)"'
   $m = [regex]::Match($text, $pattern)
   if ($m.Success) { return $m.Groups[1].Value }
   return $null
 }
-$existingLauncher = Join-Path $AgentDir "launchers\start-llamacpp-qwen4-tuned.cmd"
+$launchersDir = Join-Path $AgentDir "launchers"
+$existingLauncher = Join-Path $launchersDir "start-llamacpp-qwen4-tuned.cmd"
+$newLauncher = Join-Path $launchersDir "start-llamacpp-qwen4-256k-mtp.cmd"
 $launcherSetup = Join-Path $RemoteDir "examples\qwen4-local\setup-qwen4.ps1"
-if ((Test-Path -LiteralPath $existingLauncher) -and (Test-Path -LiteralPath $launcherSetup)) {
+if ((Test-Path -LiteralPath $existingLauncher) -and -not (Test-Path -LiteralPath $newLauncher) -and (Test-Path -LiteralPath $launcherSetup)) {
   try {
     $existingLauncherText = Get-Content -LiteralPath $existingLauncher -Raw
-    if (($existingLauncherText -match 'Qwen4-35B-A3B -- TUNED launcher') -and
-        ($existingLauncherText -notmatch 'ADAPTIVE launcher')) {
+    if ($existingLauncherText -match 'Qwen4-35B-A3B -- (TUNED|ADAPTIVE) launcher') {
       $launcherArgs = @(
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $launcherSetup,
         '-SkipDownload', '-SkipLlamaCpp', '-NoProgress',
-        '-LaunchersDir', (Join-Path $AgentDir "launchers")
+        '-LaunchersDir', $launchersDir
       )
       $llamaCppDir = Get-LauncherSetting $existingLauncherText 'LLAMACPP'
       $modelDir = Get-LauncherSetting $existingLauncherText 'MODELDIR'
@@ -199,14 +201,14 @@ if ((Test-Path -LiteralPath $existingLauncher) -and (Test-Path -LiteralPath $lau
       if ($modelDir) { $launcherArgs += @('-ModelDir', $modelDir) }
       $migrationOutput = & powershell.exe @launcherArgs 2>&1
       if ($LASTEXITCODE -eq 0) {
-        Say "  adaptive Qwen4 launcher migrated (old file kept as .bak)"
+        Say "  Qwen4 256K MTP Vision launcher installed (previous launcher kept)"
       } else {
-        Say "  warning: Qwen4 launcher migration exited with code $LASTEXITCODE"
+        Say "  warning: Qwen4 launcher setup exited with code $LASTEXITCODE"
         $migrationOutput | Select-Object -Last 3 | ForEach-Object { Say "    $_" }
       }
     }
   } catch {
-    Say "  warning: Qwen4 launcher migration skipped: $($_.Exception.Message)"
+    Say "  warning: Qwen4 launcher setup skipped: $($_.Exception.Message)"
   }
 }
 

@@ -1,6 +1,6 @@
 # Appello Harness
 
-> Appello Harness is a portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, automatic session memory and context guard, per-model compaction thresholds, all-chat background jobs, scheduled Automation tasks, dynamic Ollama local model discovery, pi themes, access modes, pi-crew and pi-dev-team agent teamwork, To-dos, a goal loop and a one-file Windows installer.
+> Appello Harness is a portable Windows distribution of the pi coding agent with the pi-remote desktop, web and phone UI, automatic session memory and context guard, per-model compaction thresholds, all-chat background jobs, scheduled Automation tasks, dynamic Ollama local model discovery, pi themes, named workspaces, strict Workspace Write approvals with plain-language command summaries, clickable path chips, pi-crew and pi-dev-team agent teamwork with saved team templates, To-dos, a goal loop and a one-file Windows installer.
 
 ## Main links
 
@@ -8,11 +8,12 @@
 - [Interactive live demo](https://darktenebr01.github.io/appello-harness/demo.html)
 - [Guides](https://darktenebr01.github.io/appello-harness/guides/)
 - [Blog](https://darktenebr01.github.io/appello-harness/blog/)
-- [Appello Harness 1.9.8 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.8.html)
+- [Appello Harness 1.9.9 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.9.html)
 - [Appello Harness 1.9 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.html)
 - [Appello Harness 1.8 release post](https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.8.html)
 - [Qwen4 local coding agent setup](https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html)
 - [Appello Harness setup and Android client](https://darktenebr01.github.io/appello-harness/guides/appello-harness-setup-android-client.html)
+- [Workspaces, permissions and clickable paths](https://darktenebr01.github.io/appello-harness/guides/workspace-permissions.html)
 - [Source on GitHub](https://github.com/Darktenebr01/appello-harness)
 - [Press kit](https://darktenebr01.github.io/appello-harness/press.html)
 - [Latest release and downloads](https://github.com/Darktenebr01/appello-harness/releases/latest)
@@ -21,7 +22,7 @@
 
 ## What it does
 
-- Self-hosted desktop, web and phone UI for the pi coding agent (pi-remote extension): streaming chat, tool blocks, thinking, token usage, sessions drawer, collapsible workspace folders, resizable panels, pi themes, Read Only / Workspace Write / Full access modes, a To-dos panel, Local Launchers, and a Settings dialog for API keys, custom model providers and model definitions.
+- Self-hosted desktop, web and phone UI for the pi coding agent (pi-remote extension): streaming chat, tool blocks, thinking, token usage, sessions drawer, named workspaces with the native folder picker and sidebar grouping, resizable panels, pi themes, Read Only / Workspace Write / Full access modes with strict Workspace Write gating (file and command tools prompt when anything resolves outside the workspace, with a plain-language "What this does" summary, the raw command and a deduplicated Touches list), clickable path chips with Open / Open folder, a To-dos panel, Local Launchers, and a Settings dialog for API keys, custom model providers and model definitions.
 - Scheduled Automation tasks: open Automations in the sidebar for Enabled / Paused / Ended / All tabs, search, eight recommended templates, Create manually and Create in a session. Tasks store a name, instruction, linked workspace, session mode, repeat (Once, Daily, Weekdays, Weekly), date or weekday, time and IANA time zone in ~/.pi/agent/automations.json. Cards offer Pause/Resume, Run now, Edit and Delete. The bridge checks due tasks every 15 seconds and runs them in a headless child pi session with a stable session id, so the open chat is not interrupted. The agent can create tasks with the automation_create tool.
 - Multiple live chats, headless by default: each opened chat runs in its own headless pi RPC worker so generation, background jobs and model state keep going while you switch; a spinner beside the title shows running chats. The pi (connected session) console is on demand: clicking it promotes only the selected chat to an interactive TUI, waits for the current turn/running jobs to settle instead of aborting, and closing/switching away returns the chat to headless once idle. Per-chat session memory and goals are isolated.
 - Embedded terminal and split workspace: cmd.exe, PowerShell and pi terminals with xterm.js, browser tabs, image tabs, side-by-side panes, draggable tabs, a resizable divider, a floating browser window and Quick Actions on the + button.
@@ -37,8 +38,8 @@
 - Context guard for local models: caps dense shell/search output, trims oversized tool results already in a session, and restores the output budget when stale usage would otherwise clamp the next request to one token.
 - GitHub update checks in Settings -> General (startup toggle and Check for updates now). When a newer release exists, the client downloads and verifies the installer in the background while you keep working, then runs it silently and restarts the app.
 - Reinstalling refreshes the bridge extension, terminal runtime, web UI and desktop app while preserving user settings, credentials and the bridge token; a running pre-1.4 bridge is restarted automatically so the terminal asset routes load.
-- Windows installer (AppelloHarness-Setup-1.9.8.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
-- Qwen4-35B-A3B local setup example (examples/qwen4-local): a resumable downloader, GPU-aware llama.cpp backend selection (CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA, Vulkan for AMD/Intel, CPU fallback), an adaptive launcher that builds a VRAM profile on every start (24 GB keeps the tuned profile; smaller cards use more CPU MoE layers, smaller context and disable MTP/vision) and the Ollama shim for OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, also included under remote/examples/qwen4-local in the portable archive.
+- Windows installer (AppelloHarness-Setup-1.9.9.exe) and a sanitized portable zip with manifest, SHA-256 checksums, placeholder path scrubbing and optional AES-256 encryption.
+- Swift-Qwen4-35B-A3B LiberShift local setup example (examples/qwen4-local): a resumable two-file downloader (about 30.4 GB from akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF, upstream ukisai/Swift-Qwen4-35B-A3B; MTP built into the model), CUDA-first llama.cpp backend selection (CUDA 13.5 by default and for RTX 50-series, CUDA 12.4 for other NVIDIA in auto mode, Vulkan for AMD/Intel, CPU fallback) that replaces non-CUDA folders and verifies ggml-cuda.dll plus cudart, the ready-made start-llamacpp-qwen4-256k-mtp.cmd router-mode launcher with qwen4-256k-mtp.ini serving the alias Swift-Qwen4-35B-A3B-256K-MTP-Vision on port 35598 (262144 context, q8_0 K/V and draft cache, draft-mtp n-max 2, vision projector, mmproj-offload=false), the legacy adaptive launcher with VRAM profiles for smaller cards, and the Ollama shim, also included under remote/examples/qwen4-local in the portable archive.
 - Android WebView client and responsive 9:16 phone layout.
 
 ## Requirements

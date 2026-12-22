@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workspaces, Permissions and Clickable Paths — Appello Harness</title>
+<meta name="description" content="How named workspaces, strict Workspace Write approval prompts with What this does summaries, and clickable file path chips work in Appello Harness.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/guides/workspace-permissions.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Workspaces, Permissions and Clickable Paths">
+<meta property="og:description" content="Named workspaces, strict Workspace Write approvals with plain-language summaries, and clickable paths in chat messages.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/guides/workspace-permissions.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","headline":"Workspaces, Permissions and Clickable Paths","description":"How named workspaces, strict Workspace Write approvals and clickable path chips work in Appello Harness.","datePublished":"2026-12-22","dateModified":"2026-12-22","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/guides/workspace-permissions.html"}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../guides/">Guides</a> / Workspaces and permissions</p>
+  <p class="eyebrow">Workspaces &amp; safety</p>
+  <h1>Workspaces, permissions and clickable paths</h1>
+  <p class="lead">Appello Harness 1.9.9 lets you name the folders you work in, keeps Workspace Write quiet only inside the selected workspace, explains every outside-workspace approval in plain language, and turns paths in chat into clickable chips.</p>
+
+  <h2>Named workspaces</h2>
+  <ol>
+    <li>Click <b>Add workspace</b> in the sidebar.</li>
+    <li>Give the workspace a name and click <b>Choose a folder…</b> to pick the folder in the native Windows folder picker. There is no path field to type.</li>
+    <li>Appello creates a fresh chat rooted in that folder and switches to it. The workspace group appears in the sidebar right away, even when it has no other chats.</li>
+  </ol>
+  <p>A chat is listed under every saved workspace whose folder contains its working directory. That means a workspace pointed at a subfolder can claim its own chats while the parent workspace still lists everything under it. Chats outside every saved workspace stay grouped by their own project folder. Deleting a workspace removes only the group entry; the chats remain in the sidebar.</p>
+  <p>The same workspace list is used by the Automations and Team templates dialogs, so both can target a named folder or the current workspace at start.</p>
+
+  <h2>Access modes at a glance</h2>
+  <ul>
+    <li><b>Read Only:</b> read-only tools are allowed; anything that writes or runs a command is blocked.</li>
+    <li><b>Workspace Write:</b> tools run silently only when everything they touch stays inside the selected workspace. Anything outside prompts for approval.</li>
+    <li><b>Full access:</b> no permission prompts (unchanged).</li>
+  </ul>
+
+  <h2>What prompts in Workspace Write</h2>
+  <p>For file tools, every path argument is resolved against the workspace (relative paths use the tool's working folder). The call runs without asking only if all of them are inside the workspace. Paths that resolve outside — including <code>..</code> escapes, <code>~</code>, <code>~user</code>, Windows drive paths, UNC shares, POSIX/Git-Bash <code>/c/...</code> paths and environment variables — produce an approval card listing those paths.</p>
+  <p>For command tools such as <code>bash</code> and <code>background_job</code>, the command line is scanned for path-like tokens and checked the same way. A command whose paths all stay inside the workspace runs silently; a command that reaches outside asks. URLs are stripped before scanning so links in commands do not trigger prompts. Shell redirections, quoted paths and environment-variable expansions are included in the check.</p>
+
+  <h2>Reading the approval card</h2>
+  <p>Command approvals include three parts:</p>
+  <ul>
+    <li><b>What this does:</b> a plain-language breakdown of the command, one step per segment, with a short verb (read, write, copy, move, delete, download, open, search, run, and so on) and a description of what it acts on. Commands joined by <code>&amp;&amp;</code> or <code>;</code> are shown as THEN steps; <code>||</code> is shown as OR.</li>
+    <li><b>The raw command:</b> always shown unchanged under the summary, together with the working folder if the tool passed one.</li>
+    <li><b>Touches:</b> a deduplicated list of the paths that resolved outside the workspace, which is what triggered the prompt.</li>
+  </ul>
+  <p>When a browser or desktop client is connected, the card appears in the app with Allow and Deny buttons. When no client is connected (for example while using pi directly in the terminal), the same summary, raw command and Touches list appear in the TUI confirmation. Denying or letting the 3-minute timeout expire stops the tool call.</p>
+
+  <h2>Clickable paths in messages</h2>
+  <p>Inline code spans that look like absolute local paths (drive letters such as <code>C:\work\app</code>, UNC paths, <code>/c/...</code> Git-Bash paths, <code>~/...</code> and <code>./</code> or <code>../</code> paths) are rendered as colored chips in chat messages. Ordinary code like <code>foo/bar</code> or <code>/api/v1</code> stays plain.</p>
+  <p>Clicking a chip opens a small menu showing the full path with:</p>
+  <ul>
+    <li><b>Open</b> — opens the file or folder in its default application.</li>
+    <li><b>Open folder</b> — reveals the item in File Explorer with the item selected (or opens the folder itself).</li>
+  </ul>
+  <p>The action runs on the desktop host process, so it also works from a browser or phone connected to the same session. If the running bridge is older than 1.9.9, the menu reports that the hub needs <code>/reload</code> in the pi terminal.</p>
+
+  <h2>Troubleshooting</h2>
+  <ul>
+    <li><b>A safe command still asks:</b> check the <code>Touches:</code> list. An environment variable, a quoted path, or a redirection target may point outside the workspace. Switch the session workspace to a parent folder or use Full access if you trust the command.</li>
+    <li><b>Add workspace does nothing:</b> make sure you picked a folder and entered a name. If the hub is older than 1.9.9, type <code>/reload</code> in the pi terminal.</li>
+    <li><b>Open / Open folder shows an error:</b> the path no longer exists or the bridge has not been reloaded since updating.</li>
+  </ul>
+  <p><a class="readmore" href="../guides/">← All guides</a> · <a href="../blog/appello-harness-1.9.9.html">Read the 1.9.9 release post</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · MIT license</p>
+  </div>
+</footer>
+</body>
+</html>

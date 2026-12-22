@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appello Harness 1.9.9 — Workspaces, Safer Approvals and the 256K Qwen4 Launcher</title>
+<meta name="description" content="Appello Harness 1.9.9 adds named workspaces, strict Workspace Write approvals with plain-language command summaries, clickable path chips, and the Swift-Qwen4 256K MTP Vision launcher with CUDA 13.5 setup.">
+<link rel="canonical" href="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.9.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Appello Harness 1.9.9 — Workspaces, Safer Approvals and the 256K Qwen4 Launcher">
+<meta property="og:description" content="Named workspaces, strict Workspace Write approvals with What this does summaries, clickable path chips, and the Swift-Qwen4 256K MTP Vision launcher.">
+<meta property="og:url" content="https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.9.html">
+<meta property="og:image" content="https://darktenebr01.github.io/appello-harness/ui-overview.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../subpage.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":"Appello Harness 1.9.9: workspaces, safer approvals and the 256K Qwen4 launcher","description":"Release notes for Appello Harness 1.9.9.","datePublished":"2026-12-22","dateModified":"2026-12-22","author":{"@type":"Person","name":"Darktenebr01"},"publisher":{"@type":"Organization","name":"Darktenebr01"},"mainEntityOfPage":"https://darktenebr01.github.io/appello-harness/blog/appello-harness-1.9.9.html","image":"https://darktenebr01.github.io/appello-harness/ui-overview.png"}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap nav">
+    <a class="brand" href="../">Appello Harness</a>
+    <nav aria-label="Primary">
+      <a href="../">Home</a>
+      <a href="../guides/">Guides</a>
+      <a href="../blog/">Blog</a>
+      <a href="../demo.html">Live demo</a>
+      <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <p class="crumbs"><a href="../">Home</a> / <a href="../blog/">Blog</a> / Appello Harness 1.9.9</p>
+  <p class="eyebrow">Release · 1.9.9</p>
+  <h1>Appello Harness 1.9.9: workspaces, safer approvals and the 256K Qwen4 launcher</h1>
+  <p class="meta">December 22, 2026 · by Darktenebr01</p>
+  <p class="lead">Version 1.9.9 adds named workspaces, makes Workspace Write prompt whenever a file or command touches something outside the workspace with a plain-language summary, turns absolute paths into clickable chips, and ships the Swift-Qwen4 256K MTP Vision launcher with a CUDA-first setup.</p>
+
+  <h2>Workspaces you can name and keep</h2>
+  <p><b>Add workspace</b> in the sidebar now opens a small dialog with a name field and the native Windows folder picker, so there is no path to type by hand. Adding a workspace creates a fresh chat rooted there and shows the group immediately, even before any chat has been opened. A chat appears under every saved workspace whose folder contains it, so subfolder workspaces claim their own chats, and deleting a workspace keeps its chats in the sidebar. The bridge gained <code>pick_folder</code>, <code>add_workspace</code>, <code>remove_workspace</code> and <code>get_workspaces</code> commands for this.</p>
+
+  <h2>Workspace Write only stays quiet inside the workspace</h2>
+  <p>Before 1.9.9, Workspace Write treated local file tools as safe and only asked about commands. Now the rule is simple: if anything a tool touches resolves outside the selected workspace, you get asked.</p>
+  <ul>
+    <li><b>File tools</b> run silently only when every path argument resolves inside the workspace. Paths outside it — including <code>..</code> escapes, <code>~</code>, <code>~user</code>, Windows drives, UNC shares, POSIX/Git-Bash <code>/c/</code> paths and environment variables — open an approval card that lists the outside paths.</li>
+    <li><b>Command tools</b> (<code>bash</code>, <code>background_job</code> and similar) are scanned for outside paths the same way. A command that stays inside the workspace runs without a prompt; one that references anything outside prompts. URLs are ignored so documentation links do not trigger prompts.</li>
+    <li><b>The prompt shows the raw command and a deduplicated <code>Touches:</code> list</b>, so you can see exactly which outside paths triggered it.</li>
+  </ul>
+  <p>Command approvals also carry a <b>What this does</b> breakdown generated offline: each part of the command becomes a short plain-language step (read, write, delete, copy, download, open, and so on), with <code>&amp;&amp;</code> and <code>;</code> shown as THEN and <code>||</code> as OR. The web and desktop permission card renders those steps above the raw command; the TUI confirmation, used when no browser client is connected, gets the same text. Full access mode is unchanged and Read Only still blocks anything that writes.</p>
+
+  <h2>Clickable paths in chat</h2>
+  <p>Absolute-looking file and folder paths that appear as inline code in chat messages now render as accent-colored chips. Clicking one opens a small menu with <b>Open</b> (default app) and <b>Open folder</b> (File Explorer with the item selected). Ordinary code spans such as <code>foo/bar</code> or <code>/api/v1</code> stay plain text. The <code>open_path</code> command runs on the desktop host process so it works from any connected browser or phone.</p>
+
+  <h2>Swift-Qwen4-35B-A3B LiberShift 256K MTP Vision</h2>
+  <p>The Qwen4 example moved to the newer, smaller Swift-Qwen4-35B-A3B LiberShift release. It downloads two GGUF files from <code>akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF</code> (upstream <code>ukisai/Swift-Qwen4-35B-A3B</code>): the Q3_K_M quantized model (29,472,646,432 bytes) and the F16 vision projector (899,283,584 bytes), about 30.4 GB total. MTP drafting is built into the model, so the separate MTP file from the old setup is gone.</p>
+  <ul>
+    <li><b>Router-mode launcher:</b> <code>start-llamacpp-qwen4-256k-mtp.cmd</code> runs <code>llama-server.exe --models-preset qwen4-256k-mtp.ini --host 127.0.0.1 --port 35598</code> in a window titled <b>Qwen4 256K MTP Vision</b> and waits with <code>/wait</code>. Router mode lets pi 1.11's built-in llama.cpp provider discover the model from <code>GET /v1/models</code>.</li>
+    <li><b>Preset:</b> alias <code>Swift-Qwen4-35B-A3B-256K-MTP-Vision</code>, <code>c = 262144</code>, <code>np = 1</code>, <code>ngl = 99</code>, flash attention on, q8_0 K and V cache, <code>spec-type = draft-mtp</code>, <code>spec-draft-n-max = 2</code>, q8_0 draft K and V, <code>mmproj-offload = false</code> and <code>load-on-startup = true</code>.</li>
+    <li><b>CUDA first:</b> <code>setup-qwen4.ps1</code> defaults to the CUDA 13.5 Windows build from the latest ggml-org/llama.cpp release. <code>-LlamaCppBackend auto</code> still picks CUDA 13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA cards, Vulkan for AMD/Intel and CPU otherwise. When CUDA is selected and the target folder holds a Vulkan or CPU build, setup replaces it with the CUDA build and verifies <code>ggml-cuda.dll</code> and the CUDA runtime DLLs.</li>
+  </ul>
+  <p>The launcher template is installed with the paths written in, and the old adaptive <code>start-llamacpp-qwen4-tuned.cmd</code> stays in the folder for smaller GPUs. Existing Appello-managed old launchers are migrated to the new launcher on update, with the old file kept beside it.</p>
+
+  <h2>Teamwork defaults and toolchain</h2>
+  <ul>
+    <li><b>pi-crew defaults:</b> the shipped <code>product/config/pi-crew.json</code> now matches the local setup: <code>hermeticWorkers: false</code>, default subagent model <code>llama.cpp/Swift-Qwen4-35B-A3B-256K-MTP-Vision</code>, <code>maxAutoFallbacks: 0</code> and notifications off. Existing installs keep their own <code>pi-crew.json</code>, and <code>team-templates.json</code> is preserved on reinstall.</li>
+    <li><b>Live demo:</b> the demo mock now answers the team-template commands with seeded templates, supports adding and deleting workspaces and opening paths, and strips the current teamwork nudge from chat titles.</li>
+    <li><b>pi 1.11.0:</b> the release workflow and CI bootstrap pin pi 1.11.0, which provides the built-in llama.cpp router provider used by the new launcher.</li>
+  </ul>
+
+  <h2>Upgrade</h2>
+  <p>Download <code>AppelloHarness-Setup-1.9.9.exe</code> from the <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.9">v1.9.9 release</a> and run it, or accept the in-client update from Settings. Settings, credentials, sessions, team templates and the bridge token stay in place. The portable <code>appello-harness.zip</code>, the debug-signed Android client (<code>AppelloHarness-1.9.9.apk</code>) and SHA-256 checksums are on the same release page.</p>
+  <p>The npm package remains at 1.8.0; publishing 1.9.9 is pending. See the <a href="../guides/workspace-permissions.html">workspaces and permissions guide</a> or the updated <a href="../guides/qwen4-local-coding-agent-windows.html">Qwen4 setup guide</a> for details.</p>
+
+  <div class="note">Appello Harness is an independent open-source project for the pi coding agent. pi is developed by pi.dev and is not affiliated with this project.</div>
+  <p><a class="readmore" href="../blog/">← All posts</a> · <a href="appello-harness-1.9.8.html">Read the 1.9.8 release post</a> · <a href="../guides/">Guides</a></p>
+</main>
+<footer>
+  <div class="wrap">
+    <p><strong>Appello Harness</strong> is an independent open-source project for the pi coding agent. Not affiliated with or endorsed by pi.dev.</p>
+    <p><a href="../">Home</a> · <a href="../guides/">Guides</a> · <a href="../blog/">Blog</a> · <a href="../demo.html">Live demo</a> · <a href="https://github.com/Darktenebr01/appello-harness">GitHub</a> · MIT license</p>
+  </div>
+</footer>
+</body>
+</html>

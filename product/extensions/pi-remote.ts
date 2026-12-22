@@ -1005,12 +1005,36 @@ export default function piRemote(pi: ExtensionAPI) {
     if (!p) return p;
     if (p === "~") return homedir();
     if (p.startsWith("~/") || p.startsWith("~\\")) return join(homedir(), p.slice(2));
+    if (/^~[A-Za-z0-9_.-]+/.test(p)) return join(homedir(), "..", p.slice(1));
     return p;
+  }
+
+  // Resolve a path typed/clicked by the user: strip quotes, expand ~ and
+  // Git-Bash /c/... drive paths, and anchor relative paths at the active chat.
+  function resolveUserPath(raw: string): string {
+    let p = raw.trim().replace(/^["']+|["']+$/g, "");
+    p = expandPath(p);
+    if (process.platform === "win32") {
+      const m = /^\/([A-Za-z])(?:($|\/.*))/.exec(p);
+      if (m) p = m[1].toUpperCase() + ":\\" + (m[2] ? m[2].replace(/\//g, "\\") : "");
+    }
+    if (!isAbsolute(p)) {
+      let base = process.cwd();
+      try { base = selectedCwd() || base; } catch { /* keep process.cwd */ }
+      return resolve(base, p);
+    }
+    return resolve(p);
   }
 
   function canonicalPath(raw: string, cwd: string): string {
     const expanded = expandPath(raw);
-    let target = isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded);
+    // Git-Bash/MSYS drive paths: /c/Users/... -> C:\Users\..., /f -> F:\
+    let mapped = expanded;
+    if (process.platform === "win32") {
+      const m = /^\/([A-Za-z])(?:($|\/.*))/.exec(expanded);
+      if (m) mapped = m[1].toUpperCase() + ":\\" + (m[2] ? m[2].replace(/\//g, "\\") : "");
+    }
+    let target = isAbsolute(mapped) ? resolve(mapped) : resolve(cwd, mapped);
     try {
       target = realpathSync.native(target);
     } catch {
@@ -1032,6 +1056,338 @@ export default function piRemote(pi: ExtensionAPI) {
     } catch {
       return false;
     }
+  }
+
+  // Path-like tokens inside a command line: Windows drive paths, UNC, ~, POSIX
+  // absolute paths (including Git-Bash /c/... and /f/...), and .. escapes.
+  // Plain relative words (axin, src\main.ts) resolve against the working folder
+  // and are not tokens.
+  const COMMAND_PATH_RE = /(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s"'`|<>]*|\\\\[^\s"'`|<>]*|(?<![A-Za-z0-9_])~[^\s"'`|<>]*|(?<![A-Za-z0-9_.:/-])\/[^\s"'`|<>]*|(?<![A-Za-z0-9_.])\.\.(?:[\\/][^\s"'`|<>]*)?(?=$|[\s"'`|<>;:,)\]])/g;
+  const URL_TOKEN_RE = /\b(?:https?|ftp|wss?):\/\/[^\s"'`|<>]+/gi;
+
+  function envValue(name: string, base: string): string | null {
+    if (name === "HOME" || name === "USERPROFILE") return process.env[name] || homedir();
+    if (name === "PWD" || name === "CD") return base;
+    const key = process.platform === "win32"
+      ? Object.keys(process.env).find((k) => k.toLowerCase() === name.toLowerCase())
+      : name;
+    const value = key ? process.env[key] : undefined;
+    return value == null ? null : value;
+  }
+
+  // Expand $VAR, ${VAR} and %VAR% before scanning. Unknown variables become a
+  // path outside the workspace so they cannot slip through silently.
+  function expandCommandVars(command: string, base: string): string {
+    const outside = process.platform === "win32" ? "C:\\__unknown_env__" : "/__unknown_env__";
+    const sub = (name: string) => envValue(name, base) ?? outside;
+    return command
+      .replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, name) => sub(name))
+      .replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (_, name) => sub(name))
+      .replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (_, name) => sub(name));
+  }
+
+  function commandOutsidePaths(command: string, workingDir: string, cwd: string): string[] {
+    const base = workingDir || cwd;
+    const out: string[] = [];
+    const seen = new Set<string>();
+    const push = (p: string) => { if (p && !seen.has(p)) { seen.add(p); out.push(p); } };
+    if (workingDir && !isInsideWorkspace(workingDir, cwd)) push(workingDir);
+    const text = expandCommandVars(command, base).replace(URL_TOKEN_RE, " ");
+    for (const match of text.match(COMMAND_PATH_RE) || []) {
+      const token = match.replace(/^["'`]+|["'`]+$/g, "");
+      if (token && !isInsideWorkspace(token, base)) push(token);
+    }
+    return out;
+  }
+
+  // ---------- Command descriptions for the approval dialog ----------
+  // Purely presentational: splits a command on shell connectors and translates
+  // well-known programs into a short plain-English phrase. No network or model
+  // call; unknown programs fall back to a generic "Run <program>".
+  type CommandStep = { verb: string; text: string; via?: string };
+
+  function splitCommandSegments(command: string): Array<{ text: string; connector: string }> {
+    const segments: Array<{ text: string; connector: string }> = [];
+    let cur = "";
+    let quote = "";
+    let connector = "";
+    const push = (next: string) => {
+      const text = cur.trim();
+      if (text) segments.push({ text, connector });
+      cur = "";
+      connector = next;
+    };
+    for (let i = 0; i < command.length; i++) {
+      const ch = command[i];
+      if (quote) {
+        cur += ch;
+        if (ch === quote && command[i - 1] !== "\\") quote = "";
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "`") { quote = ch; cur += ch; continue; }
+      const two = command.slice(i, i + 2);
+      if (two === "&&") { push("then"); i++; continue; }
+      if (two === "||") { push("or else"); i++; continue; }
+      if (ch === "|") { push("piped to"); continue; }
+      if (ch === ";" || ch === "\n" || ch === "\r") { if (ch !== "\r") push("then"); continue; }
+      cur += ch;
+    }
+    push("");
+    return segments;
+  }
+
+  function tokenizeCommandSegment(segment: string): string[] {
+    const tokens: string[] = [];
+    let cur = "";
+    let quote = "";
+    const flush = () => { if (cur) { tokens.push(cur); cur = ""; } };
+    for (let i = 0; i < segment.length; i++) {
+      const ch = segment[i];
+      if (quote) {
+        if (ch === quote) quote = "";
+        else cur += ch;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+      if (/\s/.test(ch)) { flush(); continue; }
+      if (ch === ">") {
+        if (cur && /^[0-9&]+$/.test(cur)) cur = "";
+        flush();
+        if (segment[i + 1] === ">") { tokens.push(">>"); i++; }
+        else if (segment[i + 1] === "&") {
+          i++;
+          while (i + 1 < segment.length && /[0-9]/.test(segment[i + 1])) i++;
+          tokens.push(">&");
+        } else tokens.push(">");
+        continue;
+      }
+      if (ch === "<") {
+        flush();
+        if (segment[i + 1] === "<") { tokens.push("<<"); i++; }
+        else tokens.push("<");
+        continue;
+      }
+      cur += ch;
+    }
+    flush();
+    return tokens;
+  }
+
+  function shortCommandTarget(raw: string): string {
+    const cleaned = String(raw || "").replace(/^["'`]+|["'`]+$/g, "").replace(/[;,]+$/, "");
+    if (!cleaned) return "";
+    const parts = cleaned.replace(/\\/g, "/").replace(/\/+$/, "").split("/");
+    return parts[parts.length - 1] || cleaned;
+  }
+
+  function describeCommandStep(segment: string): CommandStep | null {
+    const tokens = tokenizeCommandSegment(segment);
+    if (!tokens.length) return null;
+    let redirect = "";
+    let append = false;
+    const args: string[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      if (t === ">" || t === ">>") {
+        const next = tokens[i + 1] || "";
+        if (next && !next.startsWith("&")) { redirect = next; append = t === ">>"; i++; }
+        else if (next) i++;
+        continue;
+      }
+      if (t === ">&") continue;
+      if (t === "<" || t === "<<") { i++; continue; }
+      args.push(t);
+    }
+    const wrappers = new Set(["sudo", "command", "nohup", "time", "env", "exec"]);
+    let idx = 0;
+    while (idx < args.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(args[idx]) || wrappers.has(args[idx].toLowerCase()))) idx++;
+    const targetNote = redirect ? (append ? " (appends to " : " (writes to ") + shortCommandTarget(redirect) + ")" : "";
+    if (idx >= args.length) {
+      return redirect
+        ? { verb: "redirect", text: (append ? "Append output to " : "Write output to ") + shortCommandTarget(redirect) }
+        : null;
+    }
+    const verb = shortCommandTarget(args[idx]).toLowerCase().replace(/\.exe$/, "");
+    const rest = args.slice(idx + 1);
+    const named = rest.filter((a) => !a.startsWith("-"));
+    const names = (list: string[]) => list.map(shortCommandTarget).filter(Boolean).join(", ");
+    const first = named.length ? shortCommandTarget(named[0]) : "";
+
+    switch (verb) {
+      case "echo":
+      case "printf":
+        return redirect
+          ? { verb, text: (append ? "Append text to " : "Write text to ") + shortCommandTarget(redirect) + (append ? "" : " (overwrites)") }
+          : { verb, text: "Print text to the output" };
+      case "cat":
+      case "type":
+      case "get-content":
+        return {
+          verb,
+          text: "Read and display " + (named.length ? names(named) : "the input")
+            + (redirect ? " (writes to " + shortCommandTarget(redirect) + ")" : ""),
+        };
+      case "ls":
+      case "dir":
+      case "get-childitem":
+      case "gci":
+        return {
+          verb: verb === "get-childitem" || verb === "gci" ? "ls" : verb,
+          text: named.length ? "List files in " + names(named) : "List files in the current folder",
+        };
+      case "pwd":
+      case "get-location":
+        return { verb, text: "Show the current folder" };
+      case "cd":
+      case "chdir":
+      case "pushd":
+      case "set-location":
+        return { verb, text: "Change folder to " + (first || "home") };
+      case "cp":
+      case "copy":
+      case "copy-item":
+        return {
+          verb,
+          text: named.length >= 2
+            ? "Copy " + shortCommandTarget(named[0]) + " to " + shortCommandTarget(named[1])
+            : "Copy files",
+        };
+      case "mv":
+      case "move":
+      case "move-item":
+      case "ren":
+      case "rename":
+      case "rename-item":
+        return {
+          verb,
+          text: named.length >= 2
+            ? "Move " + shortCommandTarget(named[0]) + " to " + shortCommandTarget(named[1])
+            : "Move or rename files",
+        };
+      case "rm":
+      case "del":
+      case "erase":
+      case "rmdir":
+      case "rd":
+      case "remove-item":
+        return { verb, text: "Delete " + (named.length ? names(named) : "files or folders") };
+      case "mkdir":
+      case "md":
+      case "new-item":
+        return { verb, text: "Create " + (named.length ? "folder " + names(named) : "a folder") };
+      case "touch":
+        return { verb, text: "Create or update " + (named.length ? names(named) : "a file") };
+      case "grep":
+      case "egrep":
+      case "fgrep":
+      case "rg":
+      case "findstr":
+      case "select-string":
+        return { verb, text: "Search inside files" + (named.length ? " for " + JSON.stringify(named[0]) : "") };
+      case "find":
+        return { verb, text: "Find files" + (named.length ? " matching " + names(named) : "") };
+      case "head":
+      case "tail":
+        return { verb, text: "Show the " + (verb === "head" ? "start" : "end") + " of " + (named.length ? names(named) : "a file") };
+      case "sed":
+      case "awk":
+        return { verb, text: "Edit or transform text" + targetNote };
+      case "git": {
+        let sub = "";
+        for (let i = 0; i < rest.length; i++) {
+          const a = rest[i];
+          if (a === "-C" || a === "-c" || a === "--git-dir" || a === "--work-tree") { i++; continue; }
+          if (a.startsWith("-")) continue;
+          sub = a.toLowerCase();
+          break;
+        }
+        const gitText: Record<string, string> = {
+          status: "Show git status",
+          diff: "Show git changes",
+          log: "Show git history",
+          add: "Stage changes for git",
+          commit: "Record a git commit",
+          push: "Push git commits to the remote",
+          pull: "Pull git updates from the remote",
+          fetch: "Fetch git updates from the remote",
+          checkout: "Switch git branch or restore files",
+          switch: "Switch git branch",
+          branch: "List or manage git branches",
+          clone: "Clone a git repository",
+          init: "Initialize a git repository",
+          reset: "Reset git changes",
+          stash: "Stash git changes",
+        };
+        return { verb, text: gitText[sub] || "Run git" + (sub ? " " + sub : " command") };
+      }
+      case "npm":
+      case "pnpm":
+      case "yarn":
+      case "bun":
+        return { verb, text: "Run " + verb + " " + (rest[0] || "command") };
+      case "node":
+      case "python":
+      case "python3":
+      case "py":
+      case "deno":
+      case "tsx":
+      case "ts-node":
+      case "ruby":
+      case "php":
+      case "perl":
+        return { verb, text: "Run a script with " + verb + (named.length ? " (" + shortCommandTarget(named[0]) + ")" : "") };
+      case "curl":
+      case "wget":
+      case "iwr":
+      case "invoke-webrequest": {
+        const oi = rest.findIndex((a) => a === "-o" || a === "--output" || a === "-O");
+        const out = oi >= 0 ? shortCommandTarget(rest[oi + 1] || "") : "";
+        return { verb, text: "Download from a URL" + (out ? " to " + out : "") + targetNote };
+      }
+      case "tar":
+      case "zip":
+      case "unzip":
+      case "7z":
+      case "compress-archive":
+      case "expand-archive":
+        return { verb, text: "Archive or extract files" + targetNote };
+      case "chmod":
+      case "icacls":
+      case "attrib":
+        return { verb, text: "Change file permissions" + targetNote };
+      case "chown":
+        return { verb, text: "Change file ownership" + targetNote };
+      case "whoami":
+        return { verb, text: "Show the current user" };
+      case "ps":
+      case "tasklist":
+      case "get-process":
+        return { verb, text: "List running processes" };
+      case "taskkill":
+      case "kill":
+      case "stop-process":
+        return { verb, text: "Stop a running process" };
+      case "powershell":
+      case "pwsh":
+      case "cmd":
+        return { verb, text: "Run a " + (verb === "cmd" ? "Command Prompt" : "PowerShell") + " command" + targetNote };
+      default:
+        return { verb, text: "Run " + verb + targetNote };
+    }
+  }
+
+  function describeCommand(command: string): { summary: string; steps: CommandStep[] } {
+    const raw: CommandStep[] = [];
+    for (const segment of splitCommandSegments(command)) {
+      const step = describeCommandStep(segment.text);
+      if (step) raw.push({ ...step, via: segment.connector || undefined });
+    }
+    const steps = raw.slice(0, 8);
+    if (raw.length > steps.length) steps.push({ verb: "…", text: (raw.length - steps.length) + " more command(s)", via: "then" });
+    const summary = steps
+      .map((s, i) => (i ? (s.via || "then") + " " : "") + s.text.charAt(0).toLowerCase() + s.text.slice(1))
+      .join(", ");
+    return { summary, steps };
   }
 
   function inputPaths(toolName: string, input: any): string[] {
@@ -1057,7 +1413,15 @@ export default function piRemote(pi: ExtensionAPI) {
     toolName: string,
     input: any,
     cwd: string,
-  ): { decision: "allow" | "block" | "approval"; title?: string; hint?: string; detail?: string; blockReason?: string } {
+  ): {
+    decision: "allow" | "block" | "approval";
+    title?: string;
+    hint?: string;
+    detail?: string;
+    blockReason?: string;
+    summary?: string;
+    steps?: CommandStep[];
+  } {
     if (permissionMode === "full" || SAFE_TOOLS.has(toolName)) return { decision: "allow" };
     if (permissionMode === "read-only") {
       if (READ_ONLY_TOOLS.has(toolName)) return { decision: "allow" };
@@ -1081,11 +1445,16 @@ export default function piRemote(pi: ExtensionAPI) {
     if (COMMAND_TOOLS.has(toolName)) {
       const command = String((input && (input.command ?? input.cmd ?? input.code)) ?? "").trim();
       const workingDir = String((input && input.cwd) ?? "").trim();
+      const outside = commandOutsidePaths(command, workingDir, cwd);
+      if (!outside.length) return { decision: "allow" };
+      const described = describeCommand(command);
       return {
         decision: "approval",
         title: toolName === "background_job" ? "Run a background command?" : "Run this command?",
-        hint: "Workspace Write mode asks before executing command tools.",
-        detail: (command || "(no command)") + (workingDir ? "\n\nWorking folder: " + workingDir : ""),
+        hint: "Workspace Write mode asks before a command reaches outside the workspace.",
+        detail: (command || "(no command)") + (workingDir ? "\n\nWorking folder: " + workingDir : "") + "\n\nTouches: " + outside.join("\n"),
+        summary: described.summary,
+        steps: described.steps,
       };
     }
     let detail = "";
@@ -1100,16 +1469,22 @@ export default function piRemote(pi: ExtensionAPI) {
   }
 
   async function askPermission(
-    gate: { title?: string; hint?: string; detail?: string; toolName?: string },
+    gate: { title?: string; hint?: string; detail?: string; toolName?: string; summary?: string; steps?: CommandStep[] },
     ctx: any,
   ): Promise<boolean> {
     const title = gate.title || "Permission required";
     const hint = gate.hint || "Workspace Write mode needs your approval.";
     const detail = gate.detail || "";
+    const steps = Array.isArray(gate.steps) ? gate.steps : [];
+    const describeText = steps.length
+      ? "What this does:\n" + steps
+          .map((s, i) => (i ? "  " + (s.via || "then").toUpperCase() + "\n" : "") + "  " + s.verb + " — " + s.text)
+          .join("\n") + "\n\n"
+      : "";
     if (clients.size === 0) {
       try {
         if (ctx?.ui && typeof ctx.ui.confirm === "function") {
-          return !!(await ctx.ui.confirm(title, (hint ? hint + "\n\n" : "") + detail));
+          return !!(await ctx.ui.confirm(title, (hint ? hint + "\n\n" : "") + describeText + detail));
         }
       } catch { /* fall through to deny */ }
       return false;
@@ -1134,6 +1509,8 @@ export default function piRemote(pi: ExtensionAPI) {
         title,
         hint,
         detail,
+        summary: gate.summary || "",
+        steps,
         mode: permissionMode,
       });
     });
@@ -2416,6 +2793,10 @@ export default function piRemote(pi: ExtensionAPI) {
     "get_team_templates", "create_team_template", "update_team_template",
     "delete_team_template",
     "get_workspaces", "add_workspace", "remove_workspace",
+    // The folder picker must run on the desktop session, not inside a chat worker.
+    "pick_folder",
+    // Opening/revealing a clicked path must happen on the desktop host process.
+    "open_path",
   ]);
 
   function parentSessionFile(): string | null {
@@ -3896,9 +4277,61 @@ export default function piRemote(pi: ExtensionAPI) {
         return respond(rec.type, null);
       }
 
-      case "add_workspace":
-        if (rec.name && rec.path) addWorkspace(String(rec.name).trim(), String(rec.path).trim());
-        return respond(rec.type, null);
+      case "pick_folder": {
+        // Native Windows folder picker so the New workspace dialog never waits on
+        // a typed path. Responds once the picker closes; cancel yields an empty path.
+        const ps = spawn(
+          "powershell.exe",
+          [
+            "-NoProfile", "-STA", "-Command",
+            "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Choose the workspace folder'; $d.ShowNewFolderButton = $true; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }",
+          ],
+          { windowsHide: true },
+        );
+        let out = "";
+        ps.stdout?.on("data", (chunk: Buffer) => { out += chunk.toString("utf8"); });
+        ps.stderr?.on("data", () => { /* picker noise */ });
+        const timer = setTimeout(() => { try { ps.kill(); } catch { /* ignore */ } }, 300000);
+        ps.on("exit", () => { clearTimeout(timer); respond(rec.type, { path: out.trim() }); });
+        ps.on("error", () => { clearTimeout(timer); respond(rec.type, { path: "", error: "folder picker failed to start" }, false); });
+        return;
+      }
+
+      case "add_workspace": {
+        const name = String(rec.name || "").trim();
+        const path = String(rec.path || "").trim();
+        if (!name || !path) return respond(rec.type, { ok: false, error: "Name and path are both required" }, false);
+        const dir = resolve(path);
+        try { mkdirSync(dir, { recursive: true }); }
+        catch (e: any) { return respond(rec.type, { ok: false, error: String(e?.message ?? e) }, false); }
+        addWorkspace(name, dir);
+        // Give the new workspace a chat right away: a header-only session file
+        // makes the sidebar group appear without waiting for a worker to boot.
+        // Opening the chat later spawns its worker from the header cwd.
+        let sessionFile: string | null = null;
+        try {
+          const sessDir = join(AGENT_DIR, "sessions", "--" + dir.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-") + "--");
+          mkdirSync(sessDir, { recursive: true });
+          const sid = "appello-" + Date.now().toString(36) + "-" + randomBytes(3).toString("hex");
+          sessionFile = join(sessDir, `${new Date().toISOString().replace(/[:.]/g, "-")}_${sid}.jsonl`);
+          writeFileSync(sessionFile, JSON.stringify({ type: "session", version: 3, id: sid, timestamp: new Date().toISOString(), cwd: dir }) + "\n");
+        } catch { /* the chat can still be created when first opened */ }
+        // Place the user in the new workspace: a fresh chat rooted there.
+        if (!MULTI_SESSION_CHILD && sessionFile) void hubSwitchSession(sessionFile).catch((err: any) => {
+          broadcast({ type: "session_switch_error", file: sessionFile, message: String(err?.message || err) });
+        });
+        return respond(rec.type, { ok: true, name, path: dir, sessionFile });
+      }
+
+      case "remove_workspace": {
+        const name = String(rec.name || "").trim();
+        const list = readWorkspaces();
+        const i = list.findIndex((w) => w.name === name);
+        if (i < 0) return respond(rec.type, { ok: false, error: "no workspace named " + name }, false);
+        const [gone] = list.splice(i, 1);
+        try { writeFileSync(WORKSPACES_FILE, JSON.stringify(list, null, 2)); } catch { /* ignore */ }
+        return respond(rec.type, { ok: true, name: gone.name });
+      }
 
       case "get_workspaces":
         return respond(rec.type, { workspaces: readWorkspaces() });
@@ -4485,6 +4918,37 @@ export default function piRemote(pi: ExtensionAPI) {
         currentCwd().then(open).catch((e: any) => respond("open_folder", { ok: false, message: String(e?.message ?? e) }, false));
         return;
       }
+      case "open_path": {
+        // Clicked path in a chat message: open the file/folder in its default
+        // app, or reveal it in the file manager (reveal = open its containing
+        // folder with the item selected).
+        const raw = String(rec.path || "").trim().replace(/^["']+|["']+$/g, "");
+        if (!raw) return respond(rec.type, { ok: false, error: "No path given" }, false);
+        const target = resolveUserPath(raw);
+        if (!existsSync(target)) return respond(rec.type, { ok: false, error: "Not found: " + target }, false);
+        const reveal = rec.reveal === true;
+        let isDir = false;
+        try { isDir = statSync(target).isDirectory(); } catch { /* treat as file */ }
+        try {
+          if (process.platform === "win32") {
+            if (reveal) {
+              spawn("explorer", ['/select,"' + target + '"'], { detached: true, stdio: "ignore" }).unref();
+            } else if (isDir) {
+              spawn("explorer", [target], { detached: true, stdio: "ignore" }).unref();
+            } else {
+              spawn("cmd", ["/c", "start", "", target], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+            }
+          } else if (process.platform === "darwin") {
+            spawn("open", reveal ? ["-R", target] : [target], { detached: true, stdio: "ignore" }).unref();
+          } else {
+            spawn("xdg-open", [reveal ? dirname(target) : target], { detached: true, stdio: "ignore" }).unref();
+          }
+          respond(rec.type, { ok: true, path: target, reveal, isDir });
+        } catch (e: any) {
+          respond(rec.type, { ok: false, error: String(e?.message ?? e) }, false);
+        }
+        return;
+      }
       case "job_start": {
         const command = String(rec.command || "").trim();
         if (!command) return respond("job_start", null, false);
@@ -4704,17 +5168,18 @@ export default function piRemote(pi: ExtensionAPI) {
     try { writeFileSync(WORKSPACES_FILE, JSON.stringify(list, null, 2)); } catch { /* disk full */ }
   }
 
-  // Workspace root for /files and /file: the cwd of the live session, read
-  // off the first line of its jsonl, falling back to this process's cwd.
+  // Workspace root for /files and /file: the cwd of the session the UI is
+  // viewing (SHARED.activeSessionFile, which follows chat switches), not the
+  // hub's own session, falling back to the process cwd.
   async function currentCwd(): Promise<string> {
-    try {
-      const f = ctxRef?.sessionManager.getSessionFile();
-      if (f) {
+    for (const f of [activeSessionFile(), ctxRef?.sessionManager.getSessionFile()]) {
+      if (!f) continue;
+      try {
         const first = (await readFileP(f, "utf-8")).split("\n", 1)[0];
         const e = JSON.parse(first);
         if (e?.cwd) return e.cwd as string;
-      }
-    } catch { /* no session file yet */ }
+      } catch { /* unreadable header */ }
+    }
     return process.cwd();
   }
 

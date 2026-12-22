@@ -9,8 +9,8 @@
     <application
         android:label="Appello"
         android:icon="@mipmap/ic_launcher"
-        android:versionCode="26"
-        android:versionName="1.9.8"
+        android:versionCode="27"
+        android:versionName="1.9.9"
         android:allowBackup="true"
         android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.DeviceDefault">

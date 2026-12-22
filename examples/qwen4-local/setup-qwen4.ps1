@@ -1,27 +1,29 @@
 <#
 .SYNOPSIS
-Download the Qwen4-35B-A3B-Uncensored GGUF files and install the ready-made Appello launcher.
+Download the Swift-Qwen4-35B-A3B LiberShift GGUF files and install the ready-made Appello 256K MTP Vision launcher.
 
 .DESCRIPTION
-Downloads the three files used by start-llamacpp-qwen4-tuned.cmd from
-https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF and copies
-the launcher plus shim.js into the Appello Harness launchers folder.
+Downloads the two files used by start-llamacpp-qwen4-256k-mtp.cmd from
+https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF
+(Q3_K_M quantized model plus F16 vision projector; MTP drafting is built into
+the model) and copies the launcher, its llama.cpp router preset and shim.js
+into the Appello Harness launchers folder.
 
 The Hugging Face CLI (hf or huggingface-cli) is used when it is on PATH,
 because it supports parallel and resumable downloads. If no CLI is installed
 the script falls back to curl.exe, which resumes partial files too.
 
 If llama-server.exe is missing, the script downloads a Windows x64 llama.cpp
-release into -LlamaCppDir. Auto mode uses CUDA 13.5 for RTX 50-series
-(Blackwell), CUDA 12.4 for other NVIDIA GPUs (Pascal/Ampere/Ada and newer
-supported families), Vulkan for AMD/Intel GPUs, and CPU otherwise. The
-installed launcher then builds a VRAM-aware profile at every start (context,
-CPU MoE layers, vision, MTP, batches) and keeps the 24 GB tuned profile for
-cards that can run it. Use -LlamaCppBackend to choose another backend or
--SkipLlamaCpp to keep the folder untouched.
+release into -LlamaCppDir. The default backend is cuda-13.5. Auto mode uses
+CUDA 13.5 for RTX 50-series (Blackwell), CUDA 12.4 for other NVIDIA GPUs
+(Pascal/Ampere/Ada and newer supported families), Vulkan for AMD/Intel GPUs,
+and CPU otherwise. When a CUDA backend is selected, an existing Vulkan or CPU
+llama.cpp folder is replaced with the CUDA build and the CUDA runtime DLLs
+(ggml-cuda.dll + cudart) are verified. Use -LlamaCppBackend to choose another
+backend or -SkipLlamaCpp to keep the folder untouched.
 
 .PARAMETER ModelDir
-Where the three GGUF files are downloaded. Default:
+Where the two GGUF files are downloaded. Default:
 %USERPROFILE%\models\qwen4-35b-a3b
 
 .PARAMETER LlamaCppDir
@@ -29,10 +31,11 @@ Folder containing llama-server.exe. Default: %USERPROFILE%\llamacpp
 The chosen path is written into the installed launcher.
 
 .PARAMETER LlamaCppBackend
-Which llama.cpp build to download: auto (default), cuda, cuda12, cuda13,
-vulkan or cpu. Auto picks CUDA 13.5 for RTX 50-series, CUDA 12.4 for other
-NVIDIA GPUs, Vulkan for AMD/Intel and CPU otherwise. Existing llama-server.exe
-files are reused unless -ForceLlamaCpp.
+Which llama.cpp build to download: cuda-13.5 (default), auto, cuda, cuda12,
+cuda13, vulkan or cpu. cuda/cuda13 are aliases for cuda-13.5. Auto picks CUDA
+13.5 for RTX 50-series, CUDA 12.4 for other NVIDIA GPUs, Vulkan for AMD/Intel
+and CPU otherwise. Existing CUDA llama-server.exe files are reused unless
+-ForceLlamaCpp. A non-CUDA folder is replaced when a CUDA backend is selected.
 
 .PARAMETER SkipLlamaCpp
 Do not download or extract llama.cpp.
@@ -41,7 +44,7 @@ Do not download or extract llama.cpp.
 Download and extract llama.cpp even if llama-server.exe already exists.
 
 .PARAMETER LlamaCppTag
-Optional llama.cpp release tag to use, for example b13360. By default the
+Optional llama.cpp release tag to use, for example b13633. By default the
 newest release with Windows x64 assets is selected.
 
 .PARAMETER LaunchersDir
@@ -66,9 +69,9 @@ Suppress curl, hf and PowerShell progress output. Used by the Appello installer 
 Stream direct HTTP downloads with percentage lines for the Appello installer wizard.
 
 .PARAMETER Force
-Overwrite an existing custom launcher, helper script or shim.js in the
-launchers folder. Appello's previous TUNED launcher is upgraded automatically
-with a .bak backup even without -Force.
+Overwrite an existing custom launcher or shim.js in the launchers folder.
+Appello's previous managed 256K launcher is upgraded automatically with a
+.bak backup even without -Force.
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File examples\qwen4-local\setup-qwen4.ps1
@@ -78,7 +81,7 @@ powershell -ExecutionPolicy Bypass -File examples\qwen4-local\setup-qwen4.ps1
 param(
     [string]$ModelDir = (Join-Path $env:USERPROFILE 'models\qwen4-35b-a3b'),
     [string]$LlamaCppDir = (Join-Path $env:USERPROFILE 'llamacpp'),
-    [string]$LlamaCppBackend = 'auto',
+    [string]$LlamaCppBackend = 'cuda-13.5',
     [string]$LlamaCppTag = '',
     [string]$LaunchersDir = (Join-Path $env:USERPROFILE '.pi\agent\launchers'),
     [switch]$UseCurl,
@@ -97,7 +100,11 @@ if ($NoProgress -or $ReportProgress) {
     $ProgressPreference = 'SilentlyContinue'
     $env:HF_HUB_DISABLE_PROGRESS_BARS = '1'
 }
-$RepoId = 'OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF'
+$RepoId = 'akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF'
+$LauncherName = 'start-llamacpp-qwen4-256k-mtp.cmd'
+$PresetName = 'qwen4-256k-mtp.ini'
+$ModelName = 'Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-Q3_K_M.gguf'
+$MmprojName = 'mmproj-Swift-Qwen4-35B-A3B-LiberShift-F16.gguf'
 $ModelDir = [IO.Path]::GetFullPath($ModelDir)
 $LlamaCppDir = [IO.Path]::GetFullPath($LlamaCppDir)
 $LaunchersDir = [IO.Path]::GetFullPath($LaunchersDir)
@@ -106,13 +113,12 @@ $LaunchersDir = [IO.Path]::GetFullPath($LaunchersDir)
 # Sizes published by the Hugging Face repository. These also catch interrupted
 # or truncated downloads before Appello tries to load the model.
 $Files = [ordered]@{
-    'Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf'      = [long]36007915296
-    'mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf' = [long]902822528
-    'mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf' = [long]1288913056
+    $ModelName  = [long]29472646432
+    $MmprojName = [long]899283584
 }
 
 function Format-GB([long]$Bytes) {
-    return ('{0:N1} GB' -f ($Bytes / 1GB))
+    return ('{0:N1} GB' -f ($Bytes / 1e9))
 }
 
 function Get-CompleteSize {
@@ -218,15 +224,25 @@ function Resolve-LlamaCppBackend {
         return 'cpu'
     }
     switch ($r) {
-        'cuda' { return 'cuda-12.4' }
-        'cuda12' { return 'cuda-12.4' }
-        'cuda-12.4' { return 'cuda-12.4' }
+        'cuda' { return 'cuda-13.5' }
         'cuda13' { return 'cuda-13.5' }
         'cuda-13.5' { return 'cuda-13.5' }
+        'cuda135' { return 'cuda-13.5' }
+        'cuda12' { return 'cuda-12.4' }
+        'cuda-12.4' { return 'cuda-12.4' }
         'vulkan' { return 'vulkan' }
         'cpu' { return 'cpu' }
     }
-    throw "Unsupported -LlamaCppBackend '$Requested'. Use auto, cuda, cuda12, cuda13, vulkan or cpu."
+    throw "Unsupported -LlamaCppBackend '$Requested'. Use cuda-13.5 (default), auto, cuda, cuda12, cuda13, vulkan or cpu."
+}
+
+function Test-CudaLlamaDir {
+    param([string]$Dir)
+    $server = Join-Path $Dir 'llama-server.exe'
+    if (-not (Test-Path -LiteralPath $server -PathType Leaf)) { return $false }
+    if (-not (Test-Path -LiteralPath (Join-Path $Dir 'ggml-cuda.dll') -PathType Leaf)) { return $false }
+    $runtime = @(Get-ChildItem -LiteralPath $Dir -Filter 'cudart64_*.dll' -File -ErrorAction SilentlyContinue)
+    return ($runtime.Count -gt 0)
 }
 
 function Get-LlamaCppAssetSet {
@@ -248,9 +264,9 @@ function Get-LlamaCppAssetSet {
 
     $Headers = @{ 'User-Agent' = 'appello-harness-setup'; 'Accept' = 'application/vnd.github+json' }
     try {
-        $Releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20' -Headers $Headers -TimeoutSec 30
+        $Releases = Invoke-RestMethod -Uri 'https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30' -Headers $Headers -TimeoutSec 30
     } catch {
-        throw "Could not query llama.cpp releases: $($_.Exception.Message). Pass -LlamaCppTag <build> (for example b13360) or install llama.cpp manually."
+        throw "Could not query llama.cpp releases: $($_.Exception.Message). Pass -LlamaCppTag <build> (for example b13633) or install llama.cpp manually."
     }
     $Pattern = '^llama-.*-bin-win-' + [regex]::Escape($Backend) + '-x64\.zip$'
     foreach ($Rel in @($Releases)) {
@@ -269,7 +285,7 @@ function Get-LlamaCppAssetSet {
             }
         }
     }
-    throw "Could not find a llama.cpp Windows x64 $Backend build. Try -LlamaCppBackend vulkan or cpu, pass -LlamaCppTag <build>, or install llama.cpp manually."
+    throw "Could not find a llama.cpp Windows x64 $Backend build. Pass -LlamaCppTag <build>, or install llama.cpp manually."
 }
 
 function Save-RemoteFile {
@@ -321,6 +337,7 @@ foreach ($Name in $Files.Keys) {
 Write-Host ''
 Write-Host 'Appello Harness - Qwen4 local setup' -ForegroundColor Cyan
 Write-Host "Repository : https://huggingface.co/$RepoId"
+Write-Host "Upstream   : https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B"
 Write-Host "Model dir  : $ModelDir"
 Write-Host "llama.cpp  : $LlamaCppDir"
 Write-Host "Files      : $($Files.Count) GGUF files, $(Format-GB $Total)"
@@ -336,10 +353,28 @@ Write-Host ''
 
 if (-not $SkipLlamaCpp) {
     $ServerExe = Join-Path $LlamaCppDir 'llama-server.exe'
-    if ((Test-Path -LiteralPath $ServerExe -PathType Leaf) -and -not $ForceLlamaCpp) {
-        Write-Host "Using existing llama.cpp: $LlamaCppDir"
+    $Backend = Resolve-LlamaCppBackend -Requested $LlamaCppBackend
+    $IsCuda = ($Backend -like 'cuda-*')
+    $NeedInstall = $false
+    $ReplacingNonCuda = $false
+
+    if (-not (Test-Path -LiteralPath $ServerExe -PathType Leaf)) {
+        $NeedInstall = $true
+    } elseif ($ForceLlamaCpp) {
+        $NeedInstall = $true
+    } elseif ($IsCuda -and -not (Test-CudaLlamaDir $LlamaCppDir)) {
+        Write-Host "Existing llama.cpp in $LlamaCppDir is not a CUDA build; replacing it with $Backend..."
+        $NeedInstall = $true
+        $ReplacingNonCuda = $true
+    }
+
+    if (-not $NeedInstall) {
+        if ($IsCuda) {
+            Write-Host "Using existing CUDA llama.cpp: $LlamaCppDir"
+        } else {
+            Write-Host "Using existing llama.cpp: $LlamaCppDir"
+        }
     } else {
-        $Backend = Resolve-LlamaCppBackend -Requested $LlamaCppBackend
         if ($Backend -eq 'cpu' -and $LlamaCppBackend -eq 'auto') {
             Write-Warning 'No supported GPU was detected; using the CPU llama.cpp build. A 35B model will be very slow on CPU.'
         }
@@ -358,15 +393,33 @@ if (-not $SkipLlamaCpp) {
             Write-Host "Downloading CUDA runtime: $($AssetSet.cudart.name)..."
             Save-RemoteFile -Url $AssetSet.cudart.url -Dest $CudartZip -Expected $AssetSet.cudart.size -NoProgress:$NoProgress -ReportProgress:$ReportProgress
             Expand-Archive -LiteralPath $CudartZip -DestinationPath $LlamaCppDir -Force
+        } elseif ($IsCuda) {
+            throw "The llama.cpp $Backend release did not include a CUDA runtime archive."
         }
 
         if (-not (Test-Path -LiteralPath $ServerExe -PathType Leaf)) {
             throw "llama-server.exe was not found after extracting the llama.cpp archive into $LlamaCppDir."
         }
+        if ($IsCuda) {
+            $VulkanDll = Join-Path $LlamaCppDir 'ggml-vulkan.dll'
+            if (Test-Path -LiteralPath $VulkanDll -PathType Leaf) { Remove-Item -LiteralPath $VulkanDll -Force }
+            if (-not (Test-CudaLlamaDir $LlamaCppDir)) {
+                throw "The downloaded llama.cpp build in $LlamaCppDir is missing ggml-cuda.dll or the CUDA runtime DLLs."
+            }
+            Write-Host "Verified CUDA runtime in $LlamaCppDir (ggml-cuda.dll + cudart)"
+        }
+        if ($ReplacingNonCuda) {
+            Write-Host 'Replaced non-CUDA llama.cpp with the CUDA build.'
+        }
         Write-Host "Installed llama.cpp $($AssetSet.tag) into $LlamaCppDir"
     }
 } else {
     Write-Host 'Skipping llama.cpp download (-SkipLlamaCpp).'
+    if (Test-Path -LiteralPath (Join-Path $LlamaCppDir 'llama-server.exe') -PathType Leaf) {
+        if (-not (Test-CudaLlamaDir $LlamaCppDir)) {
+            Write-Warning "llama.cpp in $LlamaCppDir is not a CUDA build (ggml-cuda.dll/cudart missing). The new launcher requires a CUDA build."
+        }
+    }
 }
 
 if (-not $SkipDownload -and $Remaining -gt 0) {
@@ -444,13 +497,12 @@ if (-not $SkipDownload -and $Remaining -gt 0) {
 } elseif ($SkipDownload) {
     Write-Host 'Skipping model download (-SkipDownload).'
 } else {
-    Write-Host 'All three model files are already present and complete.'
+    Write-Host 'Both model files are already present and complete.'
 }
 
-$LauncherSrc = Join-Path $PSScriptRoot 'start-llamacpp-qwen4-tuned.cmd'
+$LauncherSrc = Join-Path $PSScriptRoot $LauncherName
+$PresetSrc = Join-Path $PSScriptRoot $PresetName
 $ShimSrc = Join-Path $PSScriptRoot 'shim.js'
-$ProfileSrc = Join-Path $PSScriptRoot 'qwen4-profile.ps1'
-$HardwareSrc = Join-Path $PSScriptRoot 'qwen4-hardware.ps1'
 
 if (-not $SkipDownload) {
     Write-Host ''
@@ -469,42 +521,50 @@ if (-not $SkipDownload) {
     }
 }
 
-$LauncherDst = Join-Path $LaunchersDir 'start-llamacpp-qwen4-tuned.cmd'
+$LauncherDst = Join-Path $LaunchersDir $LauncherName
+$PresetDst = Join-Path $LaunchersDir $PresetName
 $ShimDst = Join-Path $LaunchersDir 'shim.js'
-$ProfileDst = Join-Path $LaunchersDir 'qwen4-profile.ps1'
-$HardwareDst = Join-Path $LaunchersDir 'qwen4-hardware.ps1'
 
 if (-not $SkipLauncher) {
     if (-not (Test-Path -LiteralPath $LauncherSrc -PathType Leaf)) { throw "Launcher template missing: $LauncherSrc" }
+    if (-not (Test-Path -LiteralPath $PresetSrc -PathType Leaf)) { throw "Preset template missing: $PresetSrc" }
     if (-not (Test-Path -LiteralPath $ShimSrc -PathType Leaf)) { throw "shim.js missing: $ShimSrc" }
-    if (-not (Test-Path -LiteralPath $ProfileSrc -PathType Leaf)) { throw "Adaptive profile missing: $ProfileSrc" }
-    if (-not (Test-Path -LiteralPath $HardwareSrc -PathType Leaf)) { throw "Hardware detection helper missing: $HardwareSrc" }
 
     New-Item -ItemType Directory -Force -Path $LaunchersDir | Out-Null
 
-    $Text = Get-Content -LiteralPath $LauncherSrc -Raw
-    $Text = $Text.Replace('if not defined LLAMACPP set "LLAMACPP=%USERPROFILE%\llamacpp"', 'if not defined LLAMACPP set "LLAMACPP=' + $LlamaCppDir + '"')
-    $Text = $Text.Replace('if not defined MODELDIR set "MODELDIR=%USERPROFILE%\models\qwen4-35b-a3b"', 'if not defined MODELDIR set "MODELDIR=' + $ModelDir + '"')
+    $LauncherText = Get-Content -LiteralPath $LauncherSrc -Raw
+    $LauncherText = $LauncherText.Replace('__LLAMACPP__', $LlamaCppDir)
+    $LauncherText = $LauncherText.Replace('__MODELDIR__', $ModelDir)
+    $PresetText = Get-Content -LiteralPath $PresetSrc -Raw
+    $PresetText = $PresetText.Replace('__MODEL__', ((Join-Path $ModelDir $ModelName).Replace('\', '/')))
+    $PresetText = $PresetText.Replace('__MMPROJ__', ((Join-Path $ModelDir $MmprojName).Replace('\', '/')))
+
     $InstallLauncher = $true
     if (Test-Path -LiteralPath $LauncherDst -PathType Leaf) {
         $ExistingText = Get-Content -LiteralPath $LauncherDst -Raw
-        $Managed = ($ExistingText -match 'Qwen4-35B-A3B -- (TUNED|ADAPTIVE) launcher')
+        $Managed = ($ExistingText -match 'Appello managed Qwen4 launcher')
         if (-not $Managed -and -not $Force) {
             $InstallLauncher = $false
             Write-Host "Keeping existing custom launcher (use -Force to overwrite): $LauncherDst"
-        } elseif (-not $Force -and ($ExistingText.Replace("`r`n", "`n").TrimEnd() -ne $Text.Replace("`r`n", "`n").TrimEnd())) {
+        } elseif (-not $Force -and ($ExistingText.Replace("`r`n", "`n").TrimEnd() -ne $LauncherText.Replace("`r`n", "`n").TrimEnd())) {
             Copy-Item -LiteralPath $LauncherDst -Destination ($LauncherDst + '.bak') -Force
             Write-Host "Backed up previous Appello launcher: $LauncherDst.bak"
         }
     }
     if ($InstallLauncher) {
-        Set-Content -LiteralPath $LauncherDst -Value $Text -Encoding ASCII
-        Write-Host "Installed adaptive launcher: $LauncherDst"
-    }
+        Set-Content -LiteralPath $LauncherDst -Value $LauncherText -Encoding ASCII
+        Write-Host "Installed 256K MTP Vision launcher: $LauncherDst"
 
-    Copy-Item -LiteralPath $HardwareSrc -Destination $HardwareDst -Force
-    Copy-Item -LiteralPath $ProfileSrc -Destination $ProfileDst -Force
-    Write-Host "Installed adaptive helpers: $HardwareDst, $ProfileDst"
+        if (Test-Path -LiteralPath $PresetDst -PathType Leaf) {
+            $ExistingPreset = Get-Content -LiteralPath $PresetDst -Raw
+            if (-not $Force -and ($ExistingPreset.Replace("`r`n", "`n").TrimEnd() -ne $PresetText.Replace("`r`n", "`n").TrimEnd())) {
+                Copy-Item -LiteralPath $PresetDst -Destination ($PresetDst + '.bak') -Force
+                Write-Host "Backed up previous preset: $PresetDst.bak"
+            }
+        }
+        Set-Content -LiteralPath $PresetDst -Value $PresetText -Encoding ASCII
+        Write-Host "Installed llama.cpp preset: $PresetDst"
+    }
 
     if ((Test-Path -LiteralPath $ShimDst -PathType Leaf) -and -not $Force) {
         Write-Host "Keeping existing shim.js (use -Force to overwrite): $ShimDst"
@@ -512,43 +572,28 @@ if (-not $SkipLauncher) {
         Copy-Item -LiteralPath $ShimSrc -Destination $ShimDst -Force
         Write-Host "Installed shim.js: $ShimDst"
     }
-
-    if (Test-Path -LiteralPath $ProfileDst -PathType Leaf) {
-        $OldLlamaCppDir = $env:LLAMACPP
-        $OldModelDir = $env:MODELDIR
-        try {
-            $env:LLAMACPP = $LlamaCppDir
-            $env:MODELDIR = $ModelDir
-            $AdaptiveNote = & $ProfileDst -NoWrite
-            if ($AdaptiveNote) { Write-Host "Adaptive profile: $AdaptiveNote" }
-        } catch {
-            Write-Warning "Could not evaluate the adaptive profile yet: $($_.Exception.Message)"
-        } finally {
-            $env:LLAMACPP = $OldLlamaCppDir
-            $env:MODELDIR = $OldModelDir
-        }
-    }
 }
 
 Write-Host ''
 Write-Host 'Next steps:' -ForegroundColor Cyan
 if (Test-Path -LiteralPath (Join-Path $LlamaCppDir 'llama-server.exe') -PathType Leaf) {
-    Write-Host "  1. llama-server.exe is ready in $LlamaCppDir"
-    Write-Host '     (or set LLAMACPP to use another llama.cpp build).'
+    Write-Host "  1. CUDA llama-server.exe is ready in $LlamaCppDir"
+    Write-Host '     (or set LLAMACPP to use another CUDA llama.cpp build).'
 } else {
-    Write-Host "  1. Put a llama.cpp Windows build's llama-server.exe in $LlamaCppDir"
-    Write-Host '     (or set LLAMACPP to the folder that contains it).'
+    Write-Host "  1. Put a CUDA llama.cpp Windows build's llama-server.exe, ggml-cuda.dll and cudart DLLs in $LlamaCppDir"
+    Write-Host '     (or set LLAMACPP to the folder that contains them).'
 }
 if ($SkipLauncher) {
-    Write-Host "  2. Copy start-llamacpp-qwen4-tuned.cmd, qwen4-profile.ps1, qwen4-hardware.ps1 and shim.js"
+    Write-Host "  2. Copy $LauncherName, $PresetName and shim.js"
     Write-Host "     from $PSScriptRoot into $LaunchersDir."
 } else {
     Write-Host '  2. Open Appello Harness -> More -> Local Launchers and start'
-    Write-Host '     "start-llamacpp-qwen4-tuned". You can also run it directly:'
+    Write-Host '     "start-llamacpp-qwen4-256k-mtp". You can also run it directly:'
     Write-Host "     $LauncherDst"
-    Write-Host '     The launcher detects the GPU on every start; override NCMOE, CTX, etc. if needed.'
+    Write-Host '     It serves the model on http://127.0.0.1:35598/v1 in router mode.'
 }
-Write-Host '  3. In Appello Settings -> Models, the Ollama provider should now list'
-Write-Host '     qwen4-35b-a3b-uncensored through the shim on 127.0.0.1:11434.'
+Write-Host '  3. In Appello Settings -> Models, the llama.cpp provider lists'
+Write-Host '     Swift-Qwen4-35B-A3B-256K-MTP-Vision (256K context, vision, MTP).'
+Write-Host '     Select it in the Model menu.'
 Write-Host ''
 Write-Host 'Done.' -ForegroundColor Green

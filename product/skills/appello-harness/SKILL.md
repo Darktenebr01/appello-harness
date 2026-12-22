@@ -1,6 +1,6 @@
 ---
 name: appello-harness
-description: Orientation for Appello Harness — a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, a live browser demo, dynamic Ollama discovery, background jobs, scheduled Automation tasks, and the Agent teamwork switch. Use when editing `pi-remote.ts` or `web/index.html`, changing the docs site or live demo, debugging bridge/SSE/reload/jobs/settings/teamwork, building a release or Android APK, or sharing the project through pi.dev/Pi packages.
+description: Orientation for Appello Harness — a Windows distribution of the pi coding agent with the pi-remote web and phone bridge, a live browser demo, dynamic Ollama discovery, named workspaces with strict Workspace Write approvals, clickable path chips, background jobs, scheduled Automation tasks, and the Agent teamwork switch. Use when editing `pi-remote.ts` or `web/index.html`, changing the docs site or live demo, debugging bridge/SSE/reload/jobs/settings/workspaces/approvals/teamwork, building a release or Android APK, or sharing the project through pi.dev/Pi packages.
 ---
 
 # Appello Harness
@@ -73,7 +73,8 @@ asset, website edit or demo change. The non-negotiables:
   `update_automation`, `delete_automation`, `run_automation`, `get_team_templates`,
   `create_team_template`, `update_team_template`, `delete_team_template`, `get_skills`,
   `get_memory`, `get_tree`,
-  `navigate_tree`, `rename_session`, `open_url`, `open_folder`, and the settings commands
+  `navigate_tree`, `rename_session`, `open_url`, `open_folder`, `open_path`,
+  `pick_folder`, `add_workspace`, `remove_workspace`, `get_workspaces`, and the settings commands
   below.
 - The HTTP server is per-instance, but `globalThis.__piRemoteServers` lets a reloaded
   instance take over the port; `tryListen()` closes the previous listening socket.
@@ -144,6 +145,63 @@ The web UI's model menu has Agent teamwork On/Off. State is read from `settings.
   running. A 15s guard cancels a start that never switches.
 - Sidebar/top-right More both expose the entry. Demo mock seeds two templates and supports all four
   commands; `new_session` in the demo ignores `cwd`.
+
+## Workspaces, permissions and clickable paths (1.9.9)
+
+- **Named workspaces:** `add_workspace {name, path}` adds a saved workspace to
+  `~/.pi/agent/pi-remote-workspaces.json` (list of `{name, path}`), exposed by
+  `get_workspaces`; `remove_workspace {name}` deletes it and keeps chats. The sidebar
+  **Add workspace** dialog uses `pick_folder` (native OS folder dialog on the hub; returns
+  `{path}`) then creates a chat rooted there. A chat is
+  listed under every saved workspace whose folder contains its cwd (prefix match); a workspace
+  with no chats is still shown. Workspaces are shared with the Automations and Team templates
+  dialogs.
+- **Access modes:** Read Only blocks writes/commands; Full access skips prompts; Workspace Write
+  (1.9.9) only runs silently when everything a tool touches resolves inside the selected
+  workspace.
+  - File tools (`read`, `write`, `edit`, `grep`, etc.): every path argument is resolved; any
+    path outside the workspace triggers approval.
+  - Command tools (`bash`, `background_job`): the command is scanned for path-like tokens and
+    environment expansions (Windows drives, UNC, `~`/`~user`, POSIX/Git-Bash `/c/`, `..`
+    escapes, env vars). URLs are stripped first. Outside paths produce `Touches:` (deduped) and
+    approval; commands that stay inside run silently.
+  - The scanner helpers live in `pi-remote.ts` (`commandOutsidePaths`, `describeCommandSteps`,
+    `formatApproval`/approval summary); raw command and `Touches:` are always shown.
+- **"What this does" summary:** command approvals add an offline heuristic step list (verb +
+  target; `&&`/`;` → THEN, `||` → OR). Shown on the web permission card and in the TUI confirm
+  text when no client is attached.
+- **Clickable path chips:** inline code spans in chat messages that look like absolute local
+  paths render as `code.pathlink` chips; clicking opens a menu with **Open** and **Open folder**
+  (`open_path {path, reveal}`, handled by the hub's desktop host: `reveal` opens Explorer with
+  the item selected). In the demo mock `open_path` is a stub; ordinary relative paths and URLs
+  stay plain code.
+
+## Ready-made Qwen4 256K MTP Vision setup (1.9.9)
+
+- `examples/qwen4-local` targets **Swift-Qwen4-35B-A3B LiberShift** from
+  `akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF` (upstream `ukisai/Swift-Qwen4-35B-A3B`):
+  two files, `Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-Q3_K_M.gguf` (29,472,646,432 bytes) and
+  `mmproj-Swift-Qwen4-35B-A3B-LiberShift-F16.gguf` (899,283,584 bytes), about 30.4 GB total.
+  MTP drafting is built into the model; there is no separate MTP file.
+- `setup-qwen4.ps1` downloads with `hf` or resumable `curl.exe`, verifies sizes, installs the
+  latest `ggml-org/llama.cpp` Windows x64 build when `llama-server.exe` is missing, and copies
+  `start-llamacpp-qwen4-256k-mtp.cmd`, `qwen4-256k-mtp.ini` and `shim.js` into
+  `%USERPROFILE%\.pi\agent\launchers`. `-LlamaCppBackend` defaults to `cuda-13.5`; in `auto`,
+  RTX 50-series gets CUDA 13.5, other NVIDIA CUDA 12.4, AMD/Intel Vulkan, else CPU. A non-CUDA
+  folder is replaced when CUDA is selected; verify `ggml-cuda.dll` + `cudart64_*.dll`.
+- The launcher runs `llama-server.exe --models-preset qwen4-256k-mtp.ini --host 127.0.0.1
+  --port 35598` in router mode (no `-m`; required for pi 1.11's built-in llama.cpp provider),
+  in a window titled **Qwen4 256K MTP Vision** with `start ... /wait`. Preset alias
+  `Swift-Qwen4-35B-A3B-256K-MTP-Vision`, `c=262144`, `np=1`, `ngl=99`, `fa=on`, q8_0 K/V,
+  `spec-type=draft-mtp`, `spec-draft-n-max=2`, q8_0 draft K/V, `mmproj-offload=false`,
+  `load-on-startup=true`. The legacy adaptive `start-llamacpp-qwen4-tuned.cmd` /
+  `qwen4-profile.ps1` / `qwen4-hardware.ps1` stay in the folder for the old three-file model
+  but setup no longer installs them; Appello-managed old launchers migrate on update.
+- The release workflow and `tools/ci-bootstrap-pi.ps1` pin pi `1.11.0` (bundled runtime in
+  1.9.9). `product/config/pi-crew.json` now ships the local defaults
+  (`hermeticWorkers: false`, `defaultSubagentModel:
+  llama.cpp/Swift-Qwen4-35B-A3B-256K-MTP-Vision`, `maxAutoFallbacks: 0`, notifications off);
+  existing installs keep theirs and `install.ps1` preserves `team-templates.json`.
 
 ## Background jobs
 
@@ -376,9 +434,10 @@ live session. Clean temp files; `rm -rf` is blocked by the destructive guard, us
   `pi-crew.json`.
 - pi-crew hermetic workers (`--no-extensions`, default ON) strip the custom model providers
   from crew workers, so a pinned llama.cpp/ollama subagent model fails with "Model not
-  found". The bridge sets `PI_CREW_HERMETIC_WORKERS=0` at extension load; if a live worker
-  still cannot resolve its model, set `runtime.hermeticWorkers: false` in
-  `~/.pi/agent/pi-crew.json` as well.
+  found". The bridge sets `PI_CREW_HERMETIC_WORKERS=0` at extension load and the shipped
+  `product/config/pi-crew.json` now sets `runtime.hermeticWorkers: false`; existing installs
+  keep their own `pi-crew.json`, so if a live worker still cannot resolve its model set
+  `runtime.hermeticWorkers: false` there as well.
 - `settings.json` is rewritten by `setTeamwork`: serialize with 2-space indent + trailing
   newline and keep every unknown key intact.
 - Reloading extensions drops `cmdCtxRef` in the new instance; `reloadExtensions()` falls

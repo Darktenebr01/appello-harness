@@ -41,13 +41,13 @@
     <li>Windows 10 or 11 x64.</li>
     <li>Node.js 22.19 or newer. The installer checks for it and can offer a winget install.</li>
     <li>A model backend: Ollama for easy model management, or the optional Qwen4 + llama.cpp download for a large local model.</li>
-    <li>For Qwen4 35B, a GPU with enough VRAM. The adaptive launcher handles 24 GB, 12 GB, 11 GB and 8 GB profiles; smaller cards use more CPU experts and a smaller context.</li>
+    <li>For Qwen4 35B, a GPU with enough VRAM. The 256K MTP Vision launcher is tuned for a strong NVIDIA card on CUDA 13.5; the legacy adaptive launcher handles 24 GB, 12 GB, 11 GB and 8 GB profiles when you need smaller settings.</li>
   </ul>
 
   <h2>Install Appello Harness</h2>
   <ol>
-    <li>Download <code>AppelloHarness-Setup-1.9.8.exe</code> from <a href="https://github.com/Darktenebr01/appello-harness/releases/latest">GitHub Releases</a> and run it.</li>
-    <li>Leave the optional Qwen4 download unchecked if you already have Ollama models or do not want a ~38 GB download. You can run the Qwen4 setup later.</li>
+    <li>Download <code>AppelloHarness-Setup-1.9.9.exe</code> from <a href="https://github.com/Darktenebr01/appello-harness/releases/latest">GitHub Releases</a> and run it.</li>
+    <li>Leave the optional Qwen4 download unchecked if you already have Ollama models or do not want a ~30.4 GB download. You can run the Qwen4 setup later.</li>
     <li>Finish setup and launch <b>Appello Harness</b>. The desktop shell starts the connected pi and the pi-remote bridge if needed.</li>
     <li>Open the printed bridge URL in a browser if you want the web UI; the desktop app uses the same session.</li>
   </ol>
@@ -61,7 +61,7 @@
   </ol>
 
   <h2>Qwen4 35B with the optional launcher</h2>
-  <p>If you selected the Qwen4 download during setup, or are setting it up manually, use the files in <a href="https://github.com/Darktenebr01/appello-harness/tree/main/examples/qwen4-local">examples/qwen4-local</a>. The launcher detects the GPU and rebuilds a VRAM profile on every start: a 24 GB card keeps the tuned profile, while 12 GB, 11 GB and 8 GB cards use more CPU MoE layers, a smaller context and fewer extras such as MTP or vision.</p>
+  <p>If you selected the Qwen4 download during setup, or are setting it up manually, use the files in <a href="https://github.com/Darktenebr01/appello-harness/tree/main/examples/qwen4-local">examples/qwen4-local</a>. The default setup installs <code>start-llamacpp-qwen4-256k-mtp.cmd</code> and its <code>qwen4-256k-mtp.ini</code> router preset: it serves <code>Swift-Qwen4-35B-A3B-256K-MTP-Vision</code> on port 35598 with 262,144 context, q8_0 K/V cache, built-in draft-MTP and the vision projector. The legacy adaptive launcher remains for smaller GPUs and rebuilds a VRAM profile on every start (24 GB keeps the tuned profile; 12 GB, 11 GB and 8 GB cards use more CPU MoE layers, smaller context and fewer extras).</p>
   <p>The recommended baseline for the 65,536-token local context is to keep <code>maxTokens</code> at 16,384 in the model settings. That leaves room for input without asking a smaller context window to hold an oversized response budget.</p>
 
   <h2>Keep a local session healthy</h2>

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Appello Harness -- Qwen4-35B-A3B macOS launcher
+# Appello Harness -- Swift-Qwen4-35B-A3B LiberShift macOS launcher
 #
 # Apple Silicon uses llama.cpp's Metal backend with unified memory. Intel Macs
 # fall back to CPU layers unless GPULAYERS is overridden. The launcher starts
@@ -60,7 +60,7 @@ MEM_GB=$((MEM_BYTES / 1073741824))
 LOW_RAM=0
 
 if [ "$ARCH" = "arm64" ]; then
-  # Apple Silicon: Metal is the backend. The model file is ~33.5 GiB, so
+  # Apple Silicon: Metal is the backend. The model file is about 29.5 GB, so
   # unified memory determines the safe context/batch starting points.
   GPU_LAYERS_DEFAULT=99
   if [ "$MEM_GB" -ge 64 ]; then
@@ -83,13 +83,13 @@ else
   PROFILE_NOTE="Intel/CPU fallback (${MEM_GB} GB RAM)"
 fi
 
-: "${PORT:=11434}"
+: "${PORT:=35598}"
 : "${CTX:=$CTX_DEFAULT}"
 : "${NCMOE:=0}"
 : "${GPULAYERS:=$GPU_LAYERS_DEFAULT}"
 : "${KV:=q8_0}"
 : "${DRAFTS:=1}"
-: "${SPEC:=0}"
+: "${SPEC:=1}"
 : "${VISION:=1}"
 : "${BATCH:=$BATCH_DEFAULT}"
 : "${UBATCH:=$UBATCH_DEFAULT}"
@@ -111,16 +111,15 @@ if [ "$PROFILE_ONLY" = "1" ]; then
   echo "Qwen4 macOS adaptive profile"
   echo "  hardware: $PROFILE_NOTE"
   if [ "$LOW_RAM" = "1" ]; then
-    echo "  warning : the Qwen4 Q4_K_M file is about 33.5 GiB; 40 GB+ unified memory is recommended"
+    echo "  warning : the Qwen4 Q3_K_M file is about 29.5 GB; 40 GB+ unified memory is recommended"
   fi
   echo "  CTX=$CTX  GPULAYERS=$GPULAYERS  NCMOE=$NCMOE  VISION=$VISION  SPEC=$SPEC  BATCH=$BATCH  UBATCH=$UBATCH"
   echo "  MODELDIR=$MODELDIR"
   exit 0
 fi
 
-MODEL="$MODELDIR/Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
-MMPROJ="$MODELDIR/mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf"
-MTPFILE="$MODELDIR/mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+MODEL="$MODELDIR/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-Q3_K_M.gguf"
+MMPROJ="$MODELDIR/mmproj-Swift-Qwen4-35B-A3B-LiberShift-F16.gguf"
 INTERNAL=$((PORT + 1))
 
 # Resolve llama-server: directory containing it, direct binary path, or PATH.
@@ -155,10 +154,6 @@ if [ "$VISION" = "1" ] && [ ! -f "$MMPROJ" ]; then
   echo "Use 'text' to run text-only, or run setup-qwen4-macos.sh to download the vision projector." >&2
   exit 8
 fi
-if [ "$SPEC" = "1" ] && [ ! -f "$MTPFILE" ]; then
-  echo "MTP head not found: $MTPFILE" >&2
-  exit 7
-fi
 if [ "$SHIM" = "1" ]; then
   if ! command -v node >/dev/null 2>&1; then
     echo "Node.js not found on PATH -- the shim on $PORT needs it." >&2
@@ -188,7 +183,7 @@ if port_busy "$INTERNAL"; then
   exit 2
 fi
 
-ARGS=(--model "$MODEL" --alias qwen4-35b-a3b-uncensored --host 127.0.0.1 --port "$INTERNAL"
+ARGS=(--model "$MODEL" --alias Swift-Qwen4-35B-A3B-256K-MTP-Vision --host 127.0.0.1 --port "$INTERNAL"
   --ctx-size "$CTX" --parallel 1 --no-context-shift --n-gpu-layers "$GPULAYERS"
   --batch-size "$BATCH" --ubatch-size "$UBATCH" --flash-attn "$FLASH"
   --cache-type-k "$KV" --cache-type-v "$KV" --jinja --reasoning-format auto
@@ -196,7 +191,7 @@ ARGS=(--model "$MODEL" --alias qwen4-35b-a3b-uncensored --host 127.0.0.1 --port 
   --temp 1.0 --top-k 20 --top-p 0.95 --min-p 0.0 --presence-penalty 0.0)
 if [ "$NCMOE" -gt 0 ] 2>/dev/null; then ARGS+=(--n-cpu-moe "$NCMOE"); fi
 if [ "$REASON" -gt 0 ] 2>/dev/null; then ARGS+=(--reasoning-budget "$REASON"); fi
-if [ "$SPEC" = "1" ]; then ARGS+=(--spec-type draft-mtp -md "$MTPFILE" --spec-draft-n-max "$DRAFTS"); fi
+if [ "$SPEC" = "1" ]; then ARGS+=(--spec-type draft-mtp --spec-draft-n-max "$DRAFTS" --spec-draft-type-k "$KV" --spec-draft-type-v "$KV"); fi
 if [ "$VISION" = "1" ]; then ARGS+=(--mmproj "$MMPROJ" --image-min-tokens "$IMGMIN" --image-max-tokens "$IMGMAX"); fi
 if [ "$THREADS" -gt 0 ] 2>/dev/null; then ARGS+=(--threads "$THREADS"); fi
 if [ "$NCMOE" -gt 0 ] 2>/dev/null && [ "$LOADMODE" = "lazy" ]; then ARGS+=(--lazy-mode on); fi
@@ -217,7 +212,7 @@ else
 fi
 echo "  log     : $LOG"
 if [ "$LOW_RAM" = "1" ]; then
-  echo "  warning : limited memory for a 33.5 GiB model; expect swapping or load failure. Set CTX lower or use a bigger Mac."
+  echo "  warning : limited memory for a 29.5 GB model; expect swapping or load failure. Set CTX lower or use a bigger Mac."
 fi
 
 cleanup() {

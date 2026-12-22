@@ -713,40 +713,40 @@ class InstallerForm : Form
             10F, FontStyle.Regular, TextBody, 40, 66, 740, 44);
 
         _modelCheck = new CheckBox();
-        _modelCheck.Text = "Qwen4-35B-A3B model files (three GGUF files, about 38 GB)";
+        _modelCheck.Text = "Swift-Qwen4-35B-A3B LiberShift model files (two GGUF files, about 30.4 GB)";
         _modelCheck.Font = UiFont(9.5F, FontStyle.Regular);
         _modelCheck.ForeColor = TextBody;
         _modelCheck.BackColor = PageBack;
         _modelCheck.Bounds = new Rectangle(40, 118, 740, 26);
         _optionalPage.Controls.Add(_modelCheck);
         AddLabel(_optionalPage,
-            "Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf, mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf and mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf from Hugging Face.",
+            "Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-Q3_K_M.gguf and mmproj-Swift-Qwen4-35B-A3B-LiberShift-F16.gguf from Hugging Face. MTP drafting is built into the model.",
             9F, FontStyle.Regular, TextMuted, 64, 146, 716, 36);
 
         _llamaCheck = new CheckBox();
-        _llamaCheck.Text = "llama.cpp Windows x64 runtime (CUDA 13.5 for RTX 50, CUDA 12.4 for other NVIDIA, Vulkan or CPU)";
+        _llamaCheck.Text = "llama.cpp Windows x64 CUDA runtime (CUDA 13.5 by default; auto: CUDA 12.4 for older NVIDIA, Vulkan or CPU)";
         _llamaCheck.Font = UiFont(9.5F, FontStyle.Regular);
         _llamaCheck.ForeColor = TextBody;
         _llamaCheck.BackColor = PageBack;
         _llamaCheck.Bounds = new Rectangle(40, 190, 740, 26);
         _optionalPage.Controls.Add(_llamaCheck);
         AddLabel(_optionalPage,
-            "Downloaded from the latest ggml-org/llama.cpp Windows release and selected for your GPU automatically.",
+            "Downloaded from the latest ggml-org/llama.cpp Windows release. A non-CUDA folder is replaced with the CUDA build and ggml-cuda.dll + cudart are verified.",
             9F, FontStyle.Regular, TextMuted, 64, 218, 716, 22);
 
         _launcherCheck = new CheckBox();
-        _launcherCheck.Text = "Adaptive Qwen4 launcher (GPU/VRAM profile) and Ollama shim";
+        _launcherCheck.Text = "Qwen4 256K MTP Vision launcher and llama.cpp preset";
         _launcherCheck.Font = UiFont(9.5F, FontStyle.Regular);
         _launcherCheck.ForeColor = TextBody;
         _launcherCheck.BackColor = PageBack;
         _launcherCheck.Bounds = new Rectangle(40, 250, 740, 26);
         _optionalPage.Controls.Add(_launcherCheck);
         AddLabel(_optionalPage,
-            "Copies the adaptive launcher, GPU profile helpers and shim.js into %USERPROFILE%\\.pi\\agent\\launchers. It detects the GPU and VRAM on every start.",
+            "Copies the 256K MTP Vision launcher and qwen4-256k-mtp.ini preset into %USERPROFILE%\\.pi\\agent\\launchers. The preset serves Swift-Qwen4-35B-A3B-256K-MTP-Vision on port 35598 in router mode.",
             9F, FontStyle.Regular, TextMuted, 64, 278, 716, 22);
 
         AddLabel(_optionalPage,
-            "Optional downloads need an internet connection. The model files are about 38 GB; make sure the target drive has enough free space.",
+            "Optional downloads need an internet connection. The model files are about 30.4 GB; make sure the target drive has enough free space.",
             9F, FontStyle.Regular, TextMuted, 40, 326, 740, 34);
     }
 
@@ -979,7 +979,7 @@ class InstallerForm : Form
             if (_modelCheck.Checked)
             {
                 DialogResult answer = MessageBox.Show(this,
-                    "Download the Qwen4-35B-A3B model files now? They are about 38 GB and the download can take a long time.",
+                    "Download the Swift-Qwen4-35B-A3B LiberShift model files now? They are about 30.4 GB and the download can take a long time.",
                     "Appello Harness Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (answer != DialogResult.Yes) return;
             }

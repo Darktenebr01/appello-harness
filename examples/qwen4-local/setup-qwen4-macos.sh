@@ -1,19 +1,17 @@
 #!/bin/bash
 # Appello Harness -- Qwen4-35B-A3B macOS setup
 #
-# Downloads the three Qwen4 GGUF files (resumable), finds/downloads a macOS
+# Downloads the two Swift-Qwen4-35B-A3B LiberShift GGUF files (resumable), finds/downloads a macOS
 # llama.cpp llama-server build, and installs the macOS launcher + shim into
 # ~/.pi/agent/launchers (or --launchers-dir).
 set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ID="OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF"
-MODEL_FILE="Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
-MMPROJ_FILE="mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf"
-MTP_FILE="mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
-MODEL_SIZE=36007915296
-MMPROJ_SIZE=902822528
-MTP_SIZE=1288913056
+REPO_ID="akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF"
+MODEL_FILE="Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-Q3_K_M.gguf"
+MMPROJ_FILE="mmproj-Swift-Qwen4-35B-A3B-LiberShift-F16.gguf"
+MODEL_SIZE=29472646432
+MMPROJ_SIZE=899283584
 
 MODEL_DIR="$HOME/models/qwen4-35b-a3b"
 LLAMA_DIR="$HOME/llamacpp"
@@ -172,12 +170,11 @@ install_llama() {
 if [ "$SKIP_MODEL" = "0" ]; then
   mkdir -p "$MODEL_DIR"
   avail_kb="$(df -Pk "$MODEL_DIR" | awk 'NR==2 {print $4}')"
-  if [ "${avail_kb:-0}" -lt 41943040 ]; then
-    echo "Warning: about 40 GB free space is recommended; $MODEL_DIR has less." >&2
+  if [ "${avail_kb:-0}" -lt 31457280 ]; then
+    echo "Warning: about 32 GB free space is recommended; $MODEL_DIR has less." >&2
   fi
   download_model_file "$MODEL_FILE" "$MODEL_SIZE"
   download_model_file "$MMPROJ_FILE" "$MMPROJ_SIZE"
-  download_model_file "$MTP_FILE" "$MTP_SIZE"
 fi
 
 if [ "$SKIP_LLAMA" = "0" ]; then

@@ -4,7 +4,7 @@ This zip is a complete, sanitized snapshot of Appello's pi harness, including th
 
 | Part | Where it lands after restore |
 |---|---|
-| pi runtime 1.8.0 (`bin/`, `install/releases/1.8.0`, `themes/`) | `%USERPROFILE%\.pi\agent\` |
+| pi runtime 1.11.0 (`bin/`, `install/releases/1.11.0`, `themes/`) | `%USERPROFILE%\.pi\agent\` |
 | settings + extensions (`pi-remote.ts`, `auto-continue.ts`) + npm packages | `%USERPROFILE%\.pi\agent\` |
 | `appello-harness` skill | `%USERPROFILE%\.agents\skills\appello-harness\` |
 | pi-remote project (web UI, bridge scripts, android source) | the folder you pass to `--remote-dir` |
@@ -39,13 +39,15 @@ Options: `--agent-dir` (default `%USERPROFILE%\.pi\agent`), `--force` (overwrite
 ## Optional Qwen4 local model
 
 The restored remote folder includes `examples\qwen4-local`. Its `setup-qwen4.ps1` downloads
-the three OpenUncensored Qwen4-35B-A3B GGUF files from Hugging Face (about 38 GB), verifies
-their sizes, downloads a Windows x64 `llama.cpp` build into `%USERPROFILE%\llamacpp` when
-`llama-server.exe` is missing, and installs the tuned `start-llamacpp-qwen4-tuned.cmd`
-launcher plus `shim.js` into `%USERPROFILE%\.pi\agent\launchers`. The model and
-`llama.cpp` downloads are resumable; use `-SkipLlamaCpp` to keep your own build. Start the
-launcher from **More -> Local Launchers**. See the README in that example folder for
-options and the tuned NCMOE/KV/MTP settings.
+the two Swift-Qwen4-35B-A3B LiberShift files from Hugging Face (about 30.4 GB: the MACaQ-R
+Q3_K_M model and the F16 vision projector; MTP drafting is built in), verifies their sizes,
+downloads the latest Windows x64 `llama.cpp` CUDA build into `%USERPROFILE%\llamacpp` when
+`llama-server.exe` is missing (CUDA 13.5 by default; a non-CUDA folder is replaced when a CUDA
+backend is selected), and installs `start-llamacpp-qwen4-256k-mtp.cmd`,
+`qwen4-256k-mtp.ini` and `shim.js` into `%USERPROFILE%\.pi\agent\launchers`. The preset
+serves `Swift-Qwen4-35B-A3B-256K-MTP-Vision` on port 35598 in router mode. Downloads are
+resumable; use `-SkipLlamaCpp` to keep your own build. Start the launcher from
+**More -> Local Launchers**. See the README in that example folder for options.
 
 ## Automation tasks
 

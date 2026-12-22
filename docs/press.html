@@ -35,12 +35,20 @@
 
   <h2>Current release</h2>
   <ul>
-    <li><b>Version:</b> 1.9.8 (released December 21, 2026)</li>
-    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.8.exe</code></li>
+    <li><b>Version:</b> 1.9.9 (released December 22, 2026)</li>
+    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.9.exe</code></li>
     <li><b>Portable archive:</b> <code>appello-harness.zip</code> with SHA-256 sidecar</li>
-    <li><b>Android client:</b> <code>AppelloHarness-1.9.8.apk</code> (debug-signed, sideload; Android 8.0+)</li>
-    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.8 publish pending); install with <code>pi install npm:appello-harness</code></li>
-    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.8">GitHub v1.9.8</a></li>
+    <li><b>Android client:</b> <code>AppelloHarness-1.9.9.apk</code> (debug-signed, sideload; Android 8.0+)</li>
+    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.9 publish pending); install with <code>pi install npm:appello-harness</code></li>
+    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.9">GitHub v1.9.9</a></li>
+  </ul>
+
+  <h2>What changed in 1.9.9</h2>
+  <ul>
+    <li><b>Named workspaces:</b> add a workspace with a name and the native folder picker; chats group under every saved workspace that contains them, new workspaces get a chat immediately, and deleting a workspace keeps its chats.</li>
+    <li><b>Strict Workspace Write:</b> file and command tools run silently only when everything they touch resolves inside the selected workspace; anything outside prompts with a plain-language <b>What this does</b> summary, the raw command and a deduplicated <code>Touches:</code> list. The TUI confirmation shows the same summary.</li>
+    <li><b>Clickable paths:</b> absolute paths in chat messages become colored chips with <b>Open</b> and <b>Open folder</b> actions.</li>
+    <li><b>Swift-Qwen4-35B-A3B LiberShift 256K MTP Vision:</b> the Qwen4 example now downloads two files (about 30.4 GB, MTP built in) and installs <code>start-llamacpp-qwen4-256k-mtp.cmd</code> with <code>qwen4-256k-mtp.ini</code>, serving the 262K-context, vision, draft-MTP alias on port 35598 with a CUDA-first llama.cpp setup (CUDA 13.5 default) and pi 1.11.0 in the release toolchain.</li>
   </ul>
 
   <h2>What changed in 1.9.8</h2>
