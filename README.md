@@ -1,13 +1,13 @@
 # Appello Harness — Pi Remote web UI, scheduled automation tasks, local Ollama models and agent teamwork for the pi coding agent
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.9.9-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.9.10-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-2a2a2e)](#install-on-windows)
 [![Runtime](https://img.shields.io/badge/pi-1.11.0%20bundled-2a2a2e)](#how-it-works)
 [![Tests](https://img.shields.io/badge/tests-16%20passing-2ea043)](tools/test_local_models.mjs)
 
-Versioning: [VERSIONING.md](VERSIONING.md) — `1.9.9` now, `1.9.x` for small fixes, `1.10` and above for major features.
+Versioning: [VERSIONING.md](VERSIONING.md) — `1.9.10` now, `1.9.x` for small fixes, `1.10` and above for major features.
 
 **Appello Harness** is a portable Windows distribution of the [pi](https://pi.dev) coding agent with
 **pi-remote**, a self-hosted desktop, web and phone UI for your pi sessions. It bundles the pi runtime,
@@ -136,7 +136,7 @@ Screenshots use sample sessions generated for this site, so no real chats, paths
 
 ## Install on Windows
 
-Download **`AppelloHarness-Setup-1.9.9.exe`** from the
+Download **`AppelloHarness-Setup-1.9.10.exe`** from the
 [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest), or download
 `appello-harness.zip` and verify its `.sha256` sidecar. The setup is a native Windows wizard with
 Next/Back pages, the Appello logo, a live progress log with download percentages and optional
@@ -187,7 +187,7 @@ PATH entries and the payload. Your data in `.pi\agent` and your skills stay unle
 
 If you use plain pi, the repository root is also a Pi package: `package.json` exposes the
 `pi-remote`, `local-models`, `auto-continue`, `context-guard`, `session-memory` and `web-tools` extensions plus the `appello-harness` skill and the read-only `researcher` pi-crew agent, and
-includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.9 publish is pending):
+includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.10 publish is pending):
 
 ```powershell
 pi install npm:appello-harness

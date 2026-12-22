@@ -100,9 +100,17 @@ try {
   $installed = Join-Path $base "installed-launchers"
   $dryModelDir = Join-Path $base "model space"
   $dryLlamaDir = Join-Path $base "llama space"
-  & powershell -NoProfile -ExecutionPolicy Bypass -File $setupPath -SkipDownload -SkipLlamaCpp -NoProgress `
-      -LaunchersDir $installed -ModelDir $dryModelDir -LlamaCppDir $dryLlamaDir | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw "setup-qwen4.ps1 dry run failed with exit code $LASTEXITCODE" }
+  # Call setup-qwen4.ps1 in-process with & so its variables and settings stay in
+  # its own scope and space-containing paths survive every shell handoff. A
+  # failing run must fail the test.
+  $hfPrev = $env:HF_HUB_DISABLE_PROGRESS_BARS
+  try {
+    & $setupPath -SkipDownload -SkipLlamaCpp -NoProgress -LaunchersDir $installed -ModelDir $dryModelDir -LlamaCppDir $dryLlamaDir | Out-Null
+  } catch {
+    throw "setup-qwen4.ps1 dry run failed: $($_.Exception.Message)"
+  } finally {
+    $env:HF_HUB_DISABLE_PROGRESS_BARS = $hfPrev
+  }
   $instLauncherPath = Join-Path $installed "start-llamacpp-qwen4-256k-mtp.cmd"
   $instPresetPath = Join-Path $installed "qwen4-256k-mtp.ini"
   if (-not (Test-Path -LiteralPath $instLauncherPath)) { throw "launcher was not installed at $instLauncherPath" }
@@ -124,7 +132,28 @@ try {
   if (-not (Test-Path -LiteralPath (Join-Path $installed "shim.js"))) { throw "shim.js was not installed" }
   if (Test-Path -LiteralPath (Join-Path $installed "start-llamacpp-qwen4-tuned.cmd")) { throw "new setup should not install the legacy adaptive launcher" }
 
-  Write-Output "qwen4 adaptive profile + 1.9.9 launcher regression: OK"
+  # install.ps1 migration: a managed launcher pinned to the stale 35598 port is
+  # upgraded in place with a .bak backup, in a temp folder only. Custom ports
+  # are never touched because setup only overwrites Appello-managed launchers.
+  $migDir = Join-Path $base "migration-launchers"
+  New-Item -ItemType Directory -Force -Path $migDir | Out-Null
+  $migLauncher = Join-Path $migDir "start-llamacpp-qwen4-256k-mtp.cmd"
+  $migText = $launcherText.Replace('PORT=8080', 'PORT=35598')
+  [IO.File]::WriteAllText($migLauncher, $migText)
+  try {
+    & $setupPath -SkipDownload -SkipLlamaCpp -NoProgress -LaunchersDir $migDir -ModelDir $dryModelDir -LlamaCppDir $dryLlamaDir | Out-Null
+  } catch {
+    throw "setup-qwen4.ps1 migration run failed: $($_.Exception.Message)"
+  } finally {
+    $env:HF_HUB_DISABLE_PROGRESS_BARS = $hfPrev
+  }
+  $migAfter = Get-Content -LiteralPath $migLauncher -Raw
+  if (-not $migAfter.Contains("PORT=8080")) { throw "migration did not move the managed launcher to port 8080" }
+  if ($migAfter.Contains("PORT=35598")) { throw "managed launcher still pins port 35598" }
+  if (-not (Test-Path -LiteralPath ($migLauncher + ".bak"))) { throw "migration did not keep a .bak of the old launcher" }
+  if (-not (Get-Content -LiteralPath ($migLauncher + ".bak") -Raw).Contains("PORT=35598")) { throw "migration backup lost the 35598 port" }
+
+  Write-Output "qwen4 adaptive profile + 1.9.10 launcher regression: OK"
 }
 finally {
   if (Test-Path -LiteralPath $base) { Remove-Item -LiteralPath $base -Recurse -Force }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.10
+
+- **Qwen4 router port fixed:** the 256K MTP Vision launcher serves on http://127.0.0.1:8080 again; 1.9.9 briefly moved it to 35598. `installer/install.ps1` upgrades Appello-managed launchers pinned to 35598 with a `.bak` backup, leaves custom ports alone, and never re-downloads the model or llama.cpp during migration. After updating, set the llama.cpp URL to `http://127.0.0.1:8080` and restart Appello Harness.
+- **CI hardening:** the Qwen4 regression test runs `setup-qwen4.ps1` in-process with `&`, so space-containing paths survive every shell handoff and a failing dry run fails the test; a temp-folder scenario proves a managed 35598 launcher migrates to 8080 with a `.bak`.
+
 ## 1.9.9
 
 **Named workspaces, strict Workspace Write approvals, clickable paths, and the Swift-Qwen4 256K launcher.**

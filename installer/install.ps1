@@ -184,28 +184,47 @@ $launchersDir = Join-Path $AgentDir "launchers"
 $existingLauncher = Join-Path $launchersDir "start-llamacpp-qwen4-tuned.cmd"
 $newLauncher = Join-Path $launchersDir "start-llamacpp-qwen4-256k-mtp.cmd"
 $launcherSetup = Join-Path $RemoteDir "examples\qwen4-local\setup-qwen4.ps1"
-if ((Test-Path -LiteralPath $existingLauncher) -and -not (Test-Path -LiteralPath $newLauncher) -and (Test-Path -LiteralPath $launcherSetup)) {
+# Migrate an Appello-managed launcher when the old adaptive one is present and
+# no new launcher exists yet, or when the new launcher is Appello-managed but
+# still pinned to the stale 35598 port from 1.9.9. Custom ports are left alone:
+# setup-qwen4.ps1 only overwrites launchers carrying the managed marker.
+$stalePortLauncher = $false
+if ((Test-Path -LiteralPath $newLauncher) -and (Test-Path -LiteralPath $launcherSetup)) {
+  $newLauncherText = Get-Content -LiteralPath $newLauncher -Raw
+  if ($newLauncherText -match 'Appello managed Qwen4 launcher' -and
+      (Get-LauncherSetting $newLauncherText 'PORT') -eq '35598') {
+    $stalePortLauncher = $true
+  }
+}
+$migrateOldLauncher = (Test-Path -LiteralPath $existingLauncher) -and -not (Test-Path -LiteralPath $newLauncher)
+if (($migrateOldLauncher -or $stalePortLauncher) -and (Test-Path -LiteralPath $launcherSetup)) {
   try {
-    $existingLauncherText = Get-Content -LiteralPath $existingLauncher -Raw
-    if ($existingLauncherText -match 'Qwen4-35B-A3B -- (TUNED|ADAPTIVE) launcher') {
-      $launcherArgs = @(
-        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $launcherSetup,
-        '-SkipDownload', '-SkipLlamaCpp', '-NoProgress',
-        '-LaunchersDir', $launchersDir
-      )
-      $llamaCppDir = Get-LauncherSetting $existingLauncherText 'LLAMACPP'
-      $modelDir = Get-LauncherSetting $existingLauncherText 'MODELDIR'
+    $launcherArgs = @(
+      '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $launcherSetup,
+      '-SkipDownload', '-SkipLlamaCpp', '-NoProgress',
+      '-LaunchersDir', $launchersDir
+    )
+    $sourceText = $null
+    if ($stalePortLauncher) {
+      $sourceText = $newLauncherText
+    } elseif (Test-Path -LiteralPath $existingLauncher) {
+      $sourceText = Get-Content -LiteralPath $existingLauncher -Raw
+    }
+    if ($sourceText -and $sourceText -match 'Appello managed Qwen4 launcher|Qwen4-35B-A3B -- (TUNED|ADAPTIVE) launcher') {
+      $llamaCppDir = Get-LauncherSetting $sourceText 'LLAMACPP'
+      $modelDir = Get-LauncherSetting $sourceText 'MODELDIR'
       if ($llamaCppDir) { $llamaCppDir = [Environment]::ExpandEnvironmentVariables($llamaCppDir) }
       if ($modelDir) { $modelDir = [Environment]::ExpandEnvironmentVariables($modelDir) }
       if ($llamaCppDir) { $launcherArgs += @('-LlamaCppDir', $llamaCppDir) }
       if ($modelDir) { $launcherArgs += @('-ModelDir', $modelDir) }
-      $migrationOutput = & powershell.exe @launcherArgs 2>&1
-      if ($LASTEXITCODE -eq 0) {
-        Say "  Qwen4 256K MTP Vision launcher installed (previous launcher kept)"
-      } else {
-        Say "  warning: Qwen4 launcher setup exited with code $LASTEXITCODE"
-        $migrationOutput | Select-Object -Last 3 | ForEach-Object { Say "    $_" }
-      }
+    }
+    $migrationOutput = & powershell.exe @launcherArgs 2>&1
+    if ($LASTEXITCODE -eq 0) {
+      Say "  Qwen4 256K MTP Vision launcher installed on port 8080 (previous launcher kept)"
+      Say "  Set the llama.cpp URL to http://127.0.0.1:8080 and restart Appello Harness."
+    } else {
+      Say "  warning: Qwen4 launcher setup exited with code $LASTEXITCODE"
+      $migrationOutput | Select-Object -Last 3 | ForEach-Object { Say "    $_" }
     }
   } catch {
     Say "  warning: Qwen4 launcher setup skipped: $($_.Exception.Message)"

@@ -1,6 +1,6 @@
 {
   "name": "appello-harness",
-  "version": "1.9.9",
+  "version": "1.9.10",
   "description": "Windows distribution and Pi package for the pi coding agent with a self-hosted web and phone bridge, scheduled Automation tasks, multiple live chats with an on-demand pi TUI console, per-chat session memory isolation, context safety, live browser demo, dynamic Ollama discovery, named workspaces and strict Workspace Write approvals, clickable paths, background jobs and an Agent teamwork switch.",
   "license": "MIT",
   "author": "Darktenebr01",

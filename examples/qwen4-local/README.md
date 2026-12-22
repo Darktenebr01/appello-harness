@@ -30,7 +30,7 @@ After the download:
    `http://127.0.0.1:8080`.
 3. Point pi's llama.cpp provider at `http://127.0.0.1:8080` with `/login llama.cpp` (or set
    `LLAMA_BASE_URL=http://127.0.0.1:8080`). Pick `Swift-Qwen4-35B-A3B-256K-MTP-Vision` from the
-   Model menu. Pi 1.11.0 (bundled with Appello Harness 1.9.9) has the built-in llama.cpp router
+   Model menu. Pi 1.11.0 (bundled with Appello Harness 1.9.10) has the built-in llama.cpp router
    provider and reads the model's capabilities from the router. If you want to pin thinking
    levels, add a `llama.cpp` → `modelOverrides` entry for the alias in `models.json` (for example
    `reasoning: true` with a `thinkingLevelMap` of `{ "high": "high", "xhigh": "xhigh" }`).

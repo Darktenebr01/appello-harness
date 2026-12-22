@@ -18,11 +18,11 @@ if [ -d "$root/res" ]; then
   "$bt/aapt2" compile --dir "$root/res" -o "$build/res.zip"
   "$bt/aapt2" link "$build/res.zip" --manifest "$root/AndroidManifest.xml" -o "$build/apk/base.apk" \
     -I "$platform" --min-sdk-version "$minSdk" --target-sdk-version "$targetSdk" \
-    --version-code 27 --version-name 1.9.9 --auto-add-overlay
+    --version-code 28 --version-name 1.9.10 --auto-add-overlay
 else
   "$bt/aapt2" link --manifest "$root/AndroidManifest.xml" -o "$build/apk/base.apk" \
     -I "$platform" --min-sdk-version "$minSdk" --target-sdk-version "$targetSdk" \
-    --version-code 27 --version-name 1.9.9 --auto-add-overlay
+    --version-code 28 --version-name 1.9.10 --auto-add-overlay
 fi
 
 # 2. compile java
