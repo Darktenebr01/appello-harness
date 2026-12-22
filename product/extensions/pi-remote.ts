@@ -29,8 +29,8 @@ import { getShellConfig, SHELL_COMMAND_ENV_VAR } from "@earendil-works/pi-coding
 const PORT = Number(process.env.PI_REMOTE_PORT || 8420);
 const HOST = process.env.PI_REMOTE_HOST || "0.0.0.0";
 const HOST_TERMINAL_PORT = Number(process.env.APPELLO_HOST_TERMINAL_PORT || 0);
-// install-time placeholder: restore/install rewrites C:/Users/oltim/pi-remote to the
-// folder the pi-remote project was unpacked into.
+// install-time placeholder: restore/install rewrites the pi-remote folder paths
+// to the folder the pi-remote project was unpacked into.
 // In a source checkout or Pi package the extension sits under a package
 // root's product/extensions dir, so fall back to that package's web/index.html.
 const WEB_DIR = (() => {
@@ -38,12 +38,11 @@ const WEB_DIR = (() => {
   const packageWeb = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "web");
   if (existsSync(join(packageWeb, "index.html"))) return packageWeb;
   // A source copy placed directly in ~/.pi/agent/extensions does not go through
-  // the installer's C:/Users/oltim/pi-remote rewrite. Fall back to the standard install
+  // the installer's placeholder rewrite. Fall back to the standard install
   // folder so it still finds the web UI instead of resolving the placeholder
-  // against the session workspace.
-  const standardWeb = join(homedir(), "pi-remote", "web");
-  if (existsSync(join(standardWeb, "index.html"))) return standardWeb;
-  return "C:/Users/oltim/pi-remote/web";
+  // against the session workspace. The folder may not exist yet; it is still
+  // the path a raw copy expects after the project is unpacked.
+  return join(homedir(), "pi-remote", "web");
 })();
 const TERMINAL_DIR = (() => {
   const local = resolve(dirname(fileURLToPath(import.meta.url)), "..", "terminal");

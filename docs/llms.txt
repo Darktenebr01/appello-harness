@@ -14,6 +14,8 @@
 - [Qwen4 local coding agent setup](https://darktenebr01.github.io/appello-harness/guides/qwen4-local-coding-agent-windows.html)
 - [Appello Harness setup and Android client](https://darktenebr01.github.io/appello-harness/guides/appello-harness-setup-android-client.html)
 - [Workspaces, permissions and clickable paths](https://darktenebr01.github.io/appello-harness/guides/workspace-permissions.html)
+- [Features, screens and FAQ](https://darktenebr01.github.io/appello-harness/guides/features.md)
+- [Build, release and packaging](https://darktenebr01.github.io/appello-harness/guides/build-and-release.md)
 - [Source on GitHub](https://github.com/Darktenebr01/appello-harness)
 - [Press kit](https://darktenebr01.github.io/appello-harness/press.html)
 - [Latest release and downloads](https://github.com/Darktenebr01/appello-harness/releases/latest)
