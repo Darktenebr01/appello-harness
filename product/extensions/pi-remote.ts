@@ -2415,6 +2415,9 @@ export default function piRemote(pi: ExtensionAPI) {
     workspace: string;
     sessionMode: "reuse" | "new";
     sessionId?: string | null;
+    // Pinned at creation from the creating chat's model so scheduled runs stay
+    // deterministic no matter which chat is active when they fire.
+    model?: { provider: string; id: string } | null;
     repeat: "once" | "daily" | "weekdays" | "weekly";
     date?: string;
     time: string;
@@ -2530,6 +2533,8 @@ export default function piRemote(pi: ExtensionAPI) {
           workspace: String(x.workspace || ""),
           sessionMode: x.sessionMode === "new" ? "new" : "reuse",
           sessionId: x.sessionId ? String(x.sessionId) : null,
+          model: x.model && typeof x.model === "object" && x.model.provider && x.model.id
+            ? { provider: String(x.model.provider), id: String(x.model.id) } : null,
           repeat, date: String(x.date || ""), time: String(x.time || "09:00"),
           weekday: Number.isFinite(Number(x.weekday)) ? Number(x.weekday) : 5,
           timezone: String(x.timezone || "UTC"), status,
@@ -2591,10 +2596,20 @@ export default function piRemote(pi: ExtensionAPI) {
     const now = Date.now();
     const task: AutomationTask = existing ? { ...existing } : {
       id: "auto_" + randomBytes(4).toString("hex"),
-      name: "", instruction: "", workspace: "", sessionMode: "reuse", sessionId: null,
+      name: "", instruction: "", workspace: "", sessionMode: "reuse", sessionId: null, model: null,
       repeat: "once", date: "", time: "09:00", weekday: 5, timezone: "UTC", status: "enabled",
       createdAt: now, updatedAt: now, nextRunAt: null, lastRunAt: null, lastStatus: "", lastError: "", lastDurationMs: 0, runCount: 0,
     };
+    if (!existing && !task.model) {
+      // Pin the model of the chat that created the task (this extension runs
+      // inside that chat's worker, so ctxRef is the creating chat's context).
+      try {
+        const m: any = ctxRef?.model;
+        const id = String(m?.id || "").trim();
+        const provider = String(m?.provider || "").trim();
+        if (id && provider) task.model = { provider, id };
+      } catch { /* leave unpinned; the run resolves its own model */ }
+    }
     task.name = name;
     task.instruction = instruction;
     task.workspace = workspace;
@@ -3123,7 +3138,7 @@ export default function piRemote(pi: ExtensionAPI) {
     }
     throw new Error("background chat did not start in time");
   }
-  async function spawnSessionWorker(opts: { file?: string; sessionId?: string; cwd?: string; mode?: "headless" | "tui" }): Promise<any> {
+  async function spawnSessionWorker(opts: { file?: string; sessionId?: string; cwd?: string; mode?: "headless" | "tui"; model?: { provider: string; id: string } | null }): Promise<any> {
     const mode = opts.mode === "tui" ? "tui" : "headless";
     const hostPty = hostPtyScript();
     if (mode === "tui" && !existsSync(hostPty)) {
@@ -3153,8 +3168,15 @@ export default function piRemote(pi: ExtensionAPI) {
     };
     delete env.APPELLO_AUTOMATION_CHILD;
     let child: any;
+    // Inherit the requesting chat's model so a fresh session does not fall
+    // back to the built-in provider default (e.g. deepseek) when settings.json
+    // names a model whose provider has no stored auth.
+    const modelArgs: string[] = [];
+    if (opts.model?.provider && opts.model?.id) {
+      modelArgs.push("--provider", opts.model.provider, "--model", opts.model.id);
+    }
     if (mode === "tui") {
-      const args = ["--approve", "--session-id", sid];
+      const args = ["--approve", "--session-id", sid, ...modelArgs];
       env.APPELLO_HOST_TERMINAL_FIXED_PORT = String(terminalPort);
       env.APPELLO_PI_ARGS = JSON.stringify(args);
       child = spawn(process.execPath, [hostPty], { cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
@@ -3162,7 +3184,7 @@ export default function piRemote(pi: ExtensionAPI) {
       // Normal chats stay headless: one pi RPC process, no PTY or TUI. Only the
       // selected chat is promoted to a TUI when its pi console is opened.
       env.APPELLO_HOST_TERMINAL_PORT = "0";
-      const args = [cli, "--mode", "rpc", "--approve", "--session-id", sid];
+      const args = [cli, "--mode", "rpc", "--approve", "--session-id", sid, ...modelArgs];
       child = spawn(process.execPath, args, { cwd, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
     }
     const worker: any = {
@@ -3370,6 +3392,32 @@ export default function piRemote(pi: ExtensionAPI) {
     SHARED.activeSessionFile = worker.file || file;
     broadcast({ type: "session_switched", file: worker.file || file, sessionFile: worker.file || file });
   }
+  // The model of the chat the user is looking at right now. Workers report it
+  // over /debug; the hub's own session reports from its live context. Used so
+  // new chats inherit the current model instead of the built-in default.
+  async function currentChatModel(): Promise<{ provider: string; id: string } | null> {
+    const asModel = (m: any): { provider: string; id: string } | null => {
+      const id = String(m?.id || "").trim();
+      const provider = String(m?.provider || "").trim();
+      return id && provider ? { provider, id } : null;
+    };
+    const file = activeSessionFile();
+    if (file) {
+      const parent = parentSessionFile();
+      if (!parent || !samePath(parent, file)) {
+        const worker = WORKERS.get(sessionKey(file));
+        if (worker && worker.ready && worker.exitCode == null) {
+          try {
+            const res = await workerRequest(worker, "/debug", "GET", undefined, 2500);
+            const data = JSON.parse(res.text || "{}");
+            const m = asModel(data.model);
+            if (m) return m;
+          } catch { /* fall back to the hub's own model */ }
+        }
+      }
+    }
+    try { return asModel(ctxRef?.model); } catch { return null; }
+  }
   async function hubNewSession(cwdOverride?: string): Promise<any> {
     const seq = (SHARED.workerSeq || 0) + 1;
     SHARED.workerSeq = seq;
@@ -3386,7 +3434,8 @@ export default function piRemote(pi: ExtensionAPI) {
       cwd = want;
     }
     const sessionId = "appello-" + Date.now().toString(36) + "-" + randomBytes(3).toString("hex");
-    const worker = await spawnSessionWorker({ sessionId, cwd });
+    const model = await currentChatModel();
+    const worker = await spawnSessionWorker({ sessionId, cwd, model });
     if (SHARED.workerSeq === seq) {
       SHARED.activeSessionFile = worker.file;
       broadcast({ type: "session_switched", file: worker.file, sessionFile: worker.file });
@@ -3969,7 +4018,11 @@ export default function piRemote(pi: ExtensionAPI) {
           }
         }
       }
-      const args = [cli, "--session-id", sessionId, "--approve", "-p", "--", task.instruction];
+      const modelArgs: string[] = [];
+      if (task.model?.provider && task.model?.id) {
+        modelArgs.push("--provider", task.model.provider, "--model", task.model.id);
+      }
+      const args = [cli, "--session-id", sessionId, "--approve", ...modelArgs, "-p", "--", task.instruction];
       const deadlineMs = started + AUTOMATION_RUN_TIMEOUT_MS - 15 * 60 * 1000;
       const env = { ...process.env, APPELLO_AUTOMATION_CHILD: "1", APPELLO_AUTOMATION_DEADLINE_MS: String(deadlineMs) };
       child = spawn(process.execPath, args, {
@@ -5969,6 +6022,10 @@ export default function piRemote(pi: ExtensionAPI) {
         ctxBound: !!ctxRef,
         sessionFile: ctxRef?.sessionManager?.getSessionFile?.() || null,
         sessionId: ctxRef?.sessionManager?.getSessionId?.() || null,
+        model: ctxRef?.model ? {
+          id: String((ctxRef.model as any).id || ""),
+          provider: String((ctxRef.model as any).provider || ""),
+        } : null,
         activeSessionFile: activeSessionFile(),
         isStreaming: !!ctxRef && typeof ctxRef.isIdle === "function" ? !ctxRef.isIdle() : false,
         runningJobs: [...jobs.values()].filter((j) => j.status === "running").length,
@@ -6374,12 +6431,28 @@ export default function piRemote(pi: ExtensionAPI) {
     description: "Start a new session (used by the phone UI)",
     handler: async (_args, cmdCtx) => {
       cmdCtxRef = cmdCtx;
+      // A replaced session is fresh: pi re-resolves its initial model and can
+      // land on the built-in provider default instead of the model the user
+      // picked. Capture the current model and restore it after the swap.
+      let inheritModel: { provider: string; id: string } | null = null;
+      try {
+        const m: any = ctxRef?.model;
+        const id = String(m?.id || "").trim();
+        const provider = String(m?.provider || "").trim();
+        if (id && provider) inheritModel = { provider, id };
+      } catch { /* inherit nothing */ }
       // After a session replacement the captured pi and command ctx are STALE.
       // Everything that touches session state must run inside withSession and
       // use the ctx it hands us, never pi.getThinkingLevel() or cmdCtx.
       await cmdCtx.newSession({
         withSession: async (next: ExtensionContext) => {
           ctxRef = next;
+          if (inheritModel) {
+            try {
+              const found = (next as any).modelRegistry?.find?.(inheritModel.provider, inheritModel.id);
+              if (found) await pi.setModel(found);
+            } catch { /* keep whatever pi resolved */ }
+          }
           broadcast({ type: "session_switched", file: null });
           broadcast({
             type: "response", command: "get_state", success: true,
