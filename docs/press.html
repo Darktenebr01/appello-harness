@@ -35,12 +35,18 @@
 
   <h2>Current release</h2>
   <ul>
-    <li><b>Version:</b> 1.9.12 (released December 31, 2026)</li>
-    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.12.exe</code></li>
+    <li><b>Version:</b> 1.9.13 (released December 31, 2026)</li>
+    <li><b>Windows installer:</b> <code>AppelloHarness-Setup-1.9.13.exe</code></li>
     <li><b>Portable archive:</b> <code>appello-harness.zip</code> with SHA-256 sidecar</li>
-    <li><b>Android client:</b> <code>AppelloHarness-1.9.12.apk</code> (debug-signed, sideload; Android 8.0+)</li>
-    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.12 publish pending); install with <code>pi install npm:appello-harness</code></li>
-    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.12">GitHub v1.9.12</a></li>
+    <li><b>Android client:</b> <code>AppelloHarness-1.9.13.apk</code> (debug-signed, sideload; Android 8.0+)</li>
+    <li><b>npm package:</b> <a href="https://www.npmjs.com/package/appello-harness"><code>appello-harness</code></a> (currently 1.8.0; 1.9.13 publish pending); install with <code>pi install npm:appello-harness</code></li>
+    <li><b>Release page:</b> <a href="https://github.com/Darktenebr01/appello-harness/releases/tag/v1.9.13">GitHub v1.9.13</a></li>
+  </ul>
+
+  <h2>What changed in 1.9.13</h2>
+  <ul>
+    <li><b>Web activity peek:</b> while an agent's web tool runs and Quick actions is open, one shared auto browser tab in the workspace pane shows the page the tool is reading — the DuckDuckGo results URL for searches, the fetched URL for <code>web_fetch</code>, <code>web_crawl</code> and <code>web_screenshot</code> — then closes and restores Quick actions when the tool ends.</li>
+    <li><b>No external browser:</b> the peek uses the existing workspace browser pane (WebView2 on desktop, the <code>/web</code> proxy iframe in a browser client), and pi-crew subagents report through the token-protected <code>POST /web_activity</code> bridge route.</li>
   </ul>
 
   <h2>What changed in 1.9.12</h2>

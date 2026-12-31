@@ -2693,7 +2693,7 @@ const SESSION_SCOPED_EVENTS = new Set([
   "extension_ui_request", "pi_exit", "teamwork", "teamwork_error",
   "session_memory", "goal_changed", "todo_changed",
   "permission_changed", "permission_request", "permission_resolved",
-  "bash_result",
+  "bash_result", "web_activity",
 ]);
 function sameSessionPath(a, b) {
   return String(a || "").replace(/\\/g, "/").toLowerCase()
@@ -2870,6 +2870,11 @@ function handleEvent(ev) {
       const el = toolElById(ev.toolCallId);
       if (el) toolFinish(el, ev.result, ev.isError, ev.durationMs);
       scrollBottom();
+      break;
+    }
+    case "web_activity": {
+      if (ev.phase === "start") webPeekStart(ev);
+      else if (ev.phase === "end") webPeekEnd(ev);
       break;
     }
     case "compaction_start": setStreaming(true, "compacting\u2026"); break;
@@ -8947,6 +8952,8 @@ function wsStartTerminalStream(tab) {
 }
 function wsRemoveTab(tab) {
   if (!tab || !tab.pane) return;
+  // A peek tab closed by the user: forget the peek so later end events are absorbed.
+  if (tab.webPeek && webPeek.tab === tab) webPeekReset();
   const pane = tab.pane;
   const idx = pane.tabs.indexOf(tab);
   if (idx < 0) return;
@@ -9273,6 +9280,58 @@ function openBrowserTab(url) {
   if (target) wsBrowserGo(tab, target);
   else setTimeout(() => { try { tab.input.focus(); } catch { /* ignore */ } }, 30);
   return tab;
+}
+// Live "web activity" peek: while an agent runs a web tool and the Quick actions
+// overlay is open, one shared auto browser tab shows the page being read. When the
+// web tools finish, that tab closes again and the pane's previous tab plus the
+// overlay come back. With no open overlay nothing happens (that is the trigger).
+const webPeek = { tab: null, pane: null, restorePane: null, ids: new Set() };
+function webPeekReset() {
+  webPeek.tab = null;
+  webPeek.pane = null;
+  webPeek.restorePane = null;
+  webPeek.ids.clear();
+}
+function webPeekOpenPane() {
+  return wsState.panes.find((p) => p.quickEl && !p.quickEl.hidden) || null;
+}
+function webPeekTitle(ev) {
+  const q = String((ev && ev.query) || "").trim();
+  if (q) return "web: " + (q.length > 42 ? q.slice(0, 41) + "\u2026" : q);
+  return wsBrowserTitleFor((ev && ev.url) || "") || "web";
+}
+function webPeekStart(ev) {
+  if (!ev || !ev.url || !ev.id) return;
+  // The peek tab can disappear behind our back (workspace closed, tab dragged to
+  // another pane). Drop stale state instead of reusing a dead tab.
+  if (webPeek.tab && (!wsState.tabs.has(webPeek.tab.id) || !webPeek.tab.pane)) webPeekReset();
+  if (!webPeek.tab) {
+    const pane = webPeekOpenPane();
+    if (!pane) return; // Quick actions is not open: do nothing.
+    const tab = makeBrowserTabTemplate();
+    tab.webPeek = true;
+    webPeek.ids.clear();
+    webPeek.restorePane = pane;
+    wsAddTab(pane, tab); // activates the tab, which closes the overlay
+    webPeek.tab = tab;
+    webPeek.pane = pane;
+  }
+  webPeek.ids.add(String(ev.id));
+  wsBrowserGo(webPeek.tab, ev.url);
+  webPeek.tab.title = webPeekTitle(ev);
+  wsRenderPaneTabs(webPeek.tab.pane || webPeek.pane);
+}
+function webPeekEnd(ev) {
+  if (!ev || !webPeek.tab) return;
+  webPeek.ids.delete(String(ev.id));
+  if (webPeek.ids.size > 0) return; // another web tool is still running
+  const tab = webPeek.tab;
+  const restore = webPeek.restorePane;
+  webPeekReset();
+  if (wsState.tabs.has(tab.id)) wsRemoveTab(tab); // brings the previous tab back
+  if (restore && wsState.panes.includes(restore) && !(restore.quickEl && !restore.quickEl.hidden)) {
+    wsToggleQuickActions(restore); // re-open the overlay that was open
+  }
 }
 function openPanePlusMenu(pane, anchor) {
   const pop = $("menupop");

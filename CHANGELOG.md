@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.13
+
+**Web activity peek: the workspace browser tab shows the page an agent's web tool is reading.**
+
+- **Web activity peek:** while an agent runs a web tool — DonSeTch `web_search`, `web_fetch`, `web_crawl` or `web_screenshot`, or the keyless fallbacks `web_search_bing` and `web_fetch_research` — and the Quick actions overlay is open, the harness opens one auto browser tab in that workspace pane and points it at the page the tool is reading. Searches open the DuckDuckGo results URL (`https://html.duckduckgo.com/html/?q=` + the encoded query); fetches, crawls and screenshots open the fetched URL. When the tool ends the tab closes and the Quick actions overlay that was open comes back. If Quick actions is not open, nothing happens.
+- **One shared tab:** concurrent web tools reuse the same auto tab instead of stacking tabs, and it only closes once the last of them ends.
+- **No external browser:** the peek renders in the existing workspace browser pane — the WebView2 pane in the desktop app, the `/web` proxy iframe in a browser client — so nothing new is installed and no external Chrome is launched.
+- **Direct chats and pi-crew subagents:** the bridge broadcasts the activity for direct chat tool calls, and pi-crew subagents (which have no bridge of their own) POST theirs to the parent bridge's token-protected `POST /web_activity` route, so worker web tools get the same tab.
+- **Fix:** `tool_execution_end` carries no `args`, so `webActivityFor()` returned null on the end phase and the peek tab never closed. The start-phase activity is now cached per `toolCallId` in `WEB_PEEK_ACTIVE` and replayed when the end phase arrives; a known web tool name alone still emits an end so the tab closes even if its start was never observed.
+
 ## 1.9.12
 
 **DonSeTch takes over web research; pi-web-search is retired.**

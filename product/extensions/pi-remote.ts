@@ -507,6 +507,40 @@ const FORWARDED = [
   "extension_ui_request",
 ] as const;
 
+// ---------- web activity peek ----------
+// While an agent reads a page, the web UI opens an in-app browser tab on it.
+// Only URL-carrying tools can be previewed directly; a query-driven search
+// tool has no URL argument, so point the peek at a DuckDuckGo results page.
+const WEB_PEEK_SEARCH_URL = "https://html.duckduckgo.com/html/?q=";
+const WEB_PEEK_URL_TOOLS = new Set(["web_fetch", "web_fetch_research", "web_screenshot", "web_crawl"]);
+const WEB_PEEK_QUERY_TOOLS = new Set(["web_search", "web_search_bing"]);
+function webActivityFor(toolName: string, args: any): { url: string; query?: string; label: string } | null {
+  const name = String(toolName || "");
+  const a = args && typeof args === "object" ? args : {};
+  if (WEB_PEEK_URL_TOOLS.has(name)) {
+    const url = typeof a.url === "string" ? a.url.trim() : "";
+    if (!url) return null;
+    return { url, label: url };
+  }
+  if (WEB_PEEK_QUERY_TOOLS.has(name)) {
+    const query = typeof a.query === "string" ? a.query.trim() : "";
+    if (!query) return null;
+    return { url: WEB_PEEK_SEARCH_URL + encodeURIComponent(query), query, label: query };
+  }
+  return null;
+}
+
+// `tool_execution_end` carries no `args` field (only type, toolCallId, toolName,
+// result, isError, durationMs), so the end phase cannot recompute the peek URL
+// from the event: remember each start's activity by toolCallId and replay it.
+const WEB_PEEK_ACTIVE = new Map<string, { url: string; query?: string; label: string }>();
+// True for any tool the peek feature knows, args or not — lets an end event
+// still close the UI tab when its start was never seen (e.g. after a reload).
+function isWebPeekTool(toolName: string): boolean {
+  const name = String(toolName || "");
+  return WEB_PEEK_URL_TOOLS.has(name) || WEB_PEEK_QUERY_TOOLS.has(name);
+}
+
 /**
  * When an automation child finishes, an already-open chat worker for the same
  * session still has its own in-memory transcript. The worker never sees the
@@ -722,6 +756,44 @@ function installAutomationHeadlessGuards(pi: ExtensionAPI, announce: boolean): v
 
 export default function piRemote(pi: ExtensionAPI) {
   const crewDepth = Number(process.env.PI_CREW_DEPTH ?? process.env.PI_TEAMS_DEPTH ?? "0") || 0;
+  // ---------- web activity peek (subagent side) ----------
+  // pi-crew worker / automation child processes never start a bridge, so a page
+  // they read would be invisible to the UI. Report it to the parent worker's
+  // HTTP bridge instead (children inherit PI_REMOTE_PORT and the same token).
+  try {
+    if (crewDepth > 0 || process.env.APPELLO_AUTOMATION_CHILD === "1") {
+      const parentPort = Number(process.env.PI_REMOTE_PORT || 0) || 0;
+      if (parentPort > 0) {
+        // Same per-toolCallId cache as the chat path, scoped to this child.
+        const active = new Map<string, { url: string; query?: string; label: string }>();
+        const report = (phase: "start" | "end", event: any) => {
+          const toolName = String(event?.toolName || "");
+          const id = String(event?.toolCallId ?? "");
+          let a: { url: string; query?: string; label: string } | null;
+          if (phase === "start") {
+            // Only the start event carries `args`.
+            a = webActivityFor(toolName, event?.args);
+            if (!a) return;
+            active.set(id, a);
+          } else {
+            // End has no `args`: replay the cached start; fall back to the tool
+            // name alone (empty url/label) so an unseen start still ends.
+            a = active.get(id) ?? null;
+            active.delete(id);
+            if (!a) {
+              if (!isWebPeekTool(toolName)) return;
+              a = { url: "", label: "" };
+            }
+          }
+          const body = JSON.stringify({ type: "web_activity", phase, id: String(event?.toolCallId ?? ""), tool: String(event?.toolName ?? ""), url: a.url, ...(a.query ? { query: a.query } : {}), label: a.label, ...(phase === "end" ? { ok: !event?.isError } : {}), source: "subagent" });
+          // Fire-and-forget with a short timeout; never block the tool call.
+          fetch(`http://127.0.0.1:${parentPort}/web_activity?token=${encodeURIComponent(TOKEN)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(2000) }).catch(() => {});
+        };
+        pi.on?.("tool_execution_start", (event: any) => { try { report("start", event); } catch { /* ignore */ } });
+        pi.on?.("tool_execution_end", (event: any) => { try { report("end", event); } catch { /* ignore */ } });
+      }
+    }
+  } catch { /* ignore */ }
   // Headless pi processes spawned by the automation scheduler must not start
   // a second bridge/server; the interactive instance owns the web UI.
   // They also get the headless-mode tool guards above.
@@ -1771,6 +1843,45 @@ export default function piRemote(pi: ExtensionAPI) {
         respond("get_messages", { messages: messagesOf(ctx) });
       }
       broadcast(event);
+      if (ev === "tool_execution_start" || ev === "tool_execution_end") {
+        const toolName = String(event?.toolName || "");
+        const id = String(event?.toolCallId ?? "");
+        if (ev === "tool_execution_start") {
+          const a = webActivityFor(toolName, event?.args);
+          if (a) {
+            WEB_PEEK_ACTIVE.set(id, a);
+            broadcast({
+              type: "web_activity",
+              phase: "start",
+              id,
+              tool: toolName,
+              url: a.url,
+              ...(a.query ? { query: a.query } : {}),
+              label: a.label,
+              source: "chat",
+            });
+          }
+        } else {
+          // `tool_execution_end` has no `args`: the cached start supplies the
+          // url/query. A known web tool name alone still emits the end so the
+          // UI's peek tab closes even if its start was never observed.
+          const cached = WEB_PEEK_ACTIVE.get(id);
+          WEB_PEEK_ACTIVE.delete(id);
+          if (cached || isWebPeekTool(toolName)) {
+            broadcast({
+              type: "web_activity",
+              phase: "end",
+              id,
+              tool: toolName,
+              url: cached?.url ?? "",
+              ...(cached?.query ? { query: cached.query } : {}),
+              label: cached?.label ?? "",
+              ok: !event?.isError,
+              source: "chat",
+            });
+          }
+        }
+      }
     });
   }
   pi.on("session_start", (_event, ctx) => {
@@ -6377,6 +6488,28 @@ export default function piRemote(pi: ExtensionAPI) {
       handleCmd({ type: "prompt_image", message: req.headers["x-message"] ? decodeURIComponent(req.headers["x-message"] as string) : "", data, mimeType: mime.split(";")[0] });
       res.writeHead(204);
       res.end();
+      return;
+    }
+
+    if (url.pathname === "/web_activity" && req.method === "POST") {
+      // Loopback report from a pi-crew subagent (or automation child) that has
+      // no bridge of its own; re-broadcast so the UI sees its web tools too.
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      try {
+        const p = JSON.parse(body);
+        if (p && p.type === "web_activity" && (p.phase === "start" || p.phase === "end")) {
+          broadcast(p);
+          res.writeHead(204);
+          res.end();
+        } else {
+          res.writeHead(400, { "Content-Type": "text/plain" });
+          res.end("bad web_activity payload");
+        }
+      } catch (err) {
+        res.writeHead(400, { "Content-Type": "text/plain" });
+        res.end(String(err));
+      }
       return;
     }
 
