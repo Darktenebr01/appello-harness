@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.18
+
+**Fix: the thinking bubble disappeared the moment the answer started streaming.**
+
+- **Bug:** during a turn that thinks first and then answers, the live `text_delta` handler rebuilt the assistant element from the answer text alone, dropping the thinking block that `thinking_delta` had just rendered. The bubble flashed and vanished as soon as the first answer token arrived.
+- **Fix:** `text_delta` now keeps the thinking block in front of the answer text, exactly like the `thinking_delta` branch, so a thinking-then-answer turn shows both live.
+- **Verified:** a new regression test (`tools/test_thinking.mjs`, wired into CI) covers the thinking-level API, history rendering, click-to-expand, syntax-colored code inside thinking, live streaming of thinking and text, and survival across a page reload. The DOM-level checks run when puppeteer-core and Chrome are present and skip cleanly otherwise. All existing suites still pass.
+
 ## 1.9.17
 
 **Thinking blocks now read like the pi console: markdown with syntax-colored code.**

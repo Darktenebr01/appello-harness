@@ -2851,7 +2851,7 @@ function handleEvent(ev) {
       const e = ev.assistantMessageEvent || {};
       if (e.type === "text_delta" && currentAssistantEl) {
         currentText += e.delta || "";
-        currentAssistantEl.innerHTML = md(currentText) + cursor();
+        currentAssistantEl.innerHTML = thinkingHtml(currentThinking, true) + md(currentText) + cursor();
         scrollBottom();
       } else if (e.type === "thinking_delta" && currentAssistantEl) {
         currentThinking += e.delta || "";

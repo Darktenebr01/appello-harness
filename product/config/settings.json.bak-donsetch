@@ -1,0 +1,11 @@
+{
+  "theme": "dark",
+  "packages": [
+    "npm:pi-ultra-compact@1.3.0",
+    "npm:@monotykamary/pi-vcc@0.8.17",
+    "npm:pi-auto-compact@1.4.0",
+    "npm:pi-web-search@1.7.0",
+    "npm:pi-crew@0.11.59",
+    "npm:pi-dev-team@0.6.0"
+  ]
+}

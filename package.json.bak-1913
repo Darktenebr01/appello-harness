@@ -1,0 +1,71 @@
+{
+  "name": "appello-harness",
+  "version": "1.9.12",
+  "description": "Windows distribution and Pi package for the pi coding agent with a self-hosted web and phone bridge, scheduled Automation tasks, multiple live chats with an on-demand pi TUI console, per-chat session memory isolation, context safety, live browser demo, dynamic Ollama discovery, named workspaces and strict Workspace Write approvals, clickable paths, background jobs and an Agent teamwork switch.",
+  "license": "MIT",
+  "author": "Darktenebr01",
+  "homepage": "https://darktenebr01.github.io/appello-harness/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Darktenebr01/appello-harness.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Darktenebr01/appello-harness/issues"
+  },
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-coding-agent",
+    "coding-agent",
+    "web-ui",
+    "remote",
+    "ollama",
+    "automation-tasks",
+    "scheduled-tasks",
+    "scheduler",
+    "multiple-live-chats",
+    "multi-session",
+    "on-demand-pi-console",
+    "session-memory",
+    "token-trimming",
+    "background-jobs",
+    "agent-teamwork"
+  ],
+  "files": [
+    "product/extensions",
+    "product/agents",
+    "product/skills/appello-harness",
+    "product/terminal",
+    "web/index.html",
+    "web/vendor",
+    "docs/*.png",
+    "README.md",
+    "CHANGELOG.md",
+    "VERSIONING.md",
+    "LICENSE",
+    "VERSION",
+    "tools/test_local_models.mjs",
+    "examples/qwen4-local",
+    ".github/workflows/release.yml"
+  ],
+  "pi": {
+    "image": "docs/automation-create.png",
+    "extensions": [
+      "./product/extensions/pi-remote.ts",
+      "./product/extensions/local-models.ts",
+      "./product/extensions/auto-continue.ts",
+      "./product/extensions/context-guard.ts",
+      "./product/extensions/session-memory.ts",
+      "./product/extensions/web-tools.ts"
+    ],
+    "skills": [
+      "./product/skills/appello-harness"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "engines": {
+    "node": ">=22.19"
+  }
+}
