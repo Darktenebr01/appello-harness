@@ -54,6 +54,12 @@ internal sealed class BridgeConfig
         }
     }
 
+    /// <summary>Loopback base URL of the bridge, without the token query.</summary>
+    public string BridgeBaseUrl => $"http://127.0.0.1:{Port}/";
+
+    /// <summary>The bridge token, for callers outside this class (remote control).</summary>
+    public string? TokenValue => Token;
+
     public string BridgeUrl
     {
         get

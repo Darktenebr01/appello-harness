@@ -8,6 +8,10 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Per-monitor-v2 awareness before any window exists, so remote-control
+        // captures and SendInput coordinates are native physical pixels. Needs
+        // Windows 10 1703+; the WinForms call below stays as the fallback.
+        try { RcWin32.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { /* older Windows */ }
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);

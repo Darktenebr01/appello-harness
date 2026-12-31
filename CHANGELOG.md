@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.15
+
+**Remote control: a monitor button in the chat bar lets an agent see your screen and drive mouse and keyboard.**
+
+- **Monitor button:** next to "New chats inherit memory" in the composer bar. Enabled only in the desktop app; arms remote control for the current chat. While armed the pill turns into a red "AI can control your PC" bar with a STOP button.
+- **Kill switch:** STOP, Esc twice within one second, or the global Ctrl+Alt+Q disarm instantly. The arm also ends on agent turn end, abort, 5 minutes idle, Windows lock, page reload and app exit. It is kept in memory only and is never saved.
+- **Tools:** `rc_screen_capture`, `rc_mouse_move`, `rc_mouse_click`, `rc_mouse_drag`, `rc_mouse_scroll`, `rc_keyboard_type`, `rc_keyboard_key`, `rc_clipboard_get`, `rc_clipboard_set`. Coordinates are the captured monitor's physical pixels; the primary monitor is the default.
+- **Safety:** the arm gate is unconditional (independent of the permission mode); pressing Enter, Alt+F4, Ctrl+W, Win+R or reading the clipboard asks on an approval card; a foreground-window denylist (password managers, UAC, regedit, Task Manager) and an elevated-window guard refuse instead of acting; 60 actions per arm; audit log in `~/.pi/agent/remote-control-<date>.jsonl`.
+- **Bridge hardening:** binds 127.0.0.1 by default, `/cmd` rejects cross-origin and opaque-origin requests, and the in-app browser iframe no longer shares the bridge origin.
+- **Shell:** `desktop/RemoteControl.cs`, `RcInput.cs`, `RcCapture.cs`, `RcWin32.cs` (Win32 SendInput/capture via P/Invoke, no new packages).
+- **Smoke test:** `node --experimental-strip-types tools/rc-smoke.mjs`; docs in `docs/remote-control.md`.
+
 ## 1.9.14
 
 **Web activity peek now also works from the tools panel's Quick actions home.**
@@ -8,7 +20,7 @@
 - **Replayed events no longer open stale tabs:** the UI ignores `web_activity` events replayed by the SSE connection on page load or reconnect; it arms only after the `get_state` response.
 - **Gates:** nothing happens when the tools panel is hidden (`right-hidden`) or when the narrow layout hides it (`display:none`).
 
-## 1.9.14
+## 1.9.13
 
 **Web activity peek: the workspace browser tab shows the page an agent's web tool is reading.**
 

@@ -27,7 +27,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { getShellConfig, SHELL_COMMAND_ENV_VAR } from "@earendil-works/pi-coding-agent";
 
 const PORT = Number(process.env.PI_REMOTE_PORT || 8420);
-const HOST = process.env.PI_REMOTE_HOST || "0.0.0.0";
+const HOST = process.env.PI_REMOTE_HOST || "127.0.0.1";
 const HOST_TERMINAL_PORT = Number(process.env.APPELLO_HOST_TERMINAL_PORT || 0);
 // install-time placeholder: restore/install rewrites the pi-remote folder paths
 // to the folder the pi-remote project was unpacked into.
@@ -858,6 +858,7 @@ export default function piRemote(pi: ExtensionAPI) {
     hostTerminalStreams?: Set<any>;
     hostTerminalSize?: { cols: number; rows: number };
     workerJobCache?: Map<number, any[]>;
+    rc?: any;
   } =
     ((globalThis as any).__piRemoteShared ??= { replay: [], clients: new Set(), jobs: new Map() });
   SHARED.activeSessionFile ??= null;
@@ -871,6 +872,17 @@ export default function piRemote(pi: ExtensionAPI) {
   SHARED.hostTerminalStreams ??= new Set();
   SHARED.hostTerminalSize ??= { cols: 100, rows: 30 };
   SHARED.workerJobCache ??= new Map();
+  // Remote control state: one armed session at a time, the queue of commands
+  // the agent asked for, which bridge port owns each in-flight command, and the
+  // agent side waiters/approvals. Memory only - nothing is ever persisted, so a
+  // restart always comes back disarmed.
+  SHARED.rc ??= {
+    arm: null,
+    queue: [],
+    inflight: new Map(),
+    waiters: new Map(),
+    approvals: new Map(),
+  };
   const WORKER_JOB_CACHE = SHARED.workerJobCache;
   const replay: string[] = SHARED.replay;
   const clients = SHARED.clients;
@@ -1593,6 +1605,24 @@ export default function piRemote(pi: ExtensionAPI) {
   pi.on("tool_call", async (event: any, ctx: any) => {
     if (!event) return;
     if (ctx) syncPermissionFromSession(ctx);
+    // Remote-control tools are gated on the armed state, never on the
+    // permission mode: the user arms them from the chat bar, and the arm dies
+    // with the turn, the session, or after five minutes of silence.
+    const rcToolName = String(event.toolName || "");
+    if (rcToolName.startsWith("rc_")) {
+      const rcArm = rcActiveArm();
+      if (!rcArm) {
+        return { block: true, reason: "Remote control is OFF. The user must click the monitor button in the chat bar to arm it." };
+      }
+      const rcCur = ctxRef?.sessionManager?.getSessionFile?.() ?? null;
+      if (rcArm.sessionFile && rcCur && !samePath(rcArm.sessionFile, rcCur)) {
+        return { block: true, reason: "Remote control was armed for a different chat. Ask the user to turn it on again." };
+      }
+      if (permissionMode === "read-only") {
+        return { block: true, reason: "Read Only mode blocks remote-control tools. Switch to Full access to use them." };
+      }
+      return;
+    }
     if (permissionMode === "full") return;
     const toolName = String(event.toolName || "");
     const cwd = String(ctx?.cwd || ctxRef?.cwd || process.cwd());
@@ -1899,6 +1929,8 @@ export default function piRemote(pi: ExtensionAPI) {
     // Embedded terminals are tied to this bridge instance; always release their
     // pseudo-console processes, including across an extension reload.
     killAllTerminals();
+    // A remote-control arm never outlives the session that armed it.
+    try { if (SHARED.rc?.arm) rcClear("session_shutdown"); } catch { /* ignore */ }
     // A reload swaps this extension instance in place: the background jobs
     // keep running and the next instance finds them in the shared registry.
     if (event && event.reason === "reload") return;
@@ -2433,6 +2465,173 @@ export default function piRemote(pi: ExtensionAPI) {
     }
   } catch { /* host without registerTool */ }
 
+  // ---------- remote-control tools ----------
+  // Every rc_* tool is one round trip to the desktop app: rcCallTool checks the
+  // arm, asks the user first for risky actions, queues the command through the
+  // bridge and waits for the shell to report the result.
+  try {
+    const rcPi = pi as any;
+    if (typeof rcPi.registerTool === "function") {
+      const RC_COORD_GUIDES = [
+        "rc_* tools drive the user's mouse, keyboard and clipboard. They only run while the user has armed remote control from the monitor button in the chat bar; when a tool reports remote control is OFF, stop and ask the user to arm it.",
+        "Coordinates are native physical pixels of the captured monitor exactly as returned by rc_screen_capture. Call rc_screen_capture first and act on what you see.",
+      ];
+      const rcTool = (name: string, label: string, description: string, parameters: any, snippet: string) => {
+        rcPi.registerTool({
+          name,
+          label,
+          description,
+          promptSnippet: snippet,
+          promptGuidelines: RC_COORD_GUIDES,
+          parameters,
+          async execute(_toolCallId: string, params: any) {
+            return rcCallTool(name, params);
+          },
+        });
+      };
+      rcTool(
+        "rc_screen_capture",
+        "Remote screen capture",
+        "Capture a screenshot of a monitor on the user's desktop (primary monitor by default). Returns the image, its native pixel size, monitor list and cursor position; coordinates for the mouse tools are native physical pixels of the captured monitor as returned here, so capture first and act second.",
+        {
+          type: "object",
+          properties: {
+            monitor: { type: "number", description: "Monitor index (0 = primary). Defaults to the primary monitor." },
+            format: { type: "string", enum: ["jpeg", "png"], description: "Image format, jpeg by default." },
+            quality: { type: "number", description: "JPEG quality 1-100 (default 85)." },
+            downscale: { type: "number", description: "2 returns a half-size image; reported sizes stay in physical pixels." },
+          },
+          additionalProperties: false,
+        },
+        "Screenshot the user's desktop monitor (remote control must be armed)",
+      );
+      rcTool(
+        "rc_mouse_move",
+        "Remote mouse move",
+        "Move the mouse cursor to native physical pixel coordinates (x, y) of the captured monitor, optionally gliding there over duration_ms. Call rc_screen_capture first to learn the coordinates.",
+        {
+          type: "object",
+          properties: {
+            x: { type: "number", description: "Target x in native physical pixels of the captured monitor." },
+            y: { type: "number", description: "Target y in native physical pixels of the captured monitor." },
+            duration_ms: { type: "number", description: "Glide duration in milliseconds (0 = jump)." },
+          },
+          required: ["x", "y"],
+          additionalProperties: false,
+        },
+        "Move the user's mouse cursor to x,y (remote control must be armed)",
+      );
+      rcTool(
+        "rc_mouse_click",
+        "Remote mouse click",
+        "Click a mouse button, optionally first moving to native physical pixel coordinates (x, y). Without x/y the click lands wherever the cursor is now.",
+        {
+          type: "object",
+          properties: {
+            x: { type: "number", description: "Optional x in native physical pixels; omit to click in place." },
+            y: { type: "number", description: "Optional y in native physical pixels; omit to click in place." },
+            button: { type: "string", enum: ["left", "right", "middle"], description: "Mouse button, left by default." },
+            count: { type: "number", description: "Number of clicks (1 = single, 2 = double click)." },
+          },
+          additionalProperties: false,
+        },
+        "Click the mouse at x,y on the user's desktop (remote control must be armed)",
+      );
+      rcTool(
+        "rc_mouse_drag",
+        "Remote mouse drag",
+        "Press a mouse button at from {x, y}, drag to to {x, y} and release. Coordinates are native physical pixels of the captured monitor. Use for selecting text, moving windows and sliders.",
+        {
+          type: "object",
+          properties: {
+            from: {
+              type: "object",
+              properties: { x: { type: "number", description: "Start x in native physical pixels." }, y: { type: "number", description: "Start y in native physical pixels." } },
+              required: ["x", "y"],
+              additionalProperties: false,
+            },
+            to: {
+              type: "object",
+              properties: { x: { type: "number", description: "End x in native physical pixels." }, y: { type: "number", description: "End y in native physical pixels." } },
+              required: ["x", "y"],
+              additionalProperties: false,
+            },
+            button: { type: "string", enum: ["left", "right", "middle"], description: "Mouse button, left by default." },
+            steps: { type: "number", description: "Interpolation steps for the drag path." },
+          },
+          required: ["from", "to"],
+          additionalProperties: false,
+        },
+        "Drag the mouse from one point to another on the user's desktop (remote control must be armed)",
+      );
+      rcTool(
+        "rc_mouse_scroll",
+        "Remote mouse scroll",
+        "Scroll the mouse wheel by delta_lines at the cursor, or at native physical pixel coordinates (x, y) when given. Positive scrolls up/right, negative scrolls down/left.",
+        {
+          type: "object",
+          properties: {
+            x: { type: "number", description: "Optional x in native physical pixels to move to before scrolling." },
+            y: { type: "number", description: "Optional y in native physical pixels to move to before scrolling." },
+            delta_lines: { type: "number", description: "Wheel notches: positive scrolls up, negative scrolls down." },
+            horizontal: { type: "boolean", description: "Scroll sideways instead of vertically." },
+          },
+          required: ["delta_lines"],
+          additionalProperties: false,
+        },
+        "Scroll the mouse wheel on the user's desktop (remote control must be armed)",
+      );
+      rcTool(
+        "rc_keyboard_type",
+        "Remote keyboard type",
+        "Type text into whatever currently has keyboard focus on the user's desktop, one character at a time (unicode aware). Click the target field first with rc_mouse_click.",
+        {
+          type: "object",
+          properties: {
+            text: { type: "string", description: "Text to type." },
+            interval_ms: { type: "number", description: "Delay between characters in milliseconds." },
+          },
+          required: ["text"],
+          additionalProperties: false,
+        },
+        "Type text on the user's desktop (remote control must be armed)",
+      );
+      rcTool(
+        "rc_keyboard_key",
+        "Remote keyboard key",
+        "Press a key or key combination in combo form, for example ctrl+shift+s, enter, alt+tab or f5. Modifiers: ctrl, alt, shift, win.",
+        {
+          type: "object",
+          properties: {
+            combo: { type: "string", description: "Key combo such as ctrl+c, enter, alt+f4, ctrl+shift+s." },
+          },
+          required: ["combo"],
+          additionalProperties: false,
+        },
+        "Press a key or key combo on the user's desktop (remote control must be armed)",
+      );
+      rcTool(
+        "rc_clipboard_get",
+        "Remote clipboard read",
+        "Read the text currently on the user's clipboard. The user is asked to confirm before the clipboard is read.",
+        { type: "object", properties: {}, additionalProperties: false },
+        "Read the text on the user's clipboard (remote control must be armed)",
+      );
+      rcTool(
+        "rc_clipboard_set",
+        "Remote clipboard write",
+        "Replace the user's clipboard text, for example before asking them to paste it somewhere.",
+        {
+          type: "object",
+          properties: { text: { type: "string", description: "Text to put on the clipboard." } },
+          required: ["text"],
+          additionalProperties: false,
+        },
+        "Put text on the user's clipboard (remote control must be armed)",
+      );
+    }
+  } catch { /* host without registerTool */ }
+
   function goalContinuationPrompt(): string {
     return (
       "Ongoing goal: " + goal.text + "\n\n" +
@@ -2441,6 +2640,12 @@ export default function piRemote(pi: ExtensionAPI) {
       "If you cannot continue without a decision or information from the user, call goal_blocked instead of guessing."
     );
   }
+
+  // Remote control is a per-turn grant: the moment the run settles the arm is
+  // dropped, so a finished agent can never keep driving the user PC.
+  pi.on("agent_settled", () => {
+    try { if (SHARED.rc?.arm) rcClear("agent_end"); } catch { /* ignore */ }
+  });
 
   // reload() refuses to run mid-response, so a teamwork flip that arrives while
   // the agent is busy waits here for the run to settle.
@@ -3279,6 +3484,8 @@ export default function piRemote(pi: ExtensionAPI) {
       PI_REMOTE_TOKEN: TOKEN,
       PI_REMOTE_WEB: WEB_DIR,
       APPELLO_MULTI_SESSION_CHILD: "1",
+      // Where the agent tools find the hub bridge (they POST /rc_request there).
+      APPELLO_PARENT_PORT: String(PORT),
     };
     delete env.APPELLO_AUTOMATION_CHILD;
     let child: any;
@@ -4242,6 +4449,167 @@ export default function piRemote(pi: ExtensionAPI) {
     }
   } catch { /* host without registerTool */ }
 
+  // ---------- remote control: bridge side ----------
+  // The bridge is the rendezvous between the desktop shell (arms a session and
+  // polls for commands) and the rc_* agent tools (queue them and await results).
+  // All state lives in SHARED.rc; nothing is written to disk.
+  const RC_IDLE_MS = 5 * 60 * 1000;
+  const RC_MAX_STEPS = 60;
+  const RC_TIMEOUT_MS = 30000;
+  const RC_APPROVAL_TIMEOUT_MS = 180000;
+
+  /** The current arm, or null. An arm silent for 5 minutes is dropped on sight. */
+  function rcActiveArm(): any {
+    const rc = SHARED.rc;
+    const arm = rc?.arm;
+    if (!arm) return null;
+    const last = Number(arm.last || arm.at || 0);
+    if (!last || Date.now() - last > RC_IDLE_MS) {
+      rcClear("idle");
+      return null;
+    }
+    return arm;
+  }
+
+  /** Drop the arm and everything waiting on it; the UI hears about it over SSE. */
+  function rcClear(reason: string) {
+    const rc = SHARED.rc;
+    if (!rc?.arm) return;
+    rc.arm = null;
+    rc.queue.length = 0;
+    rc.inflight.clear();
+    const waiters = [...rc.waiters.values()];
+    rc.waiters.clear();
+    for (const waiter of waiters) {
+      try { waiter.reject(new Error("Remote control was turned off")); } catch { /* ignore */ }
+    }
+    const approvals = [...rc.approvals.values()];
+    rc.approvals.clear();
+    for (const ack of approvals) {
+      try { ack(false); } catch { /* ignore */ }
+    }
+    broadcast({ type: "rc_state", armed: false, reason });
+  }
+
+  /** Actions risky enough to need an explicit yes from the user before they run. */
+  function rcApprovalReason(tool: string, params: any): string | null {
+    if (tool === "rc_clipboard_get") return "Read the clipboard text";
+    if (tool === "rc_keyboard_key") {
+      const combo = String((params && params.combo) || "").trim().toLowerCase();
+      const keys = combo.split("+").map((k) => k.trim()).filter(Boolean);
+      if (keys.includes("enter") || keys.includes("return")) {
+        return "Press " + combo + " (can submit or confirm)";
+      }
+      if (["alt+f4", "ctrl+w", "ctrl+q", "win+r"].includes(combo)) {
+        return "Press " + combo + " (closes or opens system UI)";
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Run one remote-control action: check the arm, spend a step, ask for approval
+   * when needed, queue the command on the bridge and wait for the shell result.
+   */
+  async function rcCallTool(tool: string, params: any) {
+    const arm = rcActiveArm();
+    if (!arm) {
+      throw new Error("Remote control is OFF. The user must turn on the monitor button in the chat bar first.");
+    }
+    const cur = ctxRef?.sessionManager?.getSessionFile?.() ?? null;
+    if (arm.sessionFile && cur && !samePath(arm.sessionFile, cur)) {
+      throw new Error("Remote control was armed for a different chat. Ask the user to turn it on again.");
+    }
+    if (Number(arm.steps || 0) >= RC_MAX_STEPS) {
+      rcClear("budget");
+      throw new Error("Remote control step limit reached (60 actions per arm). Ask the user to turn the monitor button back on.");
+    }
+    arm.steps = Number(arm.steps || 0) + 1;
+    arm.last = Date.now();
+
+    const reason = rcApprovalReason(tool, params);
+    if (reason) {
+      const approvalId = "apr_" + randomBytes(6).toString("hex");
+      const allow = await new Promise<boolean>((resolveApproval) => {
+        let settled = false;
+        let timer: any = null;
+        const finish = (value: boolean) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          SHARED.rc.approvals.delete(approvalId);
+          resolveApproval(value);
+        };
+        timer = setTimeout(() => finish(false), RC_APPROVAL_TIMEOUT_MS);
+        SHARED.rc.approvals.set(approvalId, (value: boolean) => finish(!!value));
+        try { broadcast({ type: "rc_approval_request", id: approvalId, tool, args: params || {}, reason }); } catch { /* ignore */ }
+      });
+      if (!allow) throw new Error("The user denied this action: " + reason);
+    }
+
+    const id = "rc_" + randomBytes(8).toString("hex");
+    const hubPort = Number(process.env.APPELLO_PARENT_PORT || PORT);
+    const data: any = await new Promise<any>((resolveCmd, rejectCmd) => {
+      let settled = false;
+      let timer: any = null;
+      const finish = (err: any, value?: any) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        SHARED.rc.waiters.delete(id);
+        if (err) rejectCmd(err instanceof Error ? err : new Error(String(err)));
+        else resolveCmd(value);
+      };
+      timer = setTimeout(() => finish(new Error("Remote control command timed out (is the desktop app armed and running?).")), RC_TIMEOUT_MS);
+      SHARED.rc.waiters.set(id, {
+        resolve: (value: any) => finish(null, value),
+        reject: (err: any) => finish(err),
+      });
+      fetch(`http://127.0.0.1:${hubPort}/rc_request?token=${encodeURIComponent(TOKEN)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, tool, args: params || {}, port: PORT }),
+        signal: AbortSignal.timeout(3000),
+      }).then((r) => {
+        if (r.ok) return;
+        finish(new Error("The bridge refused the remote control request (HTTP " + r.status + ")."));
+      }).catch((e: any) => {
+        finish(new Error("Remote control request failed: " + String(e?.message || e)));
+      });
+    });
+
+    if (tool === "rc_screen_capture") {
+      const d: any = data || {};
+      const details: any = { ...d };
+      delete details.image;
+      return {
+        content: [
+          { type: "image", data: d.image, mimeType: d.mimeType || "image/jpeg" },
+          {
+            type: "text",
+            text: "Captured monitor " + d.monitor + " (" + d.width + "x" + d.height +
+              ", screen " + d.screenWidth + "x" + d.screenHeight + "). Cursor at (" +
+              (d.cursor?.x ?? 0) + "," + (d.cursor?.y ?? 0) + ").",
+          },
+        ],
+        details,
+      };
+    }
+    return {
+      content: [{ type: "text", text: JSON.stringify(data ?? { ok: true }) }],
+      details: data ?? {},
+    };
+  }
+
+  // Sweep idle arms even when no tool is called, so an abandoned arm cannot keep
+  // the desktop shell polling.
+  try {
+    const rcSweep = setInterval(() => {
+      try { rcActiveArm(); } catch { /* ignore */ }
+    }, 30000);
+    rcSweep.unref?.();
+  } catch { /* ignore */ }
+
   // ---------- /cmd dispatch ----------
   function handleCmd(rec: any) {
     const ctx = ctxRef;
@@ -5007,6 +5375,41 @@ export default function piRemote(pi: ExtensionAPI) {
         const info = setSessionMemoryAutocarry(ctx, rec.enabled !== false);
         respond(rec.type, info);
         broadcast({ type: "session_memory", ...info });
+        return;
+      }
+      case "rc_arm": {
+        // Worker side of POST /rc_arm: the hub validated the nonce, adopt the arm
+        // so this process does not refuse its own rc_* tools.
+        const now = Date.now();
+        SHARED.rc.arm = {
+          nonce: String(rec.nonce || ""),
+          sessionFile: rec.sessionFile || activeSessionFile(),
+          at: now,
+          last: now,
+          steps: 0,
+        };
+        SHARED.rc.queue.length = 0;
+        SHARED.rc.inflight.clear();
+        return;
+      }
+      case "rc_disarm": {
+        rcClear("user");
+        return;
+      }
+      case "rc_result": {
+        const waiter = SHARED.rc.waiters.get(String(rec.id));
+        SHARED.rc.waiters.delete(String(rec.id));
+        if (!waiter) return;
+        if (rec.ok) waiter.resolve(rec.data);
+        else waiter.reject(new Error(String(rec.error || "remote control command failed")));
+        return;
+      }
+      case "rc_approval": {
+        const ack = SHARED.rc.approvals.get(String(rec.id));
+        if (ack) {
+          SHARED.rc.approvals.delete(String(rec.id));
+          ack(!!rec.allow);
+        }
         return;
       }
       case "get_skills": {
@@ -6247,7 +6650,7 @@ export default function piRemote(pi: ExtensionAPI) {
       let v = String(startedAt);
       try { v += "-" + statSync(join(WEB_DIR, "index.html")).mtimeMs; } catch { /* ignore */ }
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      res.end(JSON.stringify({ version: v, features: ["terminal", "host-terminal", "native-browser", "crew-live"] }));
+      res.end(JSON.stringify({ version: v, features: ["terminal", "host-terminal", "native-browser", "crew-live", "remote-control"] }));
       return;
     }
 
@@ -6513,7 +6916,148 @@ export default function piRemote(pi: ExtensionAPI) {
       return;
     }
 
+    // ---------- remote control ----------
+    // The desktop shell arms a session, polls for commands the agent queued and
+    // posts their results back. The global token check above covers every one of
+    // these; /rc_poll additionally demands the arm nonce.
+    if (url.pathname === "/rc_arm" && req.method === "POST") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      let p: any = {};
+      try { p = JSON.parse(body || "{}"); } catch { p = {}; }
+      const nonce = typeof p.nonce === "string" ? p.nonce.trim() : "";
+      if (!nonce || nonce.length > 128) {
+        res.writeHead(400, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ ok: false, error: "nonce required" }));
+        return;
+      }
+      const at = Date.now();
+      const sessionFile = (typeof p.sessionFile === "string" && p.sessionFile) || activeSessionFile();
+      SHARED.rc.arm = { nonce, sessionFile, at, last: at, steps: 0 };
+      SHARED.rc.queue.length = 0;
+      SHARED.rc.inflight.clear();
+      // A background chat runs in its own pi process: hand it the arm as well,
+      // otherwise its rc_* tools would refuse to run.
+      if (!MULTI_SESSION_CHILD) {
+        const w = sessionWorkerForFile(sessionFile);
+        if (w?.ready) postWorkerCmd(w, { type: "rc_arm", nonce, sessionFile });
+      }
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    if (url.pathname === "/rc_disarm" && req.method === "POST") {
+      const file = SHARED.rc.arm?.sessionFile || null;
+      if (SHARED.rc.arm) rcClear("user");
+      if (!MULTI_SESSION_CHILD && file) {
+        const w = sessionWorkerForFile(file);
+        if (w?.ready) postWorkerCmd(w, { type: "rc_disarm" });
+      }
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    if (url.pathname === "/rc_request" && req.method === "POST") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      let p: any = {};
+      try { p = JSON.parse(body || "{}"); } catch { p = {}; }
+      if (!rcActiveArm()) {
+        res.writeHead(409, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ ok: false, error: "remote control is not armed" }));
+        return;
+      }
+      const id = String(p.id || "");
+      if (!id) {
+        res.writeHead(400, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ ok: false, error: "id required" }));
+        return;
+      }
+      const port = Number(p.port) || PORT;
+      SHARED.rc.queue.push({
+        id,
+        tool: String(p.tool || ""),
+        args: p.args && typeof p.args === "object" ? p.args : {},
+        port,
+        at: Date.now(),
+      });
+      if (SHARED.rc.queue.length > 50) SHARED.rc.queue.splice(0, SHARED.rc.queue.length - 50);
+      SHARED.rc.inflight.set(id, port);
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    if (url.pathname === "/rc_poll" && req.method === "GET") {
+      const arm = rcActiveArm();
+      const nonce = String(req.headers["x-rc-nonce"] || "");
+      if (!arm || nonce !== arm.nonce) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ ok: false, error: "not_armed" }));
+        return;
+      }
+      const next = SHARED.rc.queue.shift();
+      if (!next) {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+      arm.last = Date.now();
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ ok: true, id: next.id, tool: next.tool, args: next.args }));
+      return;
+    }
+
+    if (url.pathname === "/rc_result" && req.method === "POST") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      let p: any = {};
+      try { p = JSON.parse(body || "{}"); } catch { p = {}; }
+      const id = String(p.id || "");
+      const port = SHARED.rc.inflight.get(id);
+      SHARED.rc.inflight.delete(id);
+      if (id && port !== undefined) {
+        const rec = { type: "rc_result", id, ok: !!p.ok, data: p.data, error: p.error };
+        if (Number(port) === PORT) {
+          handleCmd(rec);
+        } else {
+          // The agent that asked for this command lives in a chat worker process.
+          const owner: any = [...WORKERS.values()].find((w: any) => Number(w?.port) === Number(port));
+          if (owner?.ready) {
+            void workerRequest(owner, "/cmd", "POST", JSON.stringify(rec), 5000).catch((err: any) => {
+              try { console.error("pi-remote: rc_result forward failed: " + String(err?.message || err)); } catch { /* ignore */ }
+            });
+          }
+        }
+      }
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
     if (url.pathname === "/cmd" && req.method === "POST") {
+      // This endpoint drives the agent, so only the page we serve may post to it:
+      // a cross-site request never carries a matching Origin, and a browser always
+      // sends Sec-Fetch-Site. Clients with neither header (curl, the desktop shell,
+      // a chat worker) are allowed.
+      const secFetchSite = String(req.headers["sec-fetch-site"] || "").toLowerCase();
+      const originHeader = req.headers["origin"];
+      let sameOrigin = true;
+      if (originHeader !== undefined) {
+        const origin = String(originHeader).toLowerCase();
+        const hostHeader = String(req.headers["host"] || "").toLowerCase();
+        const loopback = ["http://127.0.0.1:" + PORT, "http://localhost:" + PORT];
+        // Same-origin means the Origin host:port equals the Host this request
+        // was sent to (covers a LAN phone when the bridge binds 0.0.0.0).
+        sameOrigin = origin !== "null" && (hostHeader ? origin === "http://" + hostHeader : loopback.includes(origin));
+      }
+      if ((secFetchSite && secFetchSite !== "same-origin") || !sameOrigin) {
+        res.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ ok: false, error: "forbidden origin" }));
+        return;
+      }
       let body = "";
       for await (const chunk of req) body += chunk;
       try {

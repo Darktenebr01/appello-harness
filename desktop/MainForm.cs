@@ -25,6 +25,7 @@ internal sealed class MainForm : Form
     private object? _updateState;
     private bool _allowExit;
     private bool _trayHintShown;
+    private readonly RcManager _rc;
 
     private sealed class NativeBrowserState
     {
@@ -42,6 +43,11 @@ internal sealed class MainForm : Form
         _settings = DesktopSettings.Load();
         _startingFolder = startingFolder;
         _showExistingEvent = showExistingEvent;
+        _rc = new RcManager(
+            _config,
+            message => PostToWeb(message),
+            this,
+            (title, body) => NotifyUpdate(title, body, ToolTipIcon.Warning));
 
         Text = "Appello Harness";
         try
@@ -96,6 +102,7 @@ internal sealed class MainForm : Form
         };
         FormClosed += (_, _) =>
         {
+            try { _rc?.Dispose(); } catch { /* best-effort */ }
             try { _updateCts?.Cancel(); _updateCts?.Dispose(); } catch { /* best-effort */ }
             try { _trayIcon.Visible = false; _trayIcon.Dispose(); } catch { /* already disposed */ }
             try { _trayMenu.Dispose(); } catch { /* already disposed */ }
@@ -143,6 +150,7 @@ internal sealed class MainForm : Form
     private void QuitFromTray()
     {
         _allowExit = true;
+        try { _rc?.Disarm("quit", notifyPage: false); } catch { /* best-effort */ }
         try { _updateCts?.Cancel(); } catch { /* best-effort */ }
         try { _trayIcon.Visible = false; } catch { /* already disposed */ }
         Close();
@@ -172,6 +180,7 @@ internal sealed class MainForm : Form
             }
             return;
         }
+        try { _rc?.Disarm("exit", notifyPage: false); } catch { /* best-effort */ }
         base.OnFormClosing(e);
     }
 
@@ -179,6 +188,18 @@ internal sealed class MainForm : Form
     {
         base.OnHandleCreated(e);
         ApplyDarkTitleBar();
+        try { _rc?.InstallHotKey(Handle); } catch { /* the kill switch is optional */ }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        // Ctrl+Alt+Q kill switch: RcManager registered the hot key on this window.
+        if (m.Msg == RcWin32.WM_HOTKEY && m.WParam.ToInt64() == RcManager.HotKeyId)
+        {
+            try { _rc?.HandleHotkey(); } catch { /* ignore */ }
+            return;
+        }
+        base.WndProc(ref m);
     }
 
     private void ApplyDarkTitleBar()
@@ -438,6 +459,11 @@ internal sealed class MainForm : Form
     {
         try
         {
+            // Only the bridge page served from our own loopback port may talk to
+            // the shell; anything else (an embedded site, a stray frame) is ignored.
+            var src = e.Source ?? string.Empty;
+            var expected = "http://127.0.0.1:" + _config.Port;
+            if (!src.StartsWith(expected, StringComparison.OrdinalIgnoreCase)) return;
             using var doc = JsonDocument.Parse(e.WebMessageAsJson);
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return;
@@ -449,10 +475,27 @@ internal sealed class MainForm : Form
                     type = "host:capabilities",
                     desktop = true,
                     nativeBrowser = true,
+                    remoteControl = true,
                     version = AppInfo.Version,
                     checkUpdatesOnStartup = _settings.CheckUpdatesOnStartup,
                     update = _updateState,
                 });
+                _rc?.SetArmedFromWatchdog();
+                return;
+            }
+            if (type == "rc:arm")
+            {
+                _rc?.Arm(JsonString(root, "sessionFile"));
+                return;
+            }
+            if (type == "rc:disarm")
+            {
+                _rc?.Disarm("user");
+                return;
+            }
+            if (type == "rc:stop")
+            {
+                _rc?.Stop();
                 return;
             }
             if (type == "update:set-check-on-startup")
@@ -679,7 +722,12 @@ internal sealed class MainForm : Form
             await _web.EnsureCoreWebView2Async(environment);
             _environment = environment;
             _web.CoreWebView2.WebMessageReceived += OnWebMessage;
-            _web.CoreWebView2.NavigationStarting += (_, _) => CloseAllNativeBrowsers();
+            _web.CoreWebView2.NavigationStarting += (_, _) =>
+            {
+                CloseAllNativeBrowsers();
+                // A reload or navigation drops the arm: the page restarts unarmed.
+                _rc?.Disarm("navigate", notifyPage: false);
+            };
 
             _web.CoreWebView2.NewWindowRequested += (_, e) =>
             {
