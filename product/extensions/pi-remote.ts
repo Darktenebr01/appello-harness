@@ -913,8 +913,13 @@ export default function piRemote(pi: ExtensionAPI) {
 
   // ---------- broadcast ----------
   function emitLine(line: string) {
-    replay.push(line);
-    if (replay.length > REPLAY_BUFFER) replay.splice(0, replay.length - REPLAY_BUFFER);
+    // Streaming deltas are huge (each carries the whole partial message) and
+    // would push every other event out of the replay window, so they are never
+    // stored: history comes from /history-style snapshots, not from the buffer.
+    if (!line.startsWith('{"type":"message_update"')) {
+      replay.push(line);
+      if (replay.length > REPLAY_BUFFER) replay.splice(0, replay.length - REPLAY_BUFFER);
+    }
     for (const write of clients) {
       try { write(line); } catch { /* dead client */ }
     }
@@ -3305,7 +3310,7 @@ export default function piRemote(pi: ExtensionAPI) {
     const req = httpRequest({
       hostname: "127.0.0.1",
       port: worker.port,
-      path: "/events?token=" + encodeURIComponent(TOKEN),
+      path: "/events?token=" + encodeURIComponent(TOKEN) + "&replay=0",
       headers: { Accept: "text/event-stream" },
     }, (res) => {
       worker.sseRes = res;
@@ -4880,7 +4885,7 @@ export default function piRemote(pi: ExtensionAPI) {
         );
 
       case "get_messages":
-        return respond(rec.type, { messages: ctx ? messagesOf(ctx) : [] });
+        return respond(rec.type, { messages: ctx ? messagesOf(ctx) : [], rid: rec.rid == null ? null : rec.rid });
 
       case "get_tools": {
         const anyPi = pi as any;
@@ -6868,12 +6873,19 @@ export default function piRemote(pi: ExtensionAPI) {
         Connection: "keep-alive",
       });
       res.write("retry: 2000\n\n");
+      // ?replay=0: the current UI rebuilds the transcript from get_messages and
+      // get_state when it (re)connects, so old events must not be replayed as
+      // live: a truncated replay would paint fragments out of order and its
+      // stale responses would race the fresh ones. Older clients keep the replay.
+      const skipReplay = url.searchParams.get("replay") === "0";
       // Job events are NOT replayed: the UI snapshots job state with job_list
       // right after connecting, and replaying old job_started lines would
       // resurrect jobs the user already cleared.
-      for (const line of replay) {
-        if (line.startsWith('{"type":"job_')) continue;
-        res.write(`data: ${line}\n\n`);
+      if (!skipReplay) {
+        for (const line of replay) {
+          if (line.startsWith('{"type":"job_')) continue;
+          res.write(`data: ${line}\n\n`);
+        }
       }
       const write = (line: string) => { try { res.write(`data: ${line}\n\n`); } catch { /* gone */ } };
       clients.add(write);

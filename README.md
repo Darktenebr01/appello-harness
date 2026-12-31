@@ -1,7 +1,7 @@
 # Appello Harness
 
 [![Release](https://img.shields.io/github/v/release/Darktenebr01/appello-harness?label=download&color=6f8ef7)](https://github.com/Darktenebr01/appello-harness/releases/latest)
-[![Version](https://img.shields.io/badge/version-1.9.15-6f8ef7)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.9.16-6f8ef7)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/Darktenebr01/appello-harness?color=6f8ef7)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-16%20passing-2ea043)](tools/test_local_models.mjs)
 
@@ -15,7 +15,7 @@
 
 Requirements: Windows 10/11; Node.js >= 22.19 (the only external runtime — the installer offers `winget install OpenJS.NodeJS.LTS` when it is missing); the WebView2 runtime that ships with Windows 10/11 (the desktop shell bundles its loader). Python 3 is only needed for the portable-zip restore path.
 
-1. Run `AppelloHarness-Setup-1.9.15.exe` from the [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest). It verifies every payload file against `manifest.json` (SHA-256), copies the pi runtime, settings and extensions into `%USERPROFILE%\.pi\agent`, skills into `%USERPROFILE%\.agents\skills` and the web project into `%USERPROFILE%\pi-remote`. Your `auth.json`, token, sessions and settings are kept.
+1. Run `AppelloHarness-Setup-1.9.16.exe` from the [latest release](https://github.com/Darktenebr01/appello-harness/releases/latest). It verifies every payload file against `manifest.json` (SHA-256), copies the pi runtime, settings and extensions into `%USERPROFILE%\.pi\agent`, skills into `%USERPROFILE%\.agents\skills` and the web project into `%USERPROFILE%\pi-remote`. Your `auth.json`, token, sessions and settings are kept.
 2. It adds `%USERPROFILE%\.pi\agent\bin` to your user PATH, creates Desktop and Start Menu shortcuts and registers the uninstaller.
 3. Launch **Appello Harness**, sign in with `/login` if your provider needs a key, then open the URL the bridge prints in any browser. The bridge creates `%USERPROFILE%\.pi\agent\pi-remote-token` on first run.
 4. Uninstall: run `installer\uninstall.ps1`; your data in `.pi\agent` and your skills stay unless you pass `-Purge`.

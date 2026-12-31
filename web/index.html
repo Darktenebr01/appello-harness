@@ -5408,19 +5408,27 @@ function pickMenu(c) {
 // sub-menu mode: arrows/enter navigate an already-open menu without typing
 let subActive = false;
 
-function resetChat() {
+// Removes the rendered transcript only (tool cards, messages, footers). The
+// in-flight assistant element is dropped too so a late delta or message_end
+// can never write into an element that is no longer in the transcript.
+function clearTranscript() {
   chat.querySelectorAll(".msg, .tool, .userwrap, .turnbar, .afoot, .histmore").forEach((el) => el.remove());
   toolEls.clear();
-  jobEls.clear();
-  for (const j of jobs.values()) if (jobInCurrentSession(j)) renderJobBlock(j); // only this session's jobs
   chatTurns = [];
   hideChatNavPreview();
   buildChatNav();
   renderedIds.clear();
-  historyLimit = HISTORY_INITIAL;
   historyTotal = 0;
+  currentAssistantEl = null; currentText = ""; currentThinking = "";
+}
+function resetChat() {
+  clearTranscript();
+  jobEls.clear();
+  for (const j of jobs.values()) if (jobInCurrentSession(j)) renderJobBlock(j); // only this session's jobs
+  historyLimit = HISTORY_INITIAL;
   historyRefreshPending = false;
   historyLoaded = false; historyRequested = false;
+  historyPendingRid = 0; // a reply to an older request must not paint the old session
   turnRenderedAssistant = false;
   refreshJobs();
   syncSessionActions();
@@ -10167,7 +10175,10 @@ function loadExtensionCommands() {
 }
 
 // ---------- SSE ----------
-const es = new EventSource("/events");
+// replay=0: the transcript is rebuilt from get_messages + get_state on every
+// (re)connect. Replaying old events as live painted truncated fragments out of
+// order and let a stale replay win over the fresh history.
+const es = new EventSource("/events?replay=0");
 es.onmessage = (e) => {
   let ev; try { ev = JSON.parse(e.data); } catch { return; }
   handleEvent(ev);
@@ -10176,7 +10187,16 @@ es.onmessage = (e) => {
   if (ev.type === "response" && ev.command === "get_session_memory") applySessionMemory(ev.data);
   if (ev.type === "response" && ev.command === "set_session_memory") applySessionMemory(ev.data);
   if (ev.type === "response" && ev.command === "set_session_memory_autocarry") applySessionMemory(ev.data);
-  if (ev.type === "response" && ev.command === "get_messages" && ev.success) renderHistory(ev.data.messages || []);
+  if (ev.type === "response" && ev.command === "get_messages" && ev.success) {
+    const d = ev.data || {};
+    // Match the reply to the request we posted: another tab's (or a relayed)
+    // get_messages answer must not replace this chat mid-turn.
+    const rid = d.rid == null ? historyPendingRid : Number(d.rid);
+    if (historyPendingRid && rid === historyPendingRid) {
+      historyPendingRid = 0;
+      renderHistory(d.messages || []);
+    }
+  }
 };
 
 // TUI-style bash execution (! command) results echoed back from the PC.
@@ -10350,7 +10370,10 @@ if (window.ResizeObserver) new ResizeObserver(() => scheduleChatNav(false)).obse
 addEventListener("resize", () => scheduleChatNav(false));
 
 function renderHistory(messages) {
-  if (historyLoaded) return; // ignore replays broadcast to every connected tab
+  // Authoritative rebuild from the session file: clear any transcript already
+  // on screen (live events, an earlier render) so a message that is streaming
+  // right now can never be painted above or below the history out of order.
+  clearTranscript();
   historyLoaded = true;
   following = true;
   const total = messages.length;
@@ -10461,10 +10484,13 @@ setInterval(() => {
 }, 10000);
 
 let historyRequested = false;
+let historySeq = 0;
+let historyPendingRid = 0;
 function requestHistory() {
   if (historyRequested) return;
   historyRequested = true;
-  cmd({ type: "get_messages" }); // replay conversation so the UI isn't blank
+  historyPendingRid = ++historySeq;
+  cmd({ type: "get_messages", rid: historyPendingRid }); // rebuild conversation so the UI isn't blank
 }
 es.onerror = () => { hdr.classList.remove("on"); statusEl.textContent = "reconnecting…"; };
 

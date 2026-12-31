@@ -19,7 +19,7 @@ slim), `--dry-run`. Then add `%USERPROFILE%\.pi\agent\bin` to PATH and run `pi`.
 
 If you use plain pi, the repository root is also a Pi package: `package.json` exposes the
 `pi-remote`, `local-models`, `auto-continue`, `context-guard`, `session-memory` and `web-tools` extensions plus the `appello-harness` skill and the read-only `researcher` pi-crew agent, and
-includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.15 publish is pending):
+includes the web UI. Install it from npm (the npm package is currently 1.8.0; the 1.9.16 publish is pending):
 
 ```powershell
 pi install npm:appello-harness

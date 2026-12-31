@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.16
+
+**Fix: the final answer could vanish from the chat after a page reload landed mid-turn.**
+
+- **No SSE replay for the UI:** the page now opens `/events?replay=0` and rebuilds the transcript from `get_messages` + `get_state`, which it already requests on every connect. The old replay re-sent the last 5000 SSE lines as live events; streaming `message_update` deltas dominated that buffer, so a reload during a turn replayed a truncated fragment of it (including a `message_start` for the message still streaming) and the fresh history got ignored or appended below the fragment. The final `message_end` then wrote the answer into the replayed element above the history block, leaving the visible chat stuck on the previous tool card.
+- **Authoritative history render:** `renderHistory()` clears the rendered transcript before it paints, and `resetChat()` drops the in-flight assistant element, so live events and history can never end up in the wrong order.
+- **History replies match their request:** `get_messages` echoes the caller's `rid` and the page applies only the reply to its own pending request (older bridges without `rid` still work once).
+- **Replay buffer keeps meaningful events:** `message_update` lines are no longer stored in the 5000-line replay buffer (they were 4900+ of the lines and ~60 MB); legacy clients still get the rest.
+- **Worker relay no longer re-broadcasts old events:** the hub attaches to a chat worker with `replay=0`, so a relay reconnect cannot duplicate events in the UI.
+- **Test:** `node --experimental-strip-types tools/test_chat_reload.mjs` (7 checks).
+
 ## 1.9.15
 
 **Remote control: a monitor button in the chat bar lets an agent see your screen and drive mouse and keyboard.**
