@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.12
+
+**DonSeTch takes over web research; pi-web-search is retired.**
+
+- **DonSeTch is the primary web backend:** `product/config/settings.json` now ships `npm:donsetch@5.9.3`. Its pi extension starts `donsetch mcp --supervised` and registers `web_search`, `web_fetch`, `web_crawl` and `web_screenshot`. It is a local Rust binary with no required API keys or accounts; optional search-provider keys, a self-hosted SearXNG endpoint or a proxy pool are configured in `donsetch settings` (BYOK), and the keyless defaults are what ship.
+- **Bot walls and browser-only pages:** `web_fetch` returns pages and PDFs as Markdown and falls back to its bundled browser when a site blocks the plain HTTP reader or serves an empty shell, so pages behind Cloudflare AI-bot checks still return content. Login gates and incomplete sources stay explicit outcomes.
+- **pi-web-search retired:** `npm:pi-web-search@1.7.0` is gone from the shipped `settings.json` packages, and `tools/ci-bootstrap-pi.ps1` pins `npm:donsetch@5.9.3` in the same position instead.
+- **`web_fetch` ownership:** `donsetch` sits before `pi-dev-team` in the packages array so DonSeTch's `web_fetch` is the one that loads (pi keeps the first registration per tool name).
+- **Fallbacks kept:** `product/extensions/web-tools.ts` still registers the keyless `web_search_bing` and `web_fetch_research` tools; its description and prompt guidelines now present them as fallbacks for when a DonSeTch tool is missing, rate-limited or fails, and no longer present provider-native `web_search` as the tool to use.
+- **Researcher and automation guidance:** the automation prompt in `product/extensions/pi-remote.ts` and `product/agents/researcher.md` send web work to DonSeTch first; the researcher whitelist gains `web_fetch`, `web_crawl` and `web_screenshot`, and `SAFE_TOOLS` allows them while dropping the dead `url_context`.
+- **Skill and docs:** the harness skill and website pages describe DonSeTch as the primary web backend; provider-native `web_search` is noted as retired because it still 404s on llama.cpp (`/api/web_search`).
+
 ## 1.9.11
 
 - **Qwen4 regression test fixed for 8.3 short-path TEMP:** GitHub runners expose `$env:TEMP` in 8.3 form (`C:\Users\RUNNER~1\...`); `setup-qwen4.ps1` expands it with `[IO.Path]::GetFullPath` when writing the installed launcher, so the test's raw expectation mismatched on CI. The test now normalizes its expected paths the same way; verified under normal and short TEMP on PS 5.1, pwsh 7.4.6 and 7.5.4.

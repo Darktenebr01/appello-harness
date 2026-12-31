@@ -677,7 +677,7 @@ function installAutomationHeadlessGuards(pi: ExtensionAPI, announce: boolean): v
         "This process receives only one user turn in print mode; there is no later wake-up turn. Finish the whole task in this turn and end with the final report.",
         "Background/async delegation is disabled for this run: crew_agent/Agent run_in_background is forced to false. The team tool, crew_agent_result/get_subagent_result, and steering calls are blocked. Call agents synchronously with crew_agent/Agent and use the result they return inline; never try to resume or wait on old team runs.",
         "Agent IDs or 'Agent started' results from earlier turns/runs belong to previous pi processes and are gone. Do not call crew_agent_result/get_subagent_result for old IDs; start new synchronous agents for this run if needed.",
-        "A custom subagent_type 'researcher' is installed for live web research (it is a valid crew_agent type even though the tool description lists only built-ins). It has web_search_bing and web_fetch_research and is read-only: it returns sourced findings and cannot write files or run shell. For any web, news, market, or stock research, pass subagent_type 'researcher' (exact name), not 'explorer'. Launch researcher agents synchronously via crew_agent (for example one for fundamentals and one for market/technicals), give each a concrete scope, and wait for their findings. Keep each researcher call tightly scoped (about 20 web fetches and a final under ~1,500 words); for a large ticker list, split it into small scopes rather than one giant task. Never ask a researcher to write files: the main session writes the report and continuity log.",
+        "A custom subagent_type 'researcher' is installed for live web research (it is a valid crew_agent type even though the tool description lists only built-ins). It has DonSeTch's web_search, web_fetch, web_crawl and web_screenshot (primary web backend) plus web_search_bing and web_fetch_research (fallbacks), and is read-only: it returns sourced findings and cannot write files or run shell. For any web, news, market, or stock research, pass subagent_type 'researcher' (exact name), not 'explorer'. Launch researcher agents synchronously via crew_agent (for example one for fundamentals and one for market/technicals), give each a concrete scope, and wait for their findings. Keep each researcher call tightly scoped (about 20 web fetches and a final under ~1,500 words); for a large ticker list, split it into small scopes rather than one giant task. Never ask a researcher to write files: the main session writes the report and continuity log.",
         "If a researcher returns a truncated final or a model failure, do not retry the same giant scope. Ask only for the missing sections in a small new call, or synthesize with the verified results already returned and mark the gaps UNVERIFIED.",
         "Never scan the whole filesystem (find /, grep -r /). Use workspace-local paths or explicit team artifact paths; a broad scan can stall the run for many minutes.",
         "Ignore .pi/teams run state and artifacts from earlier processes. Only results returned by crew_agent calls you make in this run are current. Never poll team state files or wait for a team run; the team tool is disabled and stale runs are cancelled.",
@@ -685,7 +685,7 @@ function installAutomationHeadlessGuards(pi: ExtensionAPI, announce: boolean): v
         "If a complete report for today already exists in reports/ and its research files are present, treat it as this run's deliverable: verify it, update the continuity log if needed, and return the final summary. Do not rerun the full team/research for an already-complete same-day report.",
         "Before finishing, write the final report to a workspace file and update a concise continuity log (picks, entry prices, targets, lessons learned) so future runs do not depend on chat history. Report the paths you wrote in your final message.",
         "Built-in explorer/analyst/librarian/reviewer/planner agents are read-only and have no web or write tools; do not use them for web research. They remain useful for local file analysis.",
-        "For search, use web_search_bing (works with local model providers); provider-native web_search can return 404 on llama.cpp. Use web_search_bing for discovery/news and web_fetch_research (or web_fetch) to verify source pages. If a researcher or web tool fails, report the failure and fall back yourself; never invent live data.",
+        "For web search and page fetching, PREFER DonSeTch's web_search and web_fetch first (anti-bot: they defeat Cloudflare AI-bot walls and work with local model providers); use web_crawl for many pages and web_screenshot when a page renders only in a browser. Fall back to web_search_bing (public Bing RSS, no API key) and web_fetch_research (Chrome-UA fetch) only when a DonSeTch tool is missing, rate-limited, or fails; the retired provider-native web_search can 404 on llama.cpp and is no longer installed. If a researcher or web tool fails, report the failure and fall back yourself; never invent live data.",
         "Use only tools present in this run. If a tool is missing or fails, report that plainly and never claim results you did not obtain.",
         activeTools ? `Active tools in this run: ${activeTools}.` : "",
         deadlineLine,
@@ -727,7 +727,8 @@ export default function piRemote(pi: ExtensionAPI) {
   // They also get the headless-mode tool guards above.
   // pi-crew workers default to hermetic --no-extensions, which strips both the
   // ambient web tools (web-tools.ts registers web_search_bing/web_fetch_research;
-  // pi-dev-team contributes web_fetch) and the custom model providers in
+  // DonSeTch (primary) registers web_search/web_fetch/web_crawl/web_screenshot,
+  // shadowing pi-dev-team's web_fetch) and the custom model providers in
   // models.json — a hermetic worker then reports "Model not found" for llama.cpp
   // or ollama pins. Let every session load the normal extension stack; the
   // crew-depth guard below still prevents duplicate bridges.
@@ -949,7 +950,9 @@ export default function piRemote(pi: ExtensionAPI) {
     "goal_blocked",
     "tool_search",
     "web_search",
-    "url_context",
+    "web_fetch",
+    "web_crawl",
+    "web_screenshot",
     "vcc_recall",
   ]);
   const FILE_TOOLS = new Set(["read", "write", "edit", "grep", "find", "ls", "glob"]);

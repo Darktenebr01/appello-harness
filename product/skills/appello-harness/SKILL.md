@@ -23,7 +23,8 @@ machine's checkout, live bridge and publishing notes.
 | Auto-continue extension | `product/extensions/auto-continue.ts` |
 | Context guard extension | `product/extensions/context-guard.ts` |
 | Session memory / token trimming extension | `product/extensions/session-memory.ts` |
-| Web research tools extension | `product/extensions/web-tools.ts` (installed: `~/.pi/agent/extensions/web-tools.ts`) |
+| Web research backend (primary) | `npm:donsetch@5.9.3` package — registers `web_search`, `web_fetch`, `web_crawl`, `web_screenshot` (local Rust binary, no API keys) |
+| Web research fallback tools | `product/extensions/web-tools.ts` (installed: `~/.pi/agent/extensions/web-tools.ts`; keyless `web_search_bing`, `web_fetch_research`) |
 | Researcher agent (pi-crew) | `product/agents/researcher.md` (installed: `~/.pi/agent/agents/researcher.md`) |
 | Web UI (single file) | `web/index.html` (served by the bridge) |
 | Settings dialog | `web/index.html`; commands handled in `pi-remote.ts` (see **Settings** below) |
@@ -246,16 +247,20 @@ The web UI's model menu has Agent teamwork On/Off. State is read from `settings.
   and the detached runner can keep the child alive until the watchdog timeout. The child still loads
   local-models etc. `pi-crew` worker processes (`PI_CREW_DEPTH>0`) also never start a bridge.
 - Automation children set `PI_CREW_HERMETIC_WORKERS=0`, so pi-crew workers load the normal extension
-  stack including `web-tools.ts` (keyless `web_search_bing` + `web_fetch_research`) and pi-dev-team's
-  `web_fetch`. The automation prompt directs web research to `crew_agent` `subagent_type: "researcher"`
+  stack including the DonSeTch package (`web_search`, `web_fetch`, `web_crawl`, `web_screenshot` — local
+  Rust binary, no API keys) plus `web-tools.ts` keyless `web_search_bing` and `web_fetch_research`
+  fallbacks. `npm:donsetch@5.9.3` is listed before `npm:pi-dev-team@0.6.0` in `settings.json`, so
+  DonSeTch owns the shared `web_fetch` name (pi keeps the first registration per tool name). The
+  automation prompt directs web research to `crew_agent` `subagent_type: "researcher"`
   (read-only; returns sourced findings; the main session writes files). An automation run closes any
   open interactive worker for its session and blocks opening that chat until it finishes, avoiding two
   writers and stale pi-crew notification turns competing with the headless run. The Automations card's
   read-only **Watch live** dialog polls `GET /automation/live?id=<task-id>` and shows status, elapsed
   time, manager entries (text/tool calls/results), and team-agent progress/tool counts without creating
   a worker. After the run, **View log** shows the last snapshot and the chat can be opened fresh. The
-  old `agent_end` worker-refresh hook remains for already-idle workers. Provider-native `web_search`
-  still fails on llama.cpp (`/api/web_search` 404); use the keyless research tools.
+  old `agent_end` worker-refresh hook remains for already-idle workers. Provider-native `web_search` is
+  retired: it still fails on llama.cpp (`/api/web_search` 404). Use DonSeTch's `web_search`/`web_fetch`
+  first and the keyless `web_search_bing`/`web_fetch_research` as fallbacks.
   The automation watchdog defaults to 90 minutes and can be overridden with
   `APPELLO_AUTOMATION_TIMEOUT_MINUTES`.
 - Task `lastStatus`/`lastError`/`lastDurationMs`/`runCount` record results. Runs need Appello/pi

@@ -1,15 +1,14 @@
 /**
  * Appello web research tools.
  *
- * The provider-native pi-web-search tool needs a provider that exposes a
- * server-side search endpoint. The default Appello setup runs a local
- * llama.cpp server, which does not implement /api/web_search, and the bundled
- * research roles are read-only. These two tools give the main session and
- * pi-crew researcher workers a working, keyless way to gather current data:
+ * DonSeTch (web_search/web_fetch/web_crawl/web_screenshot) is the primary web
+ * backend. These two tools are lightweight keyless fallbacks for the main
+ * session and pi-crew researcher workers, and they keep working when DonSeTch's
+ * tools are missing, rate-limited, or fail:
  *   - web_search_bing: public Bing RSS results (titles, links, snippets, dates)
  *   - web_fetch_research: fetch a URL and convert HTML to readable text
  *
- * Tool names are deliberately distinct from the provider-native web_search
+ * Tool names are deliberately distinct from DonSeTch's web_search/web_fetch
  * and the dev-team web_fetch so they can be loaded alongside those extensions.
  */
 
@@ -104,10 +103,10 @@ export default function webTools(pi: ExtensionAPI): void {
       label: "Web Search (Bing RSS)",
       description:
         "Search the public web for current information. Uses Bing's public RSS search results (no API key; may be rate-limited). Returns titles, URLs, snippets and dates. Use web_fetch_research to read a result.",
-      promptSnippet: "Search the public web when provider-native web_search is unavailable",
+      promptSnippet: "Search the public web as a lightweight fallback when DonSeTch's web_search is unavailable",
       promptGuidelines: [
-        "Use web_search_bing for current facts, prices, news, or source discovery when web_search does not work on this provider.",
-        "Search results are leads; fetch the exact source page with web_fetch_research before citing numbers.",
+        "DonSeTch (web_search/web_fetch/web_crawl/web_screenshot) is the primary web backend; use web_search_bing as the fallback for current facts, prices, news, or source discovery when DonSeTch's web_search is missing, rate-limited, or fails.",
+        "Search results are leads; fetch the exact source page with DonSeTch's web_fetch (or web_fetch_research as a fallback) before citing numbers.",
       ],
       parameters: {
         type: "object",
@@ -181,9 +180,10 @@ export default function webTools(pi: ExtensionAPI): void {
       name: "web_fetch_research",
       label: "Web Fetch (Research)",
       description:
-        "Fetch a public URL and return its text. Handles HTML-to-text and caps the output. Use with web_search_bing for live research where provider-native web search is unavailable.",
+        "Fetch a public URL and return its text. Handles HTML-to-text and caps the output. Lightweight fallback page fetch; DonSeTch's web_fetch is the primary web backend. Use with web_search_bing for live research.",
       promptSnippet: "Fetch a specific web page as readable text for live research",
       promptGuidelines: [
+        "DonSeTch (web_search/web_fetch/web_crawl/web_screenshot) is the primary web backend; use web_fetch_research as the fallback page fetch when DonSeTch's web_fetch is missing, rate-limited, or fails.",
         "Use web_fetch_research to read the exact page before citing a number; include the source URL and retrieval time.",
         "If the page is truncated, look for another source or a more focused page instead of guessing.",
       ],
