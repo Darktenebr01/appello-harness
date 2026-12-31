@@ -9286,6 +9286,7 @@ function openBrowserTab(url) {
 // web tools finish, that tab closes again and the pane's previous tab plus the
 // overlay come back. With no open overlay nothing happens (that is the trigger).
 const webPeek = { tab: null, pane: null, restorePane: null, ids: new Set() };
+let webPeekArmed = false; // SSE replays old events on (re)connect; arm after get_state answers
 function webPeekReset() {
   webPeek.tab = null;
   webPeek.pane = null;
@@ -9295,23 +9296,37 @@ function webPeekReset() {
 function webPeekOpenPane() {
   return wsState.panes.find((p) => p.quickEl && !p.quickEl.hidden) || null;
 }
+// The tools panel home ("Quick actions" hero, shown while the workspace has no
+// tabs) counts as Quick actions being open too.
+function webPeekHomeOpen() {
+  const right = $("right");
+  if (!right || !right.getClientRects().length) return false; // hidden or narrow layout
+  if (document.body.classList.contains("right-hidden")) return false;
+  return !right.classList.contains("term-mode");
+}
 function webPeekTitle(ev) {
   const q = String((ev && ev.query) || "").trim();
   if (q) return "web: " + (q.length > 42 ? q.slice(0, 41) + "\u2026" : q);
   return wsBrowserTitleFor((ev && ev.url) || "") || "web";
 }
 function webPeekStart(ev) {
+  if (!webPeekArmed) return; // ignore web_activity replayed on (re)connect
   if (!ev || !ev.url || !ev.id) return;
   // The peek tab can disappear behind our back (workspace closed, tab dragged to
   // another pane). Drop stale state instead of reusing a dead tab.
   if (webPeek.tab && (!wsState.tabs.has(webPeek.tab.id) || !webPeek.tab.pane)) webPeekReset();
   if (!webPeek.tab) {
-    const pane = webPeekOpenPane();
+    let pane = webPeekOpenPane();
+    let restore = pane;
+    if (!pane && webPeekHomeOpen()) {
+      pane = wsTargetPane(); // creates the pane that hosts the peek tab
+      restore = null; // the panel home comes back on its own when the tab closes
+    }
     if (!pane) return; // Quick actions is not open: do nothing.
     const tab = makeBrowserTabTemplate();
     tab.webPeek = true;
     webPeek.ids.clear();
-    webPeek.restorePane = pane;
+    webPeek.restorePane = restore;
     wsAddTab(pane, tab); // activates the tab, which closes the overlay
     webPeek.tab = tab;
     webPeek.pane = pane;
@@ -10120,7 +10135,7 @@ es.onmessage = (e) => {
   let ev; try { ev = JSON.parse(e.data); } catch { return; }
   handleEvent(ev);
   // track state from responses too
-  if (ev.type === "response" && ev.command === "get_state") { updateMeta(ev.data); requestHistory(); refreshSessionMemory(); }
+  if (ev.type === "response" && ev.command === "get_state") { webPeekArmed = true; updateMeta(ev.data); requestHistory(); refreshSessionMemory(); }
   if (ev.type === "response" && ev.command === "get_session_memory") applySessionMemory(ev.data);
   if (ev.type === "response" && ev.command === "set_session_memory") applySessionMemory(ev.data);
   if (ev.type === "response" && ev.command === "set_session_memory_autocarry") applySessionMemory(ev.data);
@@ -10347,6 +10362,7 @@ function renderHistory(messages) {
   if (shown.length) scrollBottom(true);
 }
 es.onopen = () => {
+  webPeekArmed = false; // replay follows on connect; arm once get_state answers
   hdr.classList.add("on");
   statusEl.textContent = "connected";
   cmd({ type: "get_state" });

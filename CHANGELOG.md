@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.9.13
+## 1.9.14
+
+**Web activity peek now also works from the tools panel's Quick actions home.**
+
+- **Tools panel home counts as Quick actions open:** when the workspace has no tabs yet and the tools panel shows the Quick actions cards, a web tool opens the peek browser tab in a new workspace pane and closes it when the tool ends. The panel home comes back by itself.
+- **Replayed events no longer open stale tabs:** the UI ignores `web_activity` events replayed by the SSE connection on page load or reconnect; it arms only after the `get_state` response.
+- **Gates:** nothing happens when the tools panel is hidden (`right-hidden`) or when the narrow layout hides it (`display:none`).
+
+## 1.9.14
 
 **Web activity peek: the workspace browser tab shows the page an agent's web tool is reading.**
 

@@ -158,7 +158,7 @@ try {
   if (-not (Test-Path -LiteralPath ($migLauncher + ".bak"))) { throw "migration did not keep a .bak of the old launcher" }
   if (-not (Get-Content -LiteralPath ($migLauncher + ".bak") -Raw).Contains("PORT=35598")) { throw "migration backup lost the 35598 port" }
 
-  Write-Output "qwen4 adaptive profile + 1.9.13 launcher regression: OK"
+  Write-Output "qwen4 adaptive profile + 1.9.14 launcher regression: OK"
 }
 finally {
   if (Test-Path -LiteralPath $base) { Remove-Item -LiteralPath $base -Recurse -Force }
