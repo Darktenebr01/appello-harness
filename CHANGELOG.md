@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.17
+
+**Thinking blocks now read like the pi console: markdown with syntax-colored code.**
+
+- **Colored thinking bubble:** the collapsible `thinking` block now goes through the same markdown + syntax highlighter as an answer, so fenced code blocks, inline code, bold, headings and lists inside thinking are formatted instead of plain gray text. Inline code shows purple, strings green, keywords purple, calls yellow; the prose stays italic gray.
+- **Streaming and history match:** live `thinking_delta` streaming and the `message_end` / history renders share the same `thinkingHtml()` renderer.
+- **Console palette for code blocks:** fenced code in answers and thinking uses the pi console colors — purple keywords, green strings, yellow function calls, cyan types, orange numbers, gray italic comments.
+- Code blocks inside thinking get a compact variant (smaller header, neutral background) so they read as part of the bubble.
+
 ## 1.9.16
 
 **Fix: the final answer could vanish from the chat after a page reload landed mid-turn.**

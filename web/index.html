@@ -472,7 +472,21 @@
   .msg details.thinking summary::-webkit-details-marker { display: none; }
   .msg details.thinking summary .chev { display: inline-block; font-size: 10px; color: var(--dim); transition: transform .15s ease; transform: rotate(-90deg); }
   .msg details.thinking[open] summary .chev { transform: rotate(0deg); }
-  .msg details.thinking .tbody { color: var(--dim); font-style: italic; font-size: 13px; line-height: 1.55; margin: 6px 0 2px 19px; white-space: pre-wrap; border-left: 2px solid var(--s6); padding-left: 10px; }
+  .msg details.thinking .tbody { color: var(--dim); font-style: italic; font-size: 13px; line-height: 1.55; margin: 6px 0 2px 19px; white-space: normal; border-left: 2px solid var(--s6); padding-left: 10px; }
+  .msg details.thinking .tbody > :first-child { margin-top: 0; }
+  .msg details.thinking .tbody > :last-child { margin-bottom: 0; }
+  .msg details.thinking .tbody p { margin: 0 0 6px; }
+  .msg details.thinking .tbody h1, .msg details.thinking .tbody h2, .msg details.thinking .tbody h3, .msg details.thinking .tbody h4 { font-style: normal; font-size: 1em; margin: 8px 0 4px; }
+  .msg details.thinking .tbody strong { font-style: normal; color: var(--t5); }
+  .msg details.thinking .tbody ul, .msg details.thinking .tbody ol { margin: 4px 0 6px; }
+  .msg details.thinking .tbody blockquote { margin: 6px 0; }
+  .msg details.thinking .tbody code { font-style: normal; }
+  .msg details.thinking .tbody > p code, .msg details.thinking .tbody li code, .msg details.thinking .tbody blockquote code, .msg details.thinking .tbody h1 code, .msg details.thinking .tbody h2 code, .msg details.thinking .tbody h3 code, .msg details.thinking .tbody h4 code { background: var(--violet-bg); border: 1px solid var(--violet-border); color: var(--violet-soft); border-radius: 4px; padding: 0 5px; font-size: 12px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; }
+  .msg details.thinking .tbody .codeblock { margin: 7px 0; background: var(--s1); border-color: var(--border); }
+  .msg details.thinking .tbody .codeblock .cbhead { padding: 4px 7px 4px 11px; background: var(--s1); border-bottom-color: var(--border); }
+  .msg details.thinking .tbody .codeblock .cbhead .cbtitle { font-size: 11px; color: var(--t1); }
+  .msg details.thinking .tbody .codeblock .cbhead .cbbtn { width: 20px; height: 20px; }
+  .msg details.thinking .tbody .codeblock pre { margin: 0; padding: 9px 11px; font-size: 12.5px; line-height: 1.5; background: transparent; border: 0; border-radius: 0; }
   .msg code { background: var(--violet-bg); border: 1px solid var(--border); color: var(--violet); border-radius: 4px; padding: 1px 5px; font-size: 13px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; }
   .msg code.pathlink {
     color: var(--accent); border-color: var(--accent-dim); border-bottom-style: dashed;
@@ -508,11 +522,11 @@
   }
   .msg pre code { background: none; border: none; padding: 0; font: inherit; }
   .msg pre code .c, .msg pre code .cm { color: var(--t1); font-style: italic; }
-  .msg pre code .k { color: var(--accent); font-weight: 600; }
-  .msg pre code .n { color: var(--green); }
-  .msg pre code .s { color: var(--orange-soft); }
+  .msg pre code .k { color: var(--violet-soft); font-weight: 600; }
+  .msg pre code .n { color: var(--orange-soft); }
+  .msg pre code .s { color: var(--green-soft); }
   .msg pre code .f { color: var(--yellow-soft); }
-  .msg pre code .t { color: var(--violet-soft); }
+  .msg pre code .t { color: var(--cyan-soft); }
   .msg pre code .v { color: var(--cyan-soft); }
   .msg pre code .o, .msg pre code .p { color: var(--t2); }
 
@@ -2668,11 +2682,13 @@ function tpsFinish(usage) {
   tpsState.hideTimer = setTimeout(() => tpsShow(false), 6000);
 }
 
-function thinkingHtml(text) {
-  // Collapsible thinking block: "< chev | thinking".
+function thinkingHtml(text, open) {
+  // Collapsible thinking block: "< chev | thinking". The body goes through the
+  // same markdown + syntax highlighter as an answer, so fenced code and inline
+  // code are colored the way the pi console shows them (purple, green, white).
   if (!text || !text.trim()) return "";
-  return '<details class="thinking"><summary><span class="chev">&#9662;</span> thinking</summary>'
-    + '<div class="tbody">' + esc(text) + "</div></details>";
+  return "<details" + (open ? " open" : "") + ' class="thinking"><summary><span class="chev">&#9662;</span> thinking</summary>'
+    + '<div class="tbody">' + md(String(text)) + "</div></details>";
 }
 
 function renderFinalMessage(msg) {
@@ -2839,9 +2855,7 @@ function handleEvent(ev) {
         scrollBottom();
       } else if (e.type === "thinking_delta" && currentAssistantEl) {
         currentThinking += e.delta || "";
-        currentAssistantEl.innerHTML = currentThinking
-          ? '<details open class="thinking"><summary><span class="chev">&#9662;</span> thinking</summary><div class="tbody">' + esc(currentThinking) + "</div></details>" + md(currentText) + cursor()
-          : md(currentText) + cursor();
+        currentAssistantEl.innerHTML = thinkingHtml(currentThinking, true) + md(currentText) + cursor();
         scrollBottom();
       }
       if (e.type === "text_delta" || e.type === "thinking_delta") tpsDelta((e.delta || "").length);
